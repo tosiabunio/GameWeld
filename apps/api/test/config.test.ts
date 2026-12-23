@@ -9,6 +9,13 @@ const google = {
 };
 
 describe('configuration guard (T1)', () => {
+  it('trusts no proxy by default and rejects malformed addresses', () => {
+    expect(loadConfig(base).trustedProxies).toEqual([]);
+    expect(() => loadConfig({ ...base, TRUSTED_PROXIES: 'not-an-address' })).toThrow(
+      /TRUSTED_PROXIES/,
+    );
+  });
+
   it('allows mock sign-in and seeding outside production', () => {
     expect(
       loadConfig({ ...base, APP_ENV: 'local', AUTH_MOCK: 'true', SEED_DEMO: 'true' }).authMock,

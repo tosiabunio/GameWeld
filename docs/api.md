@@ -68,13 +68,22 @@ A few conventions hold across the API:
   `version` it was read at. If someone changed it since, the answer is 409 and nothing changes:
   read it again and decide.
 - **Lists are ordered** as the app shows them. Reordering takes `afterId` and `beforeId`: the
-  thing goes between them, or to the end with neither.
+  thing goes between them, or to the end with neither. A stale pair of neighbors on the
+  Backlog or Workboard returns 409. Reload before trying the move again.
 - `GET /api/events` is a stream of server-sent events saying _that_ something changed, for a
-  client that wants to follow along.
+  client that wants to follow along. It closes when the session expires or the credential is
+  revoked. After reconnecting to PostgreSQL, the app verifies access before sending `resync`.
 - **The Backlog in parts:** `GET /api/projects/{projectId}/backlog` takes `state` (such as
   `done`, or `open,ready_for_review`), and `acceptedSince` and `acceptedBefore` for Done items
   by when they were accepted, which each Done item carries as `acceptedAt`. Done only grows, so
   a report of what was accepted this month asks for `state=done&acceptedSince=2026-09-01`.
+- `GET /api/projects/{projectId}/backlog/done` returns the newest accepted items first.
+  The response includes `items`, `total`, `matched`, and `next`. Supply both `beforeAt` and
+  `beforeId` from `next` unchanged for the next page. A null cursor marks the end. Use
+  `limit` from 1 to 100 (default 50). Filters `text`, `assignee` (user ID or `none`), `type`
+  and `acceptedSince` cover all of Done. Assignee and type must match the same task.
+- `GET /api/projects/{projectId}/board/scope-summary` returns the active board's ID, name,
+  capacity, scope count and suggested next item for members with `board.select_scope`.
 - **History for analysis:** `GET /api/projects/{projectId}/activity` takes `from`, `to`,
   `actorId`, `actions` (such as `task.moved,item.rejected`, or `task.*`), and `before` to page
   back. `GET /api/projects/{projectId}/column-stays` lists how long each card stayed in each

@@ -52,8 +52,8 @@ describe('migration runner', () => {
     try {
       const again = await migrate(db);
       expect(again.applied).toEqual([]);
-      expect(again.current).toBe('0020_mailbox_confirmation');
-      expect(await currentVersion(db)).toBe('0020_mailbox_confirmation');
+      expect(again.current).toBe('0022_live_and_demo_limits');
+      expect(await currentVersion(db)).toBe('0022_live_and_demo_limits');
     } finally {
       await db.end();
     }

@@ -1,3 +1,4 @@
+import { hashToken, SESSION_COOKIE } from '../auth.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { memberRoute } from '../openapi.ts';
 
@@ -17,7 +18,10 @@ export const liveRoutes: FastifyPluginAsync = async (app) => {
     async (req, reply) => {
       // The response is a stream from here on; Fastify must not try to finish it.
       reply.hijack();
-      await app.ctx.live.add(req.user!.id, reply.raw);
+      const credential = req.token
+        ? { tokenId: req.token.id }
+        : { sessionHash: hashToken(req.cookies[SESSION_COOKIE]!) };
+      await app.ctx.live.add(req.user!.id, credential, reply.raw);
     },
   );
 };

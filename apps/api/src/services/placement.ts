@@ -1,5 +1,5 @@
 import { todoKindFor, type ColumnKind, type TaskCategory } from '@gameweld/domain';
-import { generateKeyBetween } from 'fractional-indexing';
+import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import { recordActivity } from '../activity.ts';
 import type { Queryable } from '../db.ts';
 import { conflict, notFound } from '../errors.ts';
@@ -34,18 +34,23 @@ export async function columnOfKind(
  */
 export async function settleRequests(
   tx: Queryable,
-  taskId: string,
+  taskId: string | string[],
   actorId: string | null,
   status: 'approved' | 'rejected',
   note: string,
 ): Promise<void> {
-  const settled = await tx.query<{ id: string; board_id: string; project_id: string }>(
+  const settled = await tx.query<{
+    task_id: string;
+    id: string;
+    board_id: string;
+    project_id: string;
+  }>(
     `UPDATE work_requests r SET status = $3, decided_by = $2, decided_at = now(),
             decision_note = $4, version = r.version + 1
        FROM tasks t
-      WHERE r.task_id = $1 AND t.id = r.task_id AND r.status = 'pending'
-  RETURNING r.id, r.board_id, t.project_id`,
-    [taskId, actorId, status, note],
+      WHERE r.task_id = ANY($1::uuid[]) AND t.id = r.task_id AND r.status = 'pending'
+  RETURNING r.id, r.task_id, r.board_id, t.project_id`,
+    [Array.isArray(taskId) ? taskId : [taskId], actorId, status, note],
   );
   for (const request of settled.rows) {
     await recordActivity(tx, {
@@ -54,9 +59,43 @@ export async function settleRequests(
       action: status === 'approved' ? 'request.approved' : 'request.rejected',
       entityType: 'work_request',
       entityId: request.id,
-      next: { taskId, boardId: request.board_id, note },
+      next: { taskId: request.task_id, boardId: request.board_id, note },
     });
   }
+}
+
+/** Place a newly scoped item's unplaced tasks in creation order under the board lock. */
+export async function placeScopeTasks(
+  tx: Queryable,
+  boardId: string,
+  tasks: { id: string; category: TaskCategory }[],
+  actorId: string,
+) {
+  if (!tasks.length) return;
+  const columns = await tx.query<{ id: string; kind: ColumnKind; last: string | null }>(
+    `SELECT c.id,c.kind,(SELECT max(rank) FROM task_placements p WHERE p.column_id=c.id AND p.is_current) AS last
+     FROM board_columns c WHERE c.board_id=$1 AND c.deleted_at IS NULL AND c.kind IN ('todo_code','todo_assets','todo_content')`,
+    [boardId],
+  );
+  const ids: string[] = [],
+    columnIds: string[] = [],
+    ranks: string[] = [];
+  for (const column of columns.rows) {
+    const group = tasks.filter((task) => todoKindFor(task.category) === column.kind);
+    const keys = generateNKeysBetween(column.last, null, group.length);
+    for (const [i, task] of group.entries()) {
+      ids.push(task.id);
+      columnIds.push(column.id);
+      ranks.push(keys[i]!);
+    }
+  }
+  if (ids.length !== tasks.length) throw new Error('Missing To Do column');
+  await tx.query(
+    `INSERT INTO task_placements (task_id,board_id,column_id,rank,placed_by,entered_as_exception)
+    SELECT task_id,$1,column_id,rank,$2,false FROM unnest($3::uuid[],$4::uuid[],$5::text[]) AS cards(task_id,column_id,rank)`,
+    [boardId, actorId, ids, columnIds, ranks],
+  );
+  await settleRequests(tx, ids, actorId, 'approved', 'Its item is in scope');
 }
 
 /**
@@ -174,11 +213,11 @@ export async function clearItemFromBoards(
 }
 
 /** Closes the current placement (R5: the column is recorded, the position is discarded). */
-export async function returnTask(tx: Queryable, taskId: string, reason: string) {
+export async function returnTask(tx: Queryable, taskId: string | string[], reason: string) {
   await tx.query(
     `UPDATE task_placements SET is_current = false, removed_at = now(), removed_reason = $2, last_column_id = column_id
-      WHERE task_id = $1 AND is_current`,
-    [taskId, reason],
+      WHERE task_id = ANY($1::uuid[]) AND is_current`,
+    [Array.isArray(taskId) ? taskId : [taskId], reason],
   );
 }
 

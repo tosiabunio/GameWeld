@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/rateLimit.ts';
-import { multipart, signInAs, signInAsTeamMember, startApp, type TestContext } from './helpers.ts';
+import {
+  ownDatabase,
+  multipart,
+  signInAs,
+  signInAsTeamMember,
+  startApp,
+  type TestContext,
+} from './helpers.ts';
 
 /**
  * The open demo shares an instance with teams, so what a visitor may ask of it has limits that a
@@ -187,4 +194,66 @@ describe('limits on the open demo', () => {
       Array.from({ length: 501 }, (_, i) => `Card ${i}`),
     );
   });
+});
+
+it('reserves the incoming demo bytes across concurrent uploads and frees failed reservations', async () => {
+  const t = await startApp({
+    DATABASE_URL: await ownDatabase('gameweld_demo_quota'),
+    DEMO_STORAGE_MB: '0.00001',
+  });
+  try {
+    const cookie = await signInAs(t.app, 'director');
+    const post = async (url: string, payload: object) =>
+      (await t.app.inject({ method: 'POST', url, headers: { cookie }, payload })).json();
+    const p = '/api/projects/' + (await post('/api/projects', { name: 'Quota' })).id;
+    const url =
+      p +
+      '/backlog/' +
+      (await post(p + '/backlog', { title: 'File', category: 'must' })).id +
+      '/attachments';
+    const upload = async (bytes: number) => {
+      const part = multipart('notes.txt', 'text/plain', 'a'.repeat(bytes));
+      return t.app.inject({
+        method: 'POST',
+        url,
+        headers: { cookie, ...part.headers },
+        payload: part.body,
+      });
+    };
+    expect((await upload(11)).statusCode).toBe(413);
+    const two = await Promise.all([upload(6), upload(6)]);
+    expect(two.map((res) => res.statusCode).sort()).toEqual([201, 413]);
+    expect((await upload(4)).statusCode).toBe(201);
+    expect((await upload(1)).statusCode).toBe(413);
+    expect(
+      (await t.db.query('SELECT sum(size_bytes) AS bytes FROM attachments')).rows[0].bytes,
+    ).toBe('10');
+    expect((await t.db.query('SELECT * FROM attachment_cleanup')).rowCount).toBe(0);
+  } finally {
+    await t.close();
+  }
+});
+
+it('trusts forwarded addresses only behind the configured proxy', async () => {
+  const t = await startApp({
+    TRUSTED_PROXIES: '127.0.0.1,192.0.2.0/28',
+    RATE_LIMIT_PER_MINUTE: '20',
+  });
+  try {
+    const attempt = (remoteAddress: string, ip: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: '/api/auth/mock/sign-in',
+        payload: { persona: 'director' },
+        remoteAddress,
+        headers: { 'x-forwarded-for': ip },
+      });
+    expect((await attempt('203.0.113.1', '198.51.100.1')).statusCode).toBe(204);
+    expect((await attempt('203.0.113.1', '198.51.100.2')).statusCode).toBe(429);
+    expect((await attempt('127.0.0.1', '198.51.100.1')).statusCode).toBe(204);
+    expect((await attempt('192.0.2.2', '198.51.100.1')).statusCode).toBe(429);
+    expect((await attempt('192.0.2.2', '198.51.100.2')).statusCode).toBe(204);
+  } finally {
+    await t.close();
+  }
 });

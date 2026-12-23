@@ -3,14 +3,16 @@ import {
   MOSCOW_CATEGORIES,
   type BacklogItem,
   type BacklogItemDetail,
+  type DonePage,
   type ItemLink,
   type ItemState,
   type MoscowCategory,
 } from '@gameweld/domain';
 import type { FastifyPluginAsync } from 'fastify';
-import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
+import { generateKeyBetween } from 'fractional-indexing';
 import { z } from 'zod';
 import { recordActivity } from '../activity.ts';
+import { rankForMove } from '../services/ranking.ts';
 import { projectRoute } from '../authz.ts';
 import { withTransaction, type Queryable } from '../db.ts';
 import { badRequest, conflict, notFound } from '../errors.ts';
@@ -114,6 +116,67 @@ const listQuery = z.object({
     ),
 });
 
+const doneQuery = z.object({
+  beforeAt: z.iso.datetime({ offset: true }).optional(),
+  beforeId: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  acceptedSince: schema.moment().optional(),
+  text: z.string().trim().max(500).optional(),
+  assignee: z.union([z.uuid(), z.literal('none')]).optional(),
+  type: schema.TaskCategory.optional(),
+});
+
+async function donePage(
+  db: Queryable,
+  projectId: string,
+  q: z.output<typeof doneQuery>,
+): Promise<DonePage> {
+  const params: unknown[] = [projectId];
+  const param = (v: unknown) => '$' + params.push(v);
+  const filters = ['true'];
+  if (q.text) filters.push(`strpos(lower(b.title), lower(${param(q.text)}))>0`);
+  if (q.acceptedSince) filters.push(`acc.accepted_at>=${param(q.acceptedSince)}::timestamptz`);
+  if (q.assignee || q.type) {
+    const tasks = ['t.item_id=b.id', 't.archived_at IS NULL'];
+    if (q.assignee)
+      tasks.push(
+        q.assignee === 'none' ? 't.assignee_id IS NULL' : `t.assignee_id=${param(q.assignee)}`,
+      );
+    if (q.type) tasks.push(`t.category=${param(q.type)}`);
+    filters.push(`EXISTS (SELECT 1 FROM tasks t WHERE ${tasks.join(' AND ')})`);
+  }
+  // Keep the database's microseconds in the cursor. Only hydrate descriptions, counts
+  // and task facets for the chosen page, even when searching the entire history.
+  const cursor = q.beforeAt
+    ? `AND (stamp,id)<(${param(q.beforeAt)}::timestamptz,${param(q.beforeId)}::uuid)`
+    : '';
+  const {
+    rows: [counts],
+  } = await db.query<{ total: number; matched: number; page: { id: string; stamp: string }[] }>(
+    `WITH candidates AS MATERIALIZED (
+       SELECT b.id,coalesce(acc.accepted_at,b.updated_at) AS stamp,(${filters.join(' AND ')}) AS matches
+       FROM backlog_items b LEFT JOIN acceptances acc ON acc.item_id=b.id AND acc.invalidated_at IS NULL
+       WHERE b.project_id=$1 AND b.archived_at IS NULL AND b.state='done'
+     ), page AS (
+       SELECT id,stamp FROM candidates WHERE matches ${cursor} ORDER BY stamp DESC,id DESC LIMIT ${param(q.limit + 1)}
+     )
+     SELECT count(*)::int AS total,(count(*) FILTER(WHERE matches))::int AS matched,
+       (SELECT coalesce(json_agg(json_build_object('id',id,'stamp',to_char(stamp AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) ORDER BY stamp DESC,id DESC),'[]') FROM page) AS page
+     FROM candidates`,
+    params,
+  );
+  const { total, matched, page } = counts!;
+  const ids = page.slice(0, q.limit).map((row) => row.id);
+  const last = page[q.limit - 1];
+  const next = last && page.length > q.limit ? { beforeAt: last.stamp, beforeId: last.id } : null;
+  if (!ids.length) return { total, matched, items: [], next: null };
+  const items = await db.query<ItemRow>(
+    `${itemSelect} WHERE b.project_id=$1 AND b.id=ANY($2::uuid[]) ORDER BY array_position($2::uuid[],b.id)`,
+    [projectId, ids],
+  );
+  return { total, matched, items: items.rows.map(toItem), next };
+}
+
 function toItem(r: ItemRow): BacklogItem {
   return {
     id: r.id,
@@ -170,43 +233,6 @@ async function rankAtEnd(
   return generateKeyBetween(last.rows[0]?.rank ?? null, null);
 }
 
-/**
- * Gives every open item of a lane a rank of its own. Ranks are handed out among the open items,
- * so an item that comes back to a lane (reopened after review, or restored) can hold the rank of
- * one made or moved while it was away. The two then list in a fixed order, but nothing could be
- * dropped between them: there is no key between a rank and itself. Those that share a rank keep
- * their listed order and take keys up to the next rank. Call with the project locked.
- */
-async function separateEqualRanks(
-  tx: Queryable,
-  projectId: string,
-  category: MoscowCategory,
-): Promise<void> {
-  const lane = (
-    await tx.query<{ id: string; rank: string }>(
-      `SELECT id, rank FROM backlog_items
-        WHERE project_id = $1 AND category = $2 AND state = 'open' AND archived_at IS NULL
-        ORDER BY rank, id`,
-      [projectId, category],
-    )
-  ).rows;
-  for (let first = 0; first < lane.length;) {
-    let next = first + 1;
-    while (next < lane.length && lane[next]!.rank === lane[first]!.rank) next++;
-    const keys = generateNKeysBetween(
-      lane[first]!.rank,
-      lane[next]?.rank ?? null,
-      next - first - 1,
-    );
-    for (const [i, rank] of keys.entries())
-      await tx.query('UPDATE backlog_items SET rank = $2 WHERE id = $1', [
-        lane[first + 1 + i]!.id,
-        rank,
-      ]);
-    first = next;
-  }
-}
-
 export const backlogRoutes: FastifyPluginAsync = async (app) => {
   const { db } = app.ctx;
   const base = '/projects/:projectId/backlog';
@@ -236,6 +262,26 @@ export const backlogRoutes: FastifyPluginAsync = async (app) => {
         params,
       );
       return res.rows.map(toItem);
+    },
+  );
+
+  app.get(
+    `${base}/done`,
+    projectRoute('project.view', {
+      id: 'listDone',
+      summary: 'One page of accepted items, newest first, with matching and overall counts',
+      description:
+        'Filters apply across the full Done history. Pass beforeAt and beforeId from next together to fetch the following page.',
+      query: doneQuery,
+      response: schema.DonePage,
+    }),
+    async (req) => {
+      const parsed = doneQuery.safeParse(req.query);
+      if (!parsed.success) throw badRequest('Invalid Done query', z.flattenError(parsed.error));
+      const q = parsed.data;
+      if (Boolean(q.beforeAt) !== Boolean(q.beforeId))
+        throw badRequest('Pass both parts of the Done cursor.');
+      return withTransaction(db, (tx) => donePage(tx, req.access!.project.id, q), 'snapshot');
     },
   );
 
@@ -483,40 +529,15 @@ export const backlogRoutes: FastifyPluginAsync = async (app) => {
         if (!current || current.archived_at) throw notFound('Backlog item not found');
         if (current.state !== 'open')
           throw conflict('Only open items can be reordered; this item is awaiting review or done.');
-        await separateEqualRanks(tx, projectId, category);
-
-        const neighbor = async (id: string | null | undefined): Promise<string | null> => {
-          if (!id) return null;
-          if (id === itemId) throw badRequest('An item cannot be placed next to itself');
-          const row = await tx.query<{ rank: string }>(
-            `SELECT rank FROM backlog_items WHERE project_id = $1 AND id = $2 AND category = $3 AND state = 'open' AND archived_at IS NULL`,
-            [projectId, id, category],
-          );
-          if (!row.rows[0])
-            throw conflict('The neighboring item is no longer in that lane. Reload and try again.');
-          return row.rows[0].rank;
-        };
-        let after = await neighbor(afterId);
-        let before = await neighbor(beforeId);
-        let rank: string;
-        if (after === null && before === null) {
-          rank = await rankAtEnd(tx, projectId, category);
-        } else {
-          // An empty side means "start" or "end" of the lane: bound it by the lane's current
-          // extreme (excluding the moving item) so serialized concurrent moves never share a key.
-          const bounds = await tx.query<{ min: string | null; max: string | null }>(
-            `SELECT min(rank) AS min, max(rank) AS max FROM backlog_items
-              WHERE project_id = $1 AND category = $2 AND state = 'open' AND archived_at IS NULL AND id <> $3`,
-            [projectId, category, itemId],
-          );
-          const { min, max } = bounds.rows[0]!;
-          if (after === null && min !== null && (before === null || min < before)) before = min;
-          if (before === null && max !== null && (after === null || max > after)) after = max;
-          if (after !== null && before !== null && after >= before) {
-            throw conflict('Those items are no longer adjacent. Reload and try again.');
-          }
-          rank = generateKeyBetween(after, before);
-        }
+        const lane = await tx.query<{ id: string; rank: string }>(
+          `SELECT id, rank FROM backlog_items
+        WHERE project_id = $1 AND category = $2 AND state = 'open' AND archived_at IS NULL
+        ORDER BY rank, id`,
+          [projectId, category],
+        );
+        const rank = await rankForMove(lane.rows, itemId, afterId, beforeId, (id, key) =>
+          tx.query('UPDATE backlog_items SET rank=$2 WHERE id=$1', [id, key]),
+        );
         await tx.query(
           `UPDATE backlog_items SET category = $3, rank = $4, version = version + 1, updated_at = now()
             WHERE project_id = $1 AND id = $2`,

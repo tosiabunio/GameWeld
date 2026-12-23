@@ -30,6 +30,16 @@ const schema = z.object({
     (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
     z.coerce.number().min(0).default(1024),
   ),
+  TRUSTED_PROXIES: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((ip) => ip.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]))),
   PUBLIC_URL: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -64,6 +74,7 @@ export interface Config {
   databaseUrl: string;
   port: number;
   host: string;
+  trustedProxies: string[];
   webDist: string | undefined;
   attachmentsDir: string;
   sessionTtlMs: number;
@@ -121,6 +132,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: e.DATABASE_URL,
     port: e.PORT,
     host: e.HOST,
+    trustedProxies: e.TRUSTED_PROXIES,
     webDist: e.WEB_DIST,
     attachmentsDir: e.ATTACHMENTS_DIR,
     sessionTtlMs: e.SESSION_TTL_HOURS * 60 * 60 * 1000,

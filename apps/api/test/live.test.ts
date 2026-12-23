@@ -1,3 +1,4 @@
+import { hashToken } from '../src/auth.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ownDatabase,
@@ -13,13 +14,14 @@ import {
 /** Reads server-sent events from a real connection; app.inject would wait for the end of the stream. */
 class Stream {
   events: Record<string, unknown>[] = [];
+  ended = false;
   private abort = new AbortController();
   private constructor() {}
 
-  static async open(base: string, cookie: string): Promise<Stream> {
+  static async open(base: string, cookie: string, bearer?: string): Promise<Stream> {
     const stream = new Stream();
     const res = await fetch(`${base}/api/events`, {
-      headers: { cookie },
+      headers: { cookie, ...(bearer ? { authorization: 'Bearer ' + bearer } : {}) },
       signal: stream.abort.signal,
     });
     expect(res.status).toBe(200);
@@ -37,6 +39,8 @@ class Stream {
         }
       } catch {
         // Aborted at the end of the test.
+      } finally {
+        stream.ended = true;
       }
     })();
     return stream;
@@ -109,6 +113,46 @@ describe('live updates', () => {
     // server would wait for them.
     t.app.server.closeAllConnections();
     await t.close();
+  });
+
+  it('closes only the affected stream on sign-out, token revocation and expiry', async () => {
+    const other = await signInAs(t.app, 'developer');
+    const expiring = await signInAs(t.app, 'developer');
+    const created = await post(other, '/me/tokens', {
+      name: 'Stream ' + Date.now(),
+      access: 'read',
+    });
+    expect(created.status).toBe(201);
+    const { secret, token } = await created.json();
+    const browser = await Stream.open(base, other);
+    const bearer = await Stream.open(base, other, secret);
+    const short = await Stream.open(base, expiring);
+    const waiting = await Stream.open(base, developer);
+    try {
+      const logout = await post(other, '/auth/sign-out', {});
+      expect(logout.status).toBe(204);
+      await expect.poll(() => browser.ended).toBe(true);
+      expect(bearer.ended).toBe(false);
+      const revoked = await fetch(base + '/api/me/tokens/' + token.id, {
+        method: 'DELETE',
+        headers: { cookie: developer },
+      });
+      expect(revoked.status).toBe(204);
+      await expect.poll(() => bearer.ended).toBe(true);
+      await t.db.query(
+        "UPDATE sessions SET expires_at=now()+interval '200 milliseconds' WHERE token_hash=$1",
+        [hashToken(expiring.split('=')[1]!)],
+      );
+      await expect.poll(() => short.ended).toBe(true);
+      await sent(director, '/projects/' + projectId + '/backlog', {
+        title: 'Still listening',
+        category: 'must',
+      });
+      await waiting.next((e) => e.p === projectId && e.a === 'item.created');
+      expect(waiting.ended).toBe(false);
+    } finally {
+      for (const stream of [browser, bearer, short, waiting]) stream.close();
+    }
   });
 
   it('needs a session', async () => {
@@ -226,6 +270,40 @@ describe('live updates for admins', () => {
     t.app.server.closeAllConnections();
     await t.close();
   });
+
+  it('refreshes lost permissions before resync after a database listener disconnect', async () => {
+    const lead = await signInAsTeamMember(t, 'reconnect-lead@example.com');
+    const watcher = await signInAsTeamMember(t, 'reconnect-watcher@example.com');
+    const send = (url: string, payload: object) =>
+      t.app.inject({ method: 'POST', url, headers: { cookie: lead.cookie }, payload });
+    const p = (await send('/api/projects', { name: 'Reconnect' })).json().id;
+    await send('/api/projects/' + p + '/members', {
+      email: 'reconnect-watcher@example.com',
+      roles: ['developer'],
+    });
+    const stream = await Stream.open(base, watcher.cookie);
+    try {
+      const hub = t.app.ctx.live as unknown as { listener: { end: () => Promise<void> } };
+      await hub.listener.end();
+      // Change membership while LISTEN is down, without an event to repair the cached scope.
+      await t.db.query('DELETE FROM project_memberships WHERE project_id=$1 AND user_id=$2', [
+        p,
+        watcher.id,
+      ]);
+      await expect.poll(() => stream.events.some((e) => e.resync), { timeout: 5000 }).toBe(true);
+      await send('/api/projects/' + p + '/backlog', {
+        title: 'Hidden after resync',
+        category: 'must',
+      });
+      await t.db.query("SELECT pg_notify('gameweld_events',$1)", [
+        JSON.stringify({ u: [watcher.id] }),
+      ]);
+      await stream.next((e) => e.n === true);
+      expect(stream.events.some((e) => e.p === p)).toBe(false);
+    } finally {
+      stream.close();
+    }
+  }, 10000);
 
   it('tells an admin about every project, member or not, and stops when they are admin no longer', async () => {
     const send = async (cookie: string, method: string, url: string, payload: object) => {

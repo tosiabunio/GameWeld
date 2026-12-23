@@ -113,6 +113,7 @@ Session cookies are marked `Secure` whenever `PUBLIC_URL` is HTTPS.
 Anyone may be a persona, so the demo has limits that a team's members do not meet:
 
 ```sh
+TRUSTED_PROXIES=            # comma-separated proxy IPs or CIDRs, empty by default
 RATE_LIMIT_PER_MINUTE=1200  # requests a minute from one address; 0: no limit
 DEMO_STORAGE_MB=1024        # room for the attachments of all demo projects; 0: no limit
 ```
@@ -121,11 +122,20 @@ DEMO_STORAGE_MB=1024        # room for the attachments of all demo projects; 0: 
   upload, a Trello import, and a persona sign-in each count as twenty. Over the limit the answer
   is 429 with `Retry-After`. Members of teams are not counted, nor are requests from the server
   itself, such as the scripts of a demo reset. The default leaves room for a class trying the
-  demo from one school address. The address is the one the reverse proxy reports in
-  `X-Forwarded-For`, so the proxy must set that header itself rather than pass on what a client
-  sent; Traefik does by default.
-- **Storage:** once the demo projects' attachments reach the limit together, uploads to them are
-  refused until the next reset empties them. Team projects are not counted.
+  demo from one school address. By default Fastify uses the socket peer. Set `TRUSTED_PROXIES`
+  to the addresses of the actual reverse proxies as seen by the app. For example, use
+  `TRUSTED_PROXIES=127.0.0.1,::1` only when the proxy connects over loopback. With Docker,
+  check the source address inside the container. Restrict direct access to the app port.
+  Have the edge proxy overwrite client-supplied forwarding headers with the client address.
+  Verify that two client addresses receive separate limits and that a forged
+  `X-Forwarded-For` from an untrusted peer has no effect.
+- **Request logs** use the route template, request ID, method and status. Configure proxy
+  access logs to omit the query string, request line, cookies, authorization and redirect
+  headers. If the proxy cannot omit sensitive fields, disable access logging for those routes.
+  Verify with synthetic callback and search parameters in both logs before enabling traffic.
+- **Storage** counts demo originals plus pending reservations. The app reserves space in blocks
+  before writing to disk. Uploads exceeding the remaining space receive 413. Team uploads
+  are independent. Allow additional space for previews and filesystem overhead.
 - **A Trello import** into a demo project takes a board of up to 500 cards.
 - **`RESET_DATABASE=true` is refused** when a sign-in provider is configured: such an instance
   may hold teams' work, and a reset would take it with the demo.

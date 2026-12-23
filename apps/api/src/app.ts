@@ -1,7 +1,12 @@
 import fastifyCookie from '@fastify/cookie';
 import fastifyMultipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
-import Fastify, { type FastifyError, type FastifyInstance, type FastifyPluginAsync } from 'fastify';
+import Fastify, {
+  LogController,
+  type FastifyError,
+  type FastifyInstance,
+  type FastifyPluginAsync,
+} from 'fastify';
 import path from 'node:path';
 import pg from 'pg';
 import type { CustomFetch } from 'openid-client';
@@ -52,12 +57,13 @@ export interface AppContext {
   demoReset: DemoReset | null;
   /** Replaces the network for sign-in providers in tests. */
   oidcFetch?: CustomFetch;
+  logStream?: { write: (line: string) => void };
 }
 
 export function createContext(
   config: Config,
   db: Db,
-  extras: Pick<AppContext, 'oidcFetch'> = {},
+  extras: Pick<AppContext, 'oidcFetch' | 'logStream'> = {},
 ): AppContext {
   return {
     ...extras,
@@ -85,10 +91,23 @@ export async function buildApp(
   beforeRoutes?: (app: FastifyInstance) => void,
 ): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: ctx.config.appEnv !== 'test',
-    trustProxy: true,
+    logger: ctx.logStream ? { stream: ctx.logStream } : ctx.config.appEnv !== 'test',
+    trustProxy: ctx.config.trustedProxies.length ? ctx.config.trustedProxies : false,
+    logController: new LogController({ disableRequestLogging: true }),
   });
   app.decorate('ctx', ctx);
+  // Only the route template is safe to log. A raw URL can contain OIDC codes or search terms.
+  app.addHook('onResponse', async (req, reply) => {
+    req.log.info(
+      {
+        reqId: req.id,
+        method: req.method,
+        route: req.routeOptions.url ?? 'unmatched',
+        statusCode: reply.statusCode,
+      },
+      'request completed',
+    );
+  });
   await app.register(fastifyCookie);
   await app.register(fastifyMultipart, {
     limits: { files: 1, fileSize: ctx.config.attachmentMaxBytes },
@@ -155,12 +174,19 @@ export async function buildApp(
   });
 
   // Must precede route registration: child contexts inherit the handler that exists at that time.
-  app.setErrorHandler((err: FastifyError | HttpError | pg.DatabaseError, _req, reply) => {
+  app.setErrorHandler((err: FastifyError | HttpError | pg.DatabaseError, req, reply) => {
     // Input the database cannot hold is the caller's mistake, not a failure of the server.
     const refused = err instanceof pg.DatabaseError ? UNSTORABLE_INPUT[err.code ?? ''] : undefined;
     if (refused) return reply.status(refused.status).send({ message: refused.message });
     const status = ('statusCode' in err ? err.statusCode : undefined) ?? 500;
-    if (status >= 500) app.log.error(err);
+    if (status >= 500)
+      req.log.error(
+        {
+          route: req.routeOptions.url,
+          reason: err instanceof pg.DatabaseError ? 'database' : 'internal',
+        },
+        'request failed',
+      );
     return reply.status(status).send({
       message: status >= 500 ? 'Internal error' : err.message,
       ...(err instanceof HttpError && err.details !== undefined ? { details: err.details } : {}),
@@ -203,8 +229,9 @@ export async function buildApp(
   // carry on.
   app.addHook('onRequest', async (req, reply) => {
     if (!ctx.demoReset?.resetting) return;
-    if (isLoopback(req.socket.remoteAddress)) return;
-    if (req.url !== '/api/auth/mock/sign-in' && !(req.user && isPersona(req.user))) return;
+    if (isLoopback(req.socket.remoteAddress) && !req.headers['x-forwarded-for']) return;
+    if (req.routeOptions.url !== '/api/auth/mock/sign-in' && !(req.user && isPersona(req.user)))
+      return;
     return reply
       .status(503)
       .header('retry-after', '60')
@@ -218,7 +245,7 @@ export async function buildApp(
     app.addHook('onRequest', async (req, reply) => {
       if (!req.url.startsWith('/api/')) return;
       if (req.user && !isPersona(req.user)) return;
-      if (isLoopback(req.socket.remoteAddress)) return;
+      if (isLoopback(req.socket.remoteAddress) && !req.headers['x-forwarded-for']) return;
       const { costly, doc } = req.routeOptions.config;
       const wait = limiter.take(req.ip, costly || doc?.upload ? COSTLY : 1);
       if (wait === 0) return;

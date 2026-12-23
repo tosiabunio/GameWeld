@@ -37,7 +37,7 @@ export async function storedFile(t: TestContext, key: string): Promise<boolean> 
 /** Builds an app against the shared test database, seeding demo data if the database is empty. */
 export async function startApp(
   overrides: Partial<NodeJS.ProcessEnv> = {},
-  extras: Pick<AppContext, 'oidcFetch'> = {},
+  extras: Pick<AppContext, 'oidcFetch' | 'logStream'> = {},
 ): Promise<TestContext> {
   const config = testConfig(overrides);
   const db = createPool(config.databaseUrl);

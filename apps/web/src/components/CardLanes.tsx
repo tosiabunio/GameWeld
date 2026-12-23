@@ -49,6 +49,9 @@ export interface Lane<T> {
   items: T[];
   /** How many cards the lane holds when `items` are only those that pass a filter. */
   total?: number;
+  /** A server-paged lane includes matches that have yet to be loaded. */
+  matched?: number;
+  onLimitChange?: (limit: number) => void;
   /** Cards may be dropped into this lane. */
   droppable: boolean;
   className?: string;
@@ -192,7 +195,9 @@ export function CardLanes<T extends { id: string; title: string }>({
   const shownByLane = useMemo(() => {
     const map = new Map<string, Set<string>>();
     for (const lane of lanes) {
-      const was = lastShown.current.get(lane.id);
+      // A server page may still hold the previous filter's result while the new
+      // request is in flight. Its cards are not newly added or reordered cards.
+      const was = lane.onLimitChange ? undefined : lastShown.current.get(lane.id);
       const limit = limitOf(lane);
       const before = was && was.reorder === reorder && was.limit <= limit ? was : undefined;
       const ids = lane.items.map((item) => item.id);
@@ -210,9 +215,13 @@ export function CardLanes<T extends { id: string; title: string }>({
         limit: limitOf(lane),
       });
   }, [lanes, shownByLane, reorder, limitOf]);
-  const showMore = (lane: Lane<T>, count: number) =>
-    setLimits((was) => ({ ...was, [lane.id]: limitOf(lane) + count }));
+  const showMore = (lane: Lane<T>, count: number) => {
+    const limit = limitOf(lane) + count;
+    lane.onLimitChange?.(limit);
+    setLimits((was) => ({ ...was, [lane.id]: limit }));
+  };
   const showFewer = (lane: Lane<T>) => {
+    lane.onLimitChange?.(LANE_PAGE);
     lastShown.current.delete(lane.id);
     setLimits(({ [lane.id]: _dropped, ...rest }) => rest);
   };
@@ -326,7 +335,13 @@ export function CardLanes<T extends { id: string; title: string }>({
       rows.push({ item, index: indexOf.get(item.id)! });
       cards.push(item);
     });
-    return { lane, all, rows, cards, hidden: all.length - showing.length };
+    return {
+      lane,
+      all,
+      rows,
+      cards,
+      hidden: Math.max(0, (lane.matched ?? all.length) - showing.length),
+    };
   });
   const drawn = Object.fromEntries(views.map((view) => [view.lane.id, view.cards]));
 
@@ -574,7 +589,7 @@ export function CardLanes<T extends { id: string; title: string }>({
         >
           {lanes.map((lane) => (
             <option key={lane.id} value={lane.id}>
-              {lane.title} · {lane.items.length}
+              {lane.title} · {lane.matched ?? lane.items.length}
             </option>
           ))}
         </select>
@@ -725,7 +740,8 @@ function LaneView<T extends { id: string }>({
     id: lane.id,
     disabled: !lane.droppable || rejects,
   });
-  const cards = `${items.length} ${tp(items.length, 'card')}`;
+  const count = lane.matched ?? items.length;
+  const cards = `${count} ${tp(count, 'card')}`;
   return (
     <section
       ref={setNodeRef}
@@ -742,7 +758,7 @@ function LaneView<T extends { id: string }>({
           title={t('Expand {lane}', { lane: lane.title })}
           onClick={onToggle}
         >
-          <span className="count">{items.length}</span>
+          <span className="count">{count}</span>
           <span className="lane-stub-title">{lane.title}</span>
         </button>
       ) : (
@@ -751,9 +767,9 @@ function LaneView<T extends { id: string }>({
             <h3>
               {lane.titleNode ?? lane.title}{' '}
               <span className="count">
-                {lane.total === undefined || lane.total === items.length
-                  ? items.length
-                  : `${items.length}/${lane.total}`}
+                {lane.total === undefined || lane.total === count
+                  ? count
+                  : `${count}/${lane.total}`}
               </span>
             </h3>
             <button

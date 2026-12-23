@@ -94,6 +94,7 @@ class FakeGoogle {
 describe('Google sign-in (T1)', () => {
   let t: TestContext;
   let google: FakeGoogle;
+  let logs = '';
   let director: string;
   let databaseUrl: string;
   let projectId: string;
@@ -113,7 +114,14 @@ describe('Google sign-in (T1)', () => {
         GOOGLE_CLIENT_SECRET: 'secret',
         INITIAL_ADMIN_EMAIL: address('Owner'),
       },
-      { oidcFetch: google.fetch },
+      {
+        oidcFetch: google.fetch,
+        logStream: {
+          write: (line) => {
+            logs += line;
+          },
+        },
+      },
     );
     director = (await signInAsTeamMember(t, `lead-${run}@example.com`)).cookie;
     const created = await t.app.inject({
@@ -159,6 +167,8 @@ describe('Google sign-in (T1)', () => {
       headers: tamper.dropCookie ? {} : { cookie: `gw_oidc=${flow.value}` },
     });
     expect(back.statusCode).toBe(302);
+    expect(logs).not.toContain(code);
+    expect(logs).not.toContain(query.get('state')!);
     const session = back.cookies.find((c) => c.name === 'gw_session' && c.value);
     return {
       location: back.headers.location as string,
@@ -179,6 +189,16 @@ describe('Google sign-in (T1)', () => {
     const email = address('stranger');
     const res = await signIn({ sub: `stranger-${run}`, email });
     expect(res.cookie).toBeNull();
+    await t.app.inject({
+      method: 'GET',
+      url: '/api/projects/' + projectId + '/search?q=fictional-sensitive-phrase',
+      headers: { cookie: director },
+    });
+    expect(logs).toContain('"route":"/api/auth/google/callback"');
+    expect(logs).toContain('"reqId":');
+    expect(logs).toContain('"reason":"not_invited"');
+    expect(logs).not.toContain('fictional-sensitive-phrase');
+    expect(logs).not.toContain(email);
     expect(res.location).toBe(`/?auth_error=not_invited&email=${encodeURIComponent(email)}`);
     const users = await t.db.query('SELECT 1 FROM users WHERE email = $1', [email]);
     expect(users.rowCount).toBe(0);

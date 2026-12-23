@@ -349,8 +349,8 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
         let started: { url: string; checks: OidcChecks };
         try {
           started = await provider.start();
-        } catch (err) {
-          req.log.error(err, `${id} sign-in could not reach the provider`);
+        } catch {
+          req.log.error(`${id} sign-in could not reach the provider`);
           if (mailboxCode) return reply.status(503).send({ message: 'Sign-in unavailable.' });
           return back(reply, 'unavailable');
         }
@@ -405,12 +405,12 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
             config.initialAdminEmail,
             checks.mailboxCode ? hashToken(checks.mailboxCode) : undefined,
           );
-        } catch (err) {
-          req.log.error(err, `${id} sign-in failed`);
+        } catch {
+          req.log.error(`${id} sign-in failed`);
           return back(reply, 'failed');
         }
         if ('refused' in admission) {
-          req.log.info({ email: admission.email, reason: admission.refused }, 'sign-in refused');
+          req.log.info({ reason: admission.refused }, 'sign-in refused');
           return back(reply, admission.refused, admission.email);
         }
         await startSession(app, reply, admission.userId);

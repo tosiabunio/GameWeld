@@ -185,7 +185,10 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
         members: members.rows.map((m) => ({
           userId: m.user_id,
           displayName: m.display_name,
-          email: m.email,
+          email:
+            req.access!.membership.roles.includes('observer') && m.user_id !== req.user!.id
+              ? null
+              : m.email,
           roles: m.roles,
           canAccept: m.can_accept,
           avatarUrl: avatarUrl(m.user_id, m.avatar_id),

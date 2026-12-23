@@ -148,3 +148,96 @@ test('Done shows what was accepted lately, and the rest by month behind "Show ol
   const overview = await (await page.request.get(`/api/projects/${project}/overview`)).json();
   expect(overview.items.filter((i: { state: string }) => i.state === 'done')).toHaveLength(20);
 });
+
+test('Backlog loads Done incrementally and a title search reaches the oldest page', async ({
+  page,
+}) => {
+  const { project, post } = await newProject(page, 'History window');
+  const db = new pg.Client({ connectionString: databaseUrl });
+  await db.connect();
+  try {
+    await db.query(
+      `WITH added AS (
+      INSERT INTO backlog_items(project_id,title,category,state,rank)
+      SELECT $1,'Level '||i,'must','done','a0' FROM generate_series(1,110) i RETURNING id,title
+    )
+    INSERT INTO acceptances(item_id,accepted_by,accepted_at)
+    SELECT added.id,m.user_id,now()-split_part(title,' ',2)::int*interval '1 minute'
+    FROM added JOIN project_memberships m ON m.project_id=$1`,
+      [project],
+    );
+  } finally {
+    await db.end();
+  }
+  await post('/projects/' + project + '/boards', { name: 'Current' });
+  const reads: URL[] = [];
+  page.on('request', (req) => {
+    const url = new URL(req.url());
+    if (req.method() === 'GET' && url.pathname.startsWith('/api/projects/' + project + '/'))
+      reads.push(url);
+  });
+  await page.goto('/projects/' + project + '/backlog');
+  const lane = page.getByTestId('lane-done');
+  const cards = lane.getByTestId('item-card');
+  await expect(cards).toHaveCount(50);
+  await expect(lane.locator('h3 .count')).toHaveText('110');
+  expect(reads.some((url) => url.pathname.endsWith('/board'))).toBe(false);
+  expect(reads.some((url) => url.pathname.endsWith('/board/scope-summary'))).toBe(true);
+  expect(
+    reads
+      .filter((url) => url.pathname.endsWith('/backlog'))
+      .every((url) => url.searchParams.get('state') === 'open,ready_for_review'),
+  ).toBe(true);
+  expect(reads.some((url) => url.searchParams.has('beforeId'))).toBe(false);
+  await lane.getByRole('button', { name: 'Show 50 older' }).click();
+  await expect(cards).toHaveCount(100);
+  expect(reads.some((url) => url.searchParams.has('beforeId'))).toBe(true);
+  await lane.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(cards).toHaveCount(50);
+  await page.getByRole('button', { name: 'Search titles' }).click();
+  await page.getByRole('searchbox').fill('Level 110');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('Level 110');
+  await expect(lane.locator('h3 .count')).toHaveText('1/110');
+});
+
+test('a developer skips board reads and foreign comments do not reload the Backlog', async ({
+  page,
+  browser,
+}) => {
+  const { project, post } = await newProject(page, 'Live backlog');
+  const p = '/projects/' + project;
+  await post(p + '/members', { email: 'developer@gameweld.local', roles: ['developer'] });
+  const item = await post(p + '/backlog', { title: 'Flight', category: 'must' });
+  const task = await post(p + '/backlog/' + item.id + '/tasks', {
+    title: 'Work',
+    category: 'code',
+  });
+  const other = await browser.newPage();
+  try {
+    await signIn(other, 'developer');
+    const reads: string[] = [];
+    other.on('request', (req) => {
+      const path = new URL(req.url()).pathname;
+      if (
+        req.method() === 'GET' &&
+        (path.startsWith('/api' + p + '/backlog') || path.startsWith('/api' + p + '/board'))
+      )
+        reads.push(path);
+    });
+    const connected = other.waitForResponse((res) => res.url().endsWith('/api/events'));
+    await other.goto(p + '/backlog');
+    await connected;
+    await expect(other.getByTestId('lane-must').getByTestId('item-card')).toHaveCount(1);
+    expect(reads.some((path) => path.includes('/board'))).toBe(false);
+    const count = reads.length;
+    await post(p + '/tasks/' + task.id + '/comments', { body: 'Comment only' });
+    await other.waitForTimeout(500);
+    expect(reads).toHaveLength(count);
+    await post(p + '/backlog', { title: 'Visible change', category: 'must' });
+    await expect(other.getByTestId('lane-must').getByTestId('item-card')).toHaveCount(2);
+    expect(reads.length).toBeGreaterThan(count);
+  } finally {
+    await other.close();
+  }
+});

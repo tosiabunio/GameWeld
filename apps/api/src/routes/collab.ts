@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import type { Attachment, Comment, Dependency, ProjectRole } from '@gameweld/domain';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -13,6 +14,35 @@ import { badRequest, conflict, HttpError, notFound } from '../errors.ts';
 import { linkUrl } from '../input.ts';
 import { PayloadTooLarge, PREVIEW_IMAGE_TYPES } from '../storage.ts';
 import * as schema from '../schemas.ts';
+
+// Reserve bounded blocks before passing their bytes to storage. Small uploads reserve
+// their exact size. A slow client holds no connection or database lock between blocks.
+async function* reserveDemoUpload(db: Queryable, key: string, file: Readable, quota: number) {
+  let pending: Buffer[] = [];
+  let bytes = 0;
+  async function reserve() {
+    const result = await db.query<{ ok: boolean }>('SELECT reserve_demo_bytes($1,$2,$3) AS ok', [
+      key,
+      bytes,
+      quota,
+    ]);
+    if (!result.rows[0]?.ok)
+      throw new HttpError(
+        413,
+        'The demo has no room for more files until it next goes back to its sample data.',
+      );
+    const data = Buffer.concat(pending, bytes);
+    pending = [];
+    bytes = 0;
+    return data;
+  }
+  for await (const chunk of file) {
+    pending.push(chunk as Buffer);
+    bytes += (chunk as Buffer).length;
+    if (bytes >= 256 * 1024) yield await reserve();
+  }
+  if (bytes) yield await reserve();
+}
 
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 const commentSchema = z.object({ body: z.string().trim().min(1).max(20_000) });
@@ -406,19 +436,6 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
           projectId,
           req.params as { itemId?: string; taskId?: string },
         );
-        // The demo is open to anyone and shares its disk with the teams: together its projects
-        // hold only so much, until the next reset empties them.
-        if (req.access!.project.demo && config.demoStorageBytes !== null) {
-          const used = await db.query<{ bytes: string }>(
-            `SELECT coalesce(sum(a.size_bytes), 0) AS bytes
-               FROM attachments a JOIN projects p ON p.id = a.project_id WHERE p.demo`,
-          );
-          if (Number(used.rows[0]!.bytes) >= config.demoStorageBytes)
-            throw new HttpError(
-              413,
-              'The demo has no room for more files until it next goes back to its sample data.',
-            );
-        }
         const part = await req
           .file({ limits: { fileSize: config.attachmentMaxBytes } })
           .catch(() => null);
@@ -434,7 +451,12 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
           [key],
         );
         try {
-          const { sizeBytes } = await storage.put(key, part.file, config.attachmentMaxBytes);
+          const quota = req.access!.project.demo ? config.demoStorageBytes : null;
+          const source =
+            quota === null
+              ? part.file
+              : Readable.from(reserveDemoUpload(db, key, part.file, quota), { objectMode: false });
+          const { sizeBytes } = await storage.put(key, source, config.attachmentMaxBytes);
           if (part.file.truncated) throw new PayloadTooLarge();
           // An item's cover belongs to the backlog, so only those who may edit it change it by
           // uploading; anyone who works a task may change the task's own cover.

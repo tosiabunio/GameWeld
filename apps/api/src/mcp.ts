@@ -5,6 +5,7 @@ import {
   type AuthProviders,
   type BacklogItem,
   type BacklogItemDetail,
+  type DonePage,
   type BoardSummary,
   type BoardView,
   type ColumnStay,
@@ -285,22 +286,31 @@ const TOOLS: Tool[] = [
         ),
     },
     run: async (api, { projectId, acceptedSince }) => {
-      const items = await api.get<BacklogItem[]>(`/projects/${projectId}/backlog`);
+      const base = `/projects/${projectId}/backlog`;
+      const items = await api.get<BacklogItem[]>(base, { state: 'open,ready_for_review' });
       const lane = (pick: (i: BacklogItem) => boolean) => items.filter(pick).map(compactItem);
-      const since = acceptedSince
-        ? new Date(acceptedSince).getTime()
-        : Date.now() - RECENT_DONE_DAYS * 86_400_000;
-      const done = items
-        .filter((i) => i.state === 'done')
-        .sort((a, b) => (b.acceptedAt ?? '').localeCompare(a.acceptedAt ?? ''));
-      const recent = done.filter((i) => new Date(i.acceptedAt ?? 0).getTime() >= since);
+      const since =
+        acceptedSince ?? new Date(Date.now() - RECENT_DONE_DAYS * 86_400_000).toISOString();
+      const recent: BacklogItem[] = [];
+      let cursor: DonePage['next'] = null;
+      let olderDone: number;
+      do {
+        const page: DonePage = await api.get<DonePage>(base + '/done', {
+          acceptedSince: since,
+          limit: 100,
+          ...(cursor ?? {}),
+        });
+        recent.push(...page.items);
+        olderDone = page.total - page.matched;
+        cursor = page.next;
+      } while (cursor);
       return {
         ...Object.fromEntries(
           MOSCOW_CATEGORIES.map((c) => [c, lane((i) => i.state === 'open' && i.category === c)]),
         ),
         readyForReview: lane((i) => i.state === 'ready_for_review'),
         done: recent.map(compactItem),
-        ...(done.length > recent.length ? { olderDone: done.length - recent.length } : {}),
+        ...(olderDone ? { olderDone } : {}),
       };
     },
   }),

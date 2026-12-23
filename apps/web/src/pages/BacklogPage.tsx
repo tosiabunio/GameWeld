@@ -1,4 +1,4 @@
-import type { BacklogItem, BacklogLane, BoardView, MoscowCategory } from '@gameweld/domain';
+import type { BacklogItem, BacklogLane, ScopeSummary, MoscowCategory } from '@gameweld/domain';
 import {
   BACKLOG_LANES,
   CATEGORY_LABELS,
@@ -6,7 +6,7 @@ import {
   laneOf,
   MOSCOW_CATEGORIES,
 } from '@gameweld/domain';
-import { useCallback, useEffect, useMemo, useState, type SubmitEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, ApiError } from '../api.ts';
 import { backlogFiltersOn, matchesItem, useCardFilters } from '../cardFilters.ts';
@@ -16,58 +16,69 @@ import { CardLanes, type Lane } from '../components/CardLanes.tsx';
 import { coverImages, NOT_A_COVER_IMAGE } from '../components/coverDrop.ts';
 import { DisplayMenu } from '../components/DisplayMenu.tsx';
 import { useDisplayOptions } from '../displayOptions.ts';
-import { acceptedMonth, byAcceptance, recentCount } from '../doneWindow.ts';
+import { acceptedMonth, recentCount } from '../doneWindow.ts';
 import { LoadError } from '../components/LoadError.tsx';
 import { lang, t, tj, tp } from '../i18n/index.ts';
 import { LANE_PAGE } from '../lanePaging.ts';
+import { useDoneHistory } from '../useDoneHistory.ts';
 import { useProject } from './ProjectPage.tsx';
 
 const isCategory = (lane: string): lane is MoscowCategory =>
   (MOSCOW_CATEGORIES as readonly string[]).includes(lane);
 
 export function BacklogPage() {
-  const { project, dataVersion } = useProject();
+  const { project, backlogVersion } = useProject();
+  const [filters] = useCardFilters(project.id);
+  const [revision, setRevision] = useState(0);
+  const {
+    page: done,
+    failed: doneFailed,
+    setLimit,
+  } = useDoneHistory(project.id, filters, backlogVersion, revision);
   const navigate = useNavigate();
   const canManage = project.permissions['backlog.manage'];
   const [items, setItems] = useState<BacklogItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const canSelectScope = project.permissions['board.select_scope'];
-  const [board, setBoard] = useState<BoardView | null>(null);
+  const [board, setBoard] = useState<ScopeSummary | null>(null);
   const [activating, setActivating] = useState<string | null>(null);
   // A dropped picture becomes the item's cover, which only backlog editors may change.
   const canSetCover = project.permissions['backlog.manage'];
   const [uploading, setUploading] = useState<string | null>(null);
 
   const [loadFailed, setLoadFailed] = useState(false);
+  const latest = useRef(0);
   const reload = useCallback(async () => {
+    const request = ++latest.current;
     try {
       const [nextItems, nextBoard] = await Promise.all([
-        api.backlog(project.id),
-        api.activeBoard(project.id),
+        api.unfinishedBacklog(project.id),
+        canSelectScope ? api.scopeSummary(project.id) : null,
       ]);
+      if (request !== latest.current) return;
       setItems(nextItems);
       setBoard(nextBoard);
       setLoadFailed(false);
     } catch {
       // What is shown stays. With nothing shown yet, the page says so and offers another try.
-      setLoadFailed(true);
+      if (request === latest.current) setLoadFailed(true);
     }
-  }, [project.id]);
+  }, [project.id, canSelectScope]);
 
   // Also when someone else changes the project (live updates).
   useEffect(() => {
     void reload();
-  }, [reload, dataVersion]);
+  }, [reload, backlogVersion]);
 
   const grouped = useMemo(() => {
     const map = new Map<BacklogLane, BacklogItem[]>(BACKLOG_LANES.map((l) => [l, []]));
     for (const item of items ?? []) map.get(laneOf(item))!.push(item);
     map.get('ready_for_review')!.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     // By acceptance: a comment on an item accepted long ago must not lift it to the top.
-    map.set('done', byAcceptance(map.get('done')!));
+    map.set('done', done?.items ?? []);
     return map;
-  }, [items]);
+  }, [items, done]);
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
@@ -76,6 +87,7 @@ export function BacklogPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('Something went wrong'));
     }
+    setRevision((v) => v + 1);
     await reload();
   }
 
@@ -110,7 +122,6 @@ export function BacklogPage() {
     void move(item, item.category, without[target - 1]?.id ?? null, without[target]?.id ?? null);
   }
 
-  const [filters] = useCardFilters(project.id);
   const filtering = backlogFiltersOn(filters);
   const { doneWindow } = useDisplayOptions();
 
@@ -119,9 +130,10 @@ export function BacklogPage() {
       BACKLOG_LANES.map((lane) => ({
         id: lane,
         title: t(LANE_LABELS[lane]),
-        items: filtering
-          ? grouped.get(lane)!.filter((item) => matchesItem(item, filters))
-          : grouped.get(lane)!,
+        items:
+          filtering && lane !== 'done'
+            ? grouped.get(lane)!.filter((item) => matchesItem(item, filters))
+            : grouped.get(lane)!,
         total: grouped.get(lane)!.length,
         droppable: isCategory(lane),
         className: isCategory(lane) ? `prio-${lane}` : `lifecycle state-${lane}`,
@@ -130,6 +142,9 @@ export function BacklogPage() {
         ...(lane === 'done'
           ? {
               older: true,
+              total: done?.total ?? 0,
+              matched: done?.matched ?? 0,
+              onLimitChange: setLimit,
               groupOf: (item: BacklogItem) => acceptedMonth(item, lang),
               ...(filtering
                 ? {}
@@ -149,16 +164,21 @@ export function BacklogPage() {
             }
           : {}),
       })),
-    [grouped, canManage, project.id, filtering, filters, doneWindow],
+    [grouped, canManage, project.id, filtering, filters, doneWindow, done, setLimit],
   );
 
-  if (items === null)
-    return loadFailed ? (
-      <LoadError message={t('Could not load the Backlog')} retry={() => void reload()} />
-    ) : (
-      <p>{t('Loading…')}</p>
-    );
-
+  const retry = (
+    <LoadError
+      message={t('Could not load the Backlog')}
+      retry={() => {
+        setRevision((v) => v + 1);
+        void reload();
+      }}
+    />
+  );
+  const failed = loadFailed || doneFailed;
+  if (!items || !done) return failed ? retry : <p>{t('Loading…')}</p>;
+  const totalItems = items.length + done.total;
   return (
     <div data-testid="backlog">
       {/* One line, so that the lanes get the height: the title, its figures, and the controls. */}
@@ -168,7 +188,7 @@ export function BacklogPage() {
           <p className="muted small">
             {/* English says "items" whatever the count; other languages take the form they need. */}
             {t('{items} · {count} on the Workboard', {
-              items: `${items.length} ${tp(items.length, 'items', 'items')}`,
+              items: `${totalItems} ${tp(totalItems, 'items', 'items')}`,
               count: items.filter((item) => item.activeBoard).length,
             })}
           </p>
@@ -178,6 +198,7 @@ export function BacklogPage() {
           <DisplayMenu done />
         </div>
       </header>
+      {failed && retry}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -186,8 +207,8 @@ export function BacklogPage() {
       <CardFilterRow
         projectId={project.id}
         board={false}
-        shown={lanes.reduce((sum, lane) => sum + lane.items.length, 0)}
-        total={items.length}
+        shown={lanes.reduce((sum, lane) => sum + (lane.matched ?? lane.items.length), 0)}
+        total={totalItems}
         noun="items"
       />
       <CardLanes
