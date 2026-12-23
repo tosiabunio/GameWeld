@@ -3,6 +3,7 @@ import { PROJECT_ROLES, ROLE_LABELS, toggleRole } from '@gameweld/domain';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, ApiError } from '../api.ts';
+import { DraftConflicts, useDraft } from '../components/Draft.tsx';
 import { TransferPanel } from '../components/TransferPanel.tsx';
 import { t } from '../i18n/index.ts';
 import { useCurrentUser } from '../session.tsx';
@@ -16,7 +17,7 @@ export function SettingsPage() {
       <section className="panel" aria-labelledby="settings-heading">
         <h2 id="settings-heading">{t('Settings')}</h2>
         {!canEdit && <p className="muted">{t('Only a Game Director can change settings.')}</p>}
-        <SettingsForm readOnly={!canEdit} />
+        <SettingsForm key={project.id} readOnly={!canEdit} />
       </section>
       <section className="panel" aria-labelledby="members-heading">
         <h2 id="members-heading">{t('Members')}</h2>
@@ -34,56 +35,46 @@ export function SettingsPage() {
 
 function SettingsForm({ readOnly }: { readOnly: boolean }) {
   const { project, reload } = useProject();
-  const [name, setName] = useState(project.name);
-  const [description, setDescription] = useState(project.description);
-  const [scopeLimit, setScopeLimit] = useState(project.scopeLimit);
-  const [doneRestricted, setDoneRestricted] = useState(project.doneRestricted);
+  const {
+    values: { name, description, scopeLimit, doneRestricted },
+    patch,
+    dirty,
+    change,
+    conflicts,
+    reset,
+  } = useDraft(
+    {
+      name: project.name,
+      description: project.description,
+      scopeLimit: project.scopeLimit,
+      doneRestricted: project.doneRestricted,
+    },
+    {
+      name: t('Name'),
+      description: t('Description'),
+      scopeLimit: t('Workboard scope limit'),
+      doneRestricted: t('Restrict moving tasks into Done to Testers'),
+    },
+  );
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-
-  // Take each field from the server only when it changed there. The project is loaded again for
-  // many reasons (a member's roles on this very page, a label, someone else's change), and none
-  // of them should wipe a name or description that is still being written.
-  useEffect(() => setName(project.name), [project.name]);
-  useEffect(() => setDescription(project.description), [project.description]);
-  useEffect(() => setScopeLimit(project.scopeLimit), [project.scopeLimit]);
-  useEffect(() => setDoneRestricted(project.doneRestricted), [project.doneRestricted]);
-  // A save refused because the project changed meanwhile gives every field up to what is there
-  // now. The count moves after the reload, so the values taken are the current ones.
-  const [discarded, setDiscarded] = useState(0);
-  useEffect(() => {
-    setName(project.name);
-    setDescription(project.description);
-    setScopeLimit(project.scopeLimit);
-    setDoneRestricted(project.doneRestricted);
-    // Only when a save was refused: the fields above follow the server one by one.
-  }, [discarded]);
-
-  const dirty =
-    name !== project.name ||
-    description !== project.description ||
-    scopeLimit !== project.scopeLimit ||
-    doneRestricted !== project.doneRestricted;
+  const [saving, setSaving] = useState(false);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
+    if (readOnly || !dirty || saving || conflicts.length) return;
+    setSaving(true);
     setStatus(null);
     try {
-      await api.updateProject(project.id, {
-        version: project.version,
-        name,
-        description,
-        scopeLimit,
-        doneRestricted,
-      });
+      await api.updateProject(project.id, { version: project.version, ...patch });
       await reload();
+      reset();
       setStatus({ kind: 'ok', text: t('Settings saved.') });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         await reload();
-        setDiscarded((n) => n + 1);
         setStatus({
           kind: 'error',
-          text: `${err.message} ${t('Your unsaved changes were replaced with the current values.')}`,
+          text: t('Your draft is still here. Review the current values before saving again.'),
         });
       } else {
         setStatus({
@@ -91,6 +82,8 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
           text: err instanceof ApiError ? err.message : t('Could not save'),
         });
       }
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -100,19 +93,19 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
         {t('Name')}
         <input
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => change('name', e.target.value)}
           required
           maxLength={200}
-          readOnly={readOnly}
+          readOnly={readOnly || saving}
         />
       </label>
       <label>
         {t('Description')}
         <textarea
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => change('description', e.target.value)}
           rows={3}
-          readOnly={readOnly}
+          readOnly={readOnly || saving}
         />
       </label>
       <label>
@@ -122,24 +115,31 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
           min={1}
           max={1000}
           value={scopeLimit}
-          onChange={(e) => setScopeLimit(Number(e.target.value))}
-          readOnly={readOnly}
+          onChange={(e) => change('scopeLimit', Number(e.target.value))}
+          readOnly={readOnly || saving}
         />
       </label>
       <label className="check">
         <input
           type="checkbox"
           checked={doneRestricted}
-          onChange={(e) => setDoneRestricted(e.target.checked)}
-          disabled={readOnly}
+          onChange={(e) => change('doneRestricted', e.target.checked)}
+          disabled={readOnly || saving}
           data-testid="done-restricted"
         />
         {t('Restrict moving tasks into Done to Testers')}
       </label>
-      {status && <p className={status.kind === 'ok' ? 'ok' : 'error'}>{status.text}</p>}
+      <DraftConflicts conflicts={conflicts} />
+      {status && (status.kind === 'error' || !dirty) && (
+        <p className={status.kind === 'ok' ? 'ok' : 'error'}>{status.text}</p>
+      )}
       {!readOnly && (
         <div className="row">
-          <button type="submit" className="primary" disabled={!dirty}>
+          <button
+            type="submit"
+            className="primary"
+            disabled={!dirty || saving || conflicts.length > 0}
+          >
             {t('Save settings')}
           </button>
         </div>
@@ -357,7 +357,7 @@ function AddMemberForm() {
         </datalist>
         <span className="hint">
           {t(
-            'Anyone with a Google account. Someone who has not signed in yet is invited, and joins the first time they sign in with this address.',
+            'Anyone with a Google account. For mailboxes outside Gmail or Google Workspace, ask the instance administrator to send a confirmation code.',
           )}
         </span>
       </label>

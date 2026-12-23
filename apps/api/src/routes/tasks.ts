@@ -223,13 +223,17 @@ async function fetchDetail(
  * until the task is saved, so that a member being removed at the same moment is either gone
  * before the task is theirs, or loses it with their other unfinished tasks.
  */
-async function assertAssignable(tx: Queryable, projectId: string, userId: string): Promise<void> {
+async function assignableMember(tx: Queryable, projectId: string, userId: string) {
   const res = await tx.query<{ roles: ProjectRole[] }>(
     `SELECT roles::text[] AS roles FROM project_memberships
-      WHERE project_id = $1 AND user_id = $2 FOR KEY SHARE`,
+      WHERE project_id = $1 AND user_id = $2 FOR SHARE`,
     [projectId, userId],
   );
-  const member = res.rows[0];
+  return res.rows[0];
+}
+
+async function assertAssignable(tx: Queryable, projectId: string, userId: string) {
+  const member = await assignableMember(tx, projectId, userId);
   if (!member) throw badRequest('The assignee must be a member of the project.');
   if (isObserver(member.roles))
     throw badRequest('An Observer reads the project and cannot be given tasks.');
@@ -256,6 +260,22 @@ export async function setTaskCompleted(
   syncPlacement = true,
 ): Promise<void> {
   if (task.completed === completed) return;
+  if (!completed && task.assignee) {
+    const member = await assignableMember(tx, task.projectId, task.assignee.id);
+    if (!member || isObserver(member.roles)) {
+      await tx.query('UPDATE tasks SET assignee_id=NULL WHERE id=$1', [task.id]);
+      await tx.query('DELETE FROM my_task_ranks WHERE task_id=$1', [task.id]);
+      await recordActivity(tx, {
+        projectId: task.projectId,
+        actorId,
+        action: 'task.updated',
+        entityType: 'task',
+        entityId: task.id,
+        previous: { assigneeId: task.assignee.id },
+        next: { assigneeId: null, reason: 'Assignee no longer eligible on reopening' },
+      });
+    }
+  }
   await tx.query(
     // Finished work is not blocked: completing a task lifts its block with its reason.
     `UPDATE tasks SET completed = $2, completed_at = $3, completed_by = $4,
@@ -305,7 +325,7 @@ export async function setTaskCompleted(
           entityType: 'task',
           entityId: task.id,
           previous: { columnId: task.placement.columnId },
-          next: { columnId: column.id, reason },
+          next: { boardId: task.placement.boardId, columnId: column.id, reason },
         });
       }
     }
@@ -375,6 +395,9 @@ export const taskRoutes: FastifyPluginAsync = async (app) => {
       const actorId = req.user!.id;
 
       const taskId = await withTransaction(db, async (tx) => {
+        // Membership changes lock the project first, then the membership and affected tasks.
+        if (input.assigneeId)
+          await tx.query('SELECT 1 FROM projects WHERE id=$1 FOR SHARE', [projectId]);
         // Lock the board before the parent so archival/scope removal cannot pass
         // the auto-placement check.
         const lockedBoard = await tx.query<{ id: string }>(
@@ -494,6 +517,7 @@ export const taskRoutes: FastifyPluginAsync = async (app) => {
       if (archived !== undefined) requireDirector(req, 'archive or restore a task');
 
       await withTransaction(db, async (tx) => {
+        if (assigneeId) await tx.query('SELECT 1 FROM projects WHERE id=$1 FOR SHARE', [projectId]);
         // Serialize deletion/restoration with placement, moves, scope changes and archival.
         const boards = await tx.query<{ id: string; state: string }>(
           `SELECT w.id, w.state FROM workboards w WHERE w.project_id = $1
@@ -534,12 +558,31 @@ export const taskRoutes: FastifyPluginAsync = async (app) => {
             throw badRequest('The cover must be a PNG, JPEG, GIF, or WebP image.');
         }
         if (newItemId !== undefined && newItemId !== current.itemId) {
-          const target = await tx.query<{ archived_at: Date | null }>(
-            'SELECT archived_at FROM backlog_items WHERE project_id = $1 AND id = $2 FOR UPDATE',
+          const target = await tx.query<{ archived_at: Date | null; state: string }>(
+            'SELECT archived_at,state FROM backlog_items WHERE project_id = $1 AND id = $2 FOR UPDATE',
             [projectId, newItemId],
           );
           if (!target.rows[0]) throw notFound('Target backlog item not found');
           if (target.rows[0].archived_at) throw conflict('The target backlog item is archived.');
+          if (
+            current.completed &&
+            !archived &&
+            target.rows[0].state === 'done' &&
+            current.placement &&
+            boards.rows.some((b) => b.id === current.placement!.boardId && b.state === 'active')
+          ) {
+            const reason = 'moved to accepted item';
+            await returnTask(tx, taskId, reason);
+            await recordActivity(tx, {
+              projectId,
+              actorId,
+              action: 'task.returned',
+              entityType: 'task',
+              entityId: taskId,
+              previous: { columnId: current.placement.columnId },
+              next: { boardId: current.placement.boardId, reason },
+            });
+          }
         }
 
         const next = {
@@ -713,6 +756,8 @@ export const taskRoutes: FastifyPluginAsync = async (app) => {
         const { taskId } = req.params as { taskId: string };
         const projectId = req.access!.project.id;
         await withTransaction(db, async (tx) => {
+          if (!completed)
+            await tx.query('SELECT 1 FROM projects WHERE id=$1 FOR SHARE', [projectId]);
           // Serialize completion with board moves and archival, before locking the task.
           // Include its archived board so reopening can safely close that placement.
           const lockedBoards = await tx.query<{ id: string }>(

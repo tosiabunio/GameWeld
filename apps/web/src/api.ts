@@ -20,6 +20,8 @@ import type {
   ChecklistItem,
   UpdateChecklistItemInput,
   BoardView,
+  ScopeSummary,
+  DonePage,
   CreateBoardInput,
   CreateBoardTaskInput,
   CreateColumnInput,
@@ -138,6 +140,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export const api = {
   providers: () => request<AuthProviders>('/api/auth/providers'),
+  signInWithCode: (provider: string, mailboxCode: string) =>
+    request<{ url: string }>(`/api/auth/${provider}/start`, json('POST', { mailboxCode })),
   me: () => request<CurrentUser | null>(ME),
   myAvatar: () => request<MyAvatar | null>('/api/me/avatar'),
   /** A new picture and the circle to keep from it. */
@@ -198,6 +202,12 @@ export const api = {
   updateInstancePerson: (userId: string, input: UpdateInstancePersonInput) =>
     request<InstancePerson>(`/api/admin/people/${userId}`, json('PATCH', input)),
 
+  unfinishedBacklog: (projectId: string) =>
+    request<BacklogItem[]>(`/api/projects/${projectId}/backlog?state=open,ready_for_review`),
+  donePage: (projectId: string, query: URLSearchParams, signal: AbortSignal) =>
+    request<DonePage>(`/api/projects/${projectId}/backlog/done?${query}`, { signal }),
+  scopeSummary: (projectId: string) =>
+    request<ScopeSummary | null>(`/api/projects/${projectId}/board/scope-summary`),
   backlog: (projectId: string) => request<BacklogItem[]>(`/api/projects/${projectId}/backlog`),
   createItem: (projectId: string, input: CreateItemInput) =>
     request<BacklogItem>(`/api/projects/${projectId}/backlog`, json('POST', input)),

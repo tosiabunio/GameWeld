@@ -97,14 +97,31 @@ describe('the Claude Code plugin, served by the instance', () => {
 describe('the plugin marketplace without PUBLIC_URL', () => {
   let t: TestContext;
   beforeAll(async () => {
-    t = await startApp();
+    t = await startApp({ TRUSTED_PROXIES: '192.0.2.10' });
   });
   afterAll(async () => {
     await t.close();
   });
 
+  it('ignores forwarding headers from a direct client', async () => {
+    const res = await t.app.inject({
+      method: 'GET',
+      url: '/api/claude/marketplace.json',
+      remoteAddress: '192.0.2.11',
+      headers: {
+        host: 'gameweld.example',
+        'x-forwarded-host': 'untrusted.example',
+        'x-forwarded-proto': 'https',
+      },
+    });
+    expect(res.json().plugins[0].source.url).toBe(
+      'http://gameweld.example/api/claude/gameweld.zip',
+    );
+  });
+
   it('names the zip at the address the request came to, through the proxy', async () => {
     const res = await t.app.inject({
+      remoteAddress: '192.0.2.10',
       method: 'GET',
       url: '/api/claude/marketplace.json',
       headers: { host: 'gameweld.example', 'x-forwarded-proto': 'https' },

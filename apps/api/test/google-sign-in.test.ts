@@ -1,6 +1,7 @@
 import { generateKeyPairSync, randomUUID, sign, type KeyObject } from 'node:crypto';
 import type { CustomFetch } from 'openid-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runAdmin } from '../src/admin.ts';
 import { ownDatabase, signInAsTeamMember, startApp, type TestContext } from './helpers.ts';
 
 /**
@@ -15,6 +16,7 @@ interface Person {
   sub: string;
   email: string;
   email_verified?: boolean;
+  hd?: string | null;
   name?: string;
 }
 
@@ -48,6 +50,7 @@ class FakeGoogle {
       exp: now + 3600,
       nonce,
       email_verified: true,
+      hd: 'example.com',
       ...person,
     })}`;
     return `${input}.${sign('sha256', Buffer.from(input), this.key).toString('base64url')}`;
@@ -91,6 +94,7 @@ class FakeGoogle {
 describe('Google sign-in (T1)', () => {
   let t: TestContext;
   let google: FakeGoogle;
+  let logs = '';
   let director: string;
   let databaseUrl: string;
   let projectId: string;
@@ -110,7 +114,14 @@ describe('Google sign-in (T1)', () => {
         GOOGLE_CLIENT_SECRET: 'secret',
         INITIAL_ADMIN_EMAIL: address('Owner'),
       },
-      { oidcFetch: google.fetch },
+      {
+        oidcFetch: google.fetch,
+        logStream: {
+          write: (line) => {
+            logs += line;
+          },
+        },
+      },
     );
     director = (await signInAsTeamMember(t, `lead-${run}@example.com`)).cookie;
     const created = await t.app.inject({
@@ -128,11 +139,16 @@ describe('Google sign-in (T1)', () => {
   /** The whole round trip: start, the person choosing an account at Google, the callback. */
   async function signIn(
     person: Person,
-    tamper: { state?: string; dropCookie?: boolean } = {},
+    tamper: { state?: string; dropCookie?: boolean; mailboxCode?: string } = {},
   ): Promise<{ location: string; cookie: string | null }> {
-    const start = await t.app.inject({ method: 'GET', url: '/api/auth/google/start' });
-    expect(start.statusCode).toBe(302);
-    const to = new URL(start.headers.location as string);
+    const url = '/api/auth/google/start';
+    const { mailboxCode } = tamper;
+    const start = mailboxCode
+      ? await t.app.inject({ method: 'POST', url, payload: { mailboxCode } })
+      : await t.app.inject({ method: 'GET', url });
+    expect(start.statusCode, start.body).toBe(mailboxCode ? 200 : 302);
+    const to = new URL(mailboxCode ? start.json().url : (start.headers.location as string));
+    if (mailboxCode) expect(to.href).not.toContain(mailboxCode);
     expect(to.origin + to.pathname).toBe(`${ISSUER}/o/oauth2/v2/auth`);
     expect(to.searchParams.get('redirect_uri')).toBe(
       'http://localhost:8090/api/auth/google/callback',
@@ -151,6 +167,8 @@ describe('Google sign-in (T1)', () => {
       headers: tamper.dropCookie ? {} : { cookie: `gw_oidc=${flow.value}` },
     });
     expect(back.statusCode).toBe(302);
+    expect(logs).not.toContain(code);
+    expect(logs).not.toContain(query.get('state')!);
     const session = back.cookies.find((c) => c.name === 'gw_session' && c.value);
     return {
       location: back.headers.location as string,
@@ -171,6 +189,16 @@ describe('Google sign-in (T1)', () => {
     const email = address('stranger');
     const res = await signIn({ sub: `stranger-${run}`, email });
     expect(res.cookie).toBeNull();
+    await t.app.inject({
+      method: 'GET',
+      url: '/api/projects/' + projectId + '/search?q=fictional-sensitive-phrase',
+      headers: { cookie: director },
+    });
+    expect(logs).toContain('"route":"/api/auth/google/callback"');
+    expect(logs).toContain('"reqId":');
+    expect(logs).toContain('"reason":"not_invited"');
+    expect(logs).not.toContain('fictional-sensitive-phrase');
+    expect(logs).not.toContain(email);
     expect(res.location).toBe(`/?auth_error=not_invited&email=${encodeURIComponent(email)}`);
     const users = await t.db.query('SELECT 1 FROM users WHERE email = $1', [email]);
     expect(users.rowCount).toBe(0);
@@ -191,7 +219,7 @@ describe('Google sign-in (T1)', () => {
       invitedBy: `lead-${run}`,
     });
 
-    // Any Google account: the address is not on any particular domain.
+    // A verified Google Workspace account.
     const res = await signIn({ sub: `artist-${run}`, email, name: 'Ada Artist' });
     expect(res.location).toBe('/');
     expect(await me(res.cookie!)).toMatchObject({
@@ -225,7 +253,148 @@ describe('Google sign-in (T1)', () => {
   it('recognises the same Google account after its address changes', async () => {
     const first = await signIn({ sub: `artist-${run}`, email: address('artist') });
     const renamed = await signIn({ sub: `artist-${run}`, email: address('ada') });
-    expect((await me(renamed.cookie!)).id).toBe((await me(first.cookie!)).id);
+    expect(await me(renamed.cookie!)).toMatchObject({
+      id: (await me(first.cookie!)).id,
+      email: address('ada'),
+    });
+    const old = address('artist');
+    const invite = await t.app.inject({
+      method: 'POST',
+      url: `/api/projects/${projectId}/members`,
+      headers: { cookie: director },
+      payload: { email: old, roles: ['tester'] },
+    });
+    expect(invite.statusCode).toBe(202);
+    const replacement = await signIn({ sub: `new-artist-${run}`, email: old });
+    const another = await me(replacement.cookie!);
+    expect(another.id).not.toBe((await me(first.cookie!)).id);
+    expect(another.isAdmin).toBe(false);
+    for (const [cookie, role] of [
+      [renamed.cookie!, 'developer'],
+      [replacement.cookie!, 'tester'],
+    ] as const) {
+      const project = await t.app.inject({
+        method: 'GET',
+        url: `/api/projects/${projectId}`,
+        headers: { cookie },
+      });
+      expect(project.json().roles).toEqual([role]);
+    }
+  });
+
+  it('refuses another subject at an admin address, including a change from a known subject', async () => {
+    const email = address('protected');
+    const admin = await signInAsTeamMember(t, email, { admin: true });
+    const other = await signInAsTeamMember(t, address('other'));
+    const { rows } = await t.db.query('SELECT subject FROM identities WHERE user_id = $1', [
+      other.id,
+    ]);
+    for (const sub of [randomUUID(), rows[0].subject]) {
+      const result = await signIn({ sub, email });
+      expect(result.cookie).toBeNull();
+      expect(result.location).toBe('/?auth_error=account_conflict');
+    }
+    expect((await me(other.cookie)).isAdmin).toBe(false);
+    expect((await me(admin.cookie)).isAdmin).toBe(true);
+    expect(
+      (await t.db.query('SELECT 1 FROM identities WHERE user_id = $1', [admin.id])).rowCount,
+    ).toBe(1);
+  });
+
+  it('admits only one of two simultaneous first sign-ins claiming the same invitation', async () => {
+    const email = `mail-${run}@gmail.com`;
+    await t.db.query('INSERT INTO instance_invitations (email, is_admin) VALUES ($1, true)', [
+      email,
+    ]);
+    const results = await Promise.all(
+      [1, 2].map(() => signIn({ sub: randomUUID(), email, hd: null })),
+    );
+    expect(results.filter((result) => result.cookie)).toHaveLength(1);
+    expect(results.map((result) => result.location)).toContain('/?auth_error=account_conflict');
+    expect((await t.db.query('SELECT 1 FROM users WHERE email = $1', [email])).rowCount).toBe(1);
+  });
+
+  it('requires a current, single-use mailbox code for an external address and protects both invitations', async () => {
+    const email = address('external');
+    const person = { sub: randomUUID(), email, hd: null };
+    const issue = async () => {
+      const lines: string[] = [];
+      await runAdmin(t.db, ['mailbox-code', email], (line) => lines.push(line));
+      return lines.at(-1)!;
+    };
+    await t.db.query('INSERT INTO instance_invitations (email, is_admin) VALUES ($1, true)', [
+      email,
+    ]);
+    await t.db.query(
+      "INSERT INTO project_invitations (email, project_id, roles) VALUES ($1, $2, '{developer}')",
+      [email, projectId],
+    );
+    expect((await signIn(person)).location).toBe('/?auth_error=mailbox_required');
+    const expired = await issue();
+    await t.db.query('UPDATE mailbox_codes SET expires_at = now() WHERE email = $1', [email]);
+    expect((await signIn(person, { mailboxCode: expired })).cookie).toBeNull();
+    const mailboxCode = await issue();
+    const wrong = await signIn({ ...person, email: address('another') }, { mailboxCode });
+    expect(wrong.cookie).toBeNull();
+    expect((await t.db.query('SELECT 1 FROM users WHERE email = $1', [email])).rowCount).toBe(0);
+    const result = await signIn(person, { mailboxCode });
+    const user = await me(result.cookie!);
+    expect(user).toMatchObject({ email, isAdmin: true });
+    expect(
+      (
+        await t.db.query(
+          'SELECT 1 FROM project_memberships WHERE user_id = $1 AND project_id = $2',
+          [user.id, projectId],
+        )
+      ).rowCount,
+    ).toBe(1);
+    expect((await signIn(person, { mailboxCode })).cookie).toBeNull();
+    expect((await me((await signIn(person)).cookie!)).id).toBe(user.id);
+  });
+
+  it('does not grant new rights to a previously confirmed external mailbox without a fresh code', async () => {
+    const admin = await signInAsTeamMember(t, address('inviter'), { admin: true });
+    const email = address('returning');
+    const person = { sub: randomUUID(), email, hd: null };
+    const code = async () => {
+      const lines: string[] = [];
+      await runAdmin(t.db, ['mailbox-code', email], (line) => lines.push(line));
+      return lines.at(-1)!;
+    };
+    await t.db.query(
+      'INSERT INTO instance_invitations (email, can_create_projects) VALUES ($1, true)',
+      [email],
+    );
+    const first = await signIn(person, { mailboxCode: await code() });
+    expect((await me(first.cookie!)).isAdmin).toBe(false);
+    const invite = await t.app.inject({
+      method: 'POST',
+      url: '/api/admin/invitations',
+      headers: { cookie: admin.cookie },
+      payload: { email, as: 'admin' },
+    });
+    expect(invite.statusCode).toBe(202);
+    const unconfirmed = await signIn(person);
+    expect((await me(unconfirmed.cookie!)).isAdmin).toBe(false);
+    const confirmed = await signIn(person, { mailboxCode: await code() });
+    expect((await me(confirmed.cookie!)).isAdmin).toBe(true);
+  });
+
+  it('does not accept an identity attached by an earlier automatic merge', async () => {
+    const email = address('merged');
+    const user = await signInAsTeamMember(t, email, { admin: true });
+    const { rows } = await t.db.query('SELECT subject FROM identities WHERE user_id = $1', [
+      user.id,
+    ]);
+    const secondary = randomUUID();
+    await t.db.query(
+      `INSERT INTO identities (provider, subject, user_id, email, created_at)
+       VALUES ('google', $1, $2, $3, now() + interval '1 minute')`,
+      [secondary, user.id, email],
+    );
+    expect((await signIn({ sub: secondary, email })).cookie).toBeNull();
+    const original = await signIn({ sub: rows[0].subject, email });
+    expect((await me(original.cookie!)).id).toBe(user.id);
   });
 
   it('refuses a new account whose address the provider has not verified', async () => {
@@ -243,8 +412,12 @@ describe('Google sign-in (T1)', () => {
 
   it('lets the initial admin in without an invitation, as admin while there is none', async () => {
     await t.db.query('UPDATE users SET is_admin = false');
+    expect(
+      (await signIn({ sub: randomUUID(), email: address('owner'), hd: null })).cookie,
+    ).toBeNull();
     const res = await signIn({ sub: `owner-${run}`, email: address('owner') });
     expect(await me(res.cookie!)).toMatchObject({ email: address('owner'), isAdmin: true });
+    expect((await signIn({ sub: randomUUID(), email: address('owner') })).cookie).toBeNull();
   });
 
   it('sends a cancelled sign-in back quietly', async () => {

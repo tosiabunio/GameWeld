@@ -146,3 +146,11 @@ export interface AddLinkInput {
   url: string;
   label?: string;
 }
+
+/** Complete counts and one page of matching, accepted items, newest first. */
+export interface DonePage {
+  total: number;
+  matched: number;
+  items: BacklogItem[];
+  next: { beforeAt: string; beforeId: string } | null;
+}

@@ -16,6 +16,7 @@ interface ProjectContextValue {
    * open over it, or by someone else (live updates). Pages load again when it moves.
    */
   dataVersion: number;
+  backlogVersion: number;
   notifyChanged: () => void;
 }
 
@@ -57,15 +58,27 @@ export function ProjectPage({ openTask }: { openTask: OpenTask | null }) {
   }, [reload]);
 
   const [dataVersion, setDataVersion] = useState(0);
-  const notifyChanged = useCallback(() => setDataVersion((version) => version + 1), []);
+  const [backlogVersion, setBacklogVersion] = useState(0);
+  const notifyChanged = useCallback(() => {
+    setDataVersion((version) => version + 1);
+    setBacklogVersion((version) => version + 1);
+  }, []);
 
   // Live updates: someone else changed something in this project. A burst of events, as one
   // action often causes, is one reload. Membership and settings belong to the project itself.
   useEffect(() => {
     let timer: number | undefined;
     let projectToo = false;
+    let backlogToo = false;
     const unsubscribe = subscribeLive((event) => {
       if (!isForeignChange(event, projectId!)) return;
+      // A burst can contain both a card change and an unrelated comment.
+      backlogToo ||=
+        event.resync === true ||
+        !event.a ||
+        !/^(comment\.|link\.|dependency\.|checklist\.|column\.|request\.|invitation\.|label\.|task\.moved$)/.test(
+          event.a,
+        );
       // Labels are part of the project too: pickers and filters list them.
       projectToo ||=
         event.resync === true ||
@@ -77,7 +90,9 @@ export function ProjectPage({ openTask }: { openTask: OpenTask | null }) {
       timer = window.setTimeout(() => {
         if (projectToo) void reload();
         projectToo = false;
-        notifyChanged();
+        if (backlogToo) notifyChanged();
+        else setDataVersion((version) => version + 1);
+        backlogToo = false;
       }, 200);
     });
     return () => {
@@ -167,7 +182,9 @@ export function ProjectPage({ openTask }: { openTask: OpenTask | null }) {
         </nav>
       }
     >
-      <ProjectContext.Provider value={{ project, reload, dataVersion, notifyChanged }}>
+      <ProjectContext.Provider
+        value={{ project, reload, dataVersion, backlogVersion, notifyChanged }}
+      >
         <Outlet />
         {openTask && <TaskModal key={openTask.taskId} {...openTask} />}
       </ProjectContext.Provider>

@@ -31,7 +31,7 @@ export const userRoutes: FastifyPluginAsync = async (app) => {
              OR ($2 AND NOT ${personaSql('u.id')})
              OR EXISTS (SELECT 1 FROM project_memberships mine
                           JOIN project_memberships theirs ON theirs.project_id = mine.project_id
-                         WHERE mine.user_id = $1 AND theirs.user_id = u.id)
+                         WHERE mine.user_id = $1 AND NOT ('observer'=ANY(mine.roles)) AND theirs.user_id = u.id)
           ORDER BY u.display_name`,
         [req.user!.id, req.user!.isAdmin],
       );

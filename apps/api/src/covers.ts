@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import sharp from 'sharp';
+import { withTransaction, type Db } from './db.ts';
 import type { Storage } from './storage.ts';
 
 /**
@@ -28,6 +29,7 @@ const rendering = new Map<string, Promise<boolean>>();
  * Returns null when the original is missing from storage.
  */
 export async function coverRendition(
+  db: Db,
   storage: Storage,
   storageKey: string,
 ): Promise<Readable | null> {
@@ -37,13 +39,18 @@ export async function coverRendition(
   // Concurrent first requests share one render.
   let pending = rendering.get(key);
   if (!pending) {
-    pending = render(storage, storageKey, key).finally(() => rendering.delete(key));
+    pending = render(db, storage, storageKey, key).finally(() => rendering.delete(key));
     rendering.set(key, pending);
   }
-  return (await pending) ? storage.get(key) : null;
+  return (await pending)
+    ? storage.get(key).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'ENOENT') throw err;
+        return null;
+      })
+    : null;
 }
 
-async function render(storage: Storage, sourceKey: string, key: string): Promise<boolean> {
+async function render(db: Db, storage: Storage, sourceKey: string, key: string): Promise<boolean> {
   const source = await storage.get(sourceKey).catch(() => null);
   if (!source) return false;
   // Originals are bounded by the upload limit, so reading one into memory is safe.
@@ -59,6 +66,14 @@ async function render(storage: Storage, sourceKey: string, key: string): Promise
   } catch {
     throw new UnreadableImage();
   }
-  await storage.put(key, Readable.from(output), output.length);
-  return true;
+  // Rendering can outlast the attachment. Serialize only publication with deletion so
+  // a late renderer cannot recreate a cover after the cleanup job has finished.
+  return withTransaction(db, async (tx) => {
+    const live = await tx.query('SELECT 1 FROM attachments WHERE storage_key = $1 FOR KEY SHARE', [
+      sourceKey,
+    ]);
+    if (!live.rowCount) return false;
+    await storage.put(key, Readable.from(output), output.length);
+    return true;
+  });
 }

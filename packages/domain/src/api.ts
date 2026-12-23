@@ -128,7 +128,14 @@ export interface AuthProviders {
 }
 
 /** Why a sign-in through a provider did not get in, as `?auth_error=` on the sign-in page. */
-export type SignInError = 'not_invited' | 'email_unverified' | 'expired' | 'failed' | 'unavailable';
+export type SignInError =
+  | 'not_invited'
+  | 'email_unverified'
+  | 'account_conflict'
+  | 'mailbox_required'
+  | 'expired'
+  | 'failed'
+  | 'unavailable';
 
 /** What quick open finds in a project for a few typed letters. */
 export interface SearchResults {

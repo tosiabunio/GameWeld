@@ -13,15 +13,17 @@ initial admin. After that, everyone is invited from inside GameWeld.
 - **Access is by invitation only, and anyone with a Google account can be invited.** That includes
   Gmail and any Google Workspace domain; no domain is favoured or restricted. A Game Director
   invites an e-mail address in **Project settings → Members → Add member**.
-- **Someone who has signed in before becomes a member at once.** Anyone else gets an invitation,
-  listed under **Invited, not signed in yet** until they sign in. Their first sign-in with that
-  address turns every invitation they have into a membership. **GameWeld sends no e-mail**, so
-  tell the person to sign in at the instance's address.
+- **Known Gmail and Google Workspace users can be added immediately.** Other invitations
+  wait for a verified sign-in. **GameWeld sends no e-mail.** Tell the person where to sign in.
+  For a mailbox hosted outside Google, follow [Mailbox confirmation](#mailbox-confirmation).
 - **Only an address Google has verified counts.** Addresses are compared ignoring letter case and
   nothing else. `j.smith@gmail.com` and `jsmith@gmail.com` are different invitations, even though
   Gmail delivers both to one inbox.
-- **After the first sign-in, a person is recognised by their Google account, not by their
-  address.** If their address changes at Google, they keep their account and projects.
+- **A Google account is identified by its provider and subject.** A verified rename updates
+  the address used for invitations and keeps the person's projects. A second account using
+  the same address cannot inherit access. If the original address still appears on a previous
+  owner's account, have them sign in with their renamed account or ask the operator to review
+  the conflict. Do not assign rights based on a disputed address.
 - **A sign-in without an invitation is refused, and no account is made.** The sign-in page names
   the address that was used. This is often the wrong one of several Google accounts; the page
   offers Google's account chooser each time.
@@ -41,6 +43,35 @@ Two limits to know:
 - **Signing out of Google does not sign anyone out of GameWeld.** A GameWeld session lasts
   `SESSION_TTL_HOURS` (14 days by default). Removing a member from a project takes effect
   immediately.
+
+## Mailbox confirmation
+
+Google can confirm ownership of Gmail and Google Workspace mailboxes using the verified
+address and the hosted domain claim. For [other mailboxes](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token),
+an old verification can outlive a change of mailbox owner. To claim invitations, confirm a
+changed external address, or bootstrap an external admin, use a single-use code.
+
+1. The instance operator runs `npm run admin -w apps/api -- mailbox-code person@example.com`
+   inside the application container. Use the actual invited address. The code expires after
+   30 minutes. Issuing another code for the address replaces the previous one.
+2. The operator sends the code **only by e-mail to that exact address**. Never provide
+   it in a chat or in response to a request from a different address.
+3. On the sign-in page, open **I have a mailbox confirmation code**, paste the code,
+   choose **Confirm and sign in with Google** and select that account. The code alone
+   grants no access. An invitation or initial admin configuration is still required.
+
+An existing user can sign in to their existing projects without a new code. New invitations
+to an external mailbox wait until the user signs in again with a fresh code.
+
+### Upgrading from a release that linked accounts by e-mail
+
+Migration `0020` retires outdated contact addresses. Previously stored Workspace addresses
+may receive pending invitations until the first sign-in refreshes their hosted domain.
+On accounts with multiple linked identities, existing sessions and API tokens are revoked
+because the old credentials did not identify which sign-in issued them. Only the original
+identity may sign back in. If the earliest identities have identical timestamps, the
+operator must establish the correct owner before restoring access. Review these accounts
+and reissue needed API tokens from the verified owner's profile.
 
 ## 1. Create the OAuth client in Google Cloud
 
@@ -128,6 +159,8 @@ If the settings are incomplete, GameWeld refuses to start and names what is miss
 | GameWeld: **The sign-in provider cannot be reached** | The server cannot make outbound HTTPS requests to `accounts.google.com`, `oauth2.googleapis.com`, and `www.googleapis.com`. Check its firewall and DNS. |
 | GameWeld: **Sign-in failed** | The server log has a `google sign-in failed` line with the reason. Usually `invalid_client` (a wrong or deleted client secret) or a server clock that is far off. |
 | GameWeld: **… has not verified this account's e-mail address** | Rare with Google. The person must verify the address in their Google account. |
+| GameWeld asks for a code | See [Mailbox confirmation](#mailbox-confirmation). |
+| GameWeld reports a different account | Sign in with the original identity or have the operator review the ownership conflict. |
 
 ## Admin commands
 
@@ -147,15 +180,13 @@ sudo docker exec -it $(sudo docker ps -qf name=gameweld-app) npm run admin -w ap
 | Command | What it does |
 | --- | --- |
 | `list-admins` | Shows who is admin. |
+| `mailbox-code <email>` | Issues a single-use code for manual delivery to that mailbox. |
 | `grant-admin <email>` | Makes an existing account admin. The person must have signed in once. |
 | `revoke-admin <email>` | Takes admin away. |
 | `projects` | Lists projects with their ids and Game Directors. |
 | `add-director <email> <project-id>` | Makes someone a Game Director of a project, keeping any roles they have. Someone who has not signed in gets an invitation as Game Director. |
 
 Changes appear in project history as made by **System**.
-
-Being admin today means only that the initial admin got in without an invitation. There are no
-admin screens yet. Recovering a project is what `add-director` is for.
 
 **Common cases:**
 
@@ -197,8 +228,6 @@ The sign-in page then shows **Sign in with Google** above the demo personas.
 
 ## Adding another provider later
 
-Identities are stored as provider and subject, and invitations match on an address the provider
-has verified. An invited person can therefore sign in through any configured provider. Their
-first sign-in through a second provider joins the account that already has their address.
-Adding a provider is a new entry in `oidcProviders` in `apps/api/src/config.ts`, with its issuer
-and its own two settings. The routes, the sign-in button, and invitations follow from that entry.
+Identities are stored as provider and subject. Adding another provider requires its own mailbox
+verification policy, sign-in tests and code-entry support. Matching e-mail addresses never
+link two identities. Any future account linking must first authenticate the original owner.

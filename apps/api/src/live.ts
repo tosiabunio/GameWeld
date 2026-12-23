@@ -37,7 +37,11 @@ interface Scope {
   projects: Set<string>;
 }
 
+type Credential = { tokenId: string } | { sessionHash: string };
 interface Viewer {
+  credential: Credential;
+  expiresAt: number | null;
+  timer?: NodeJS.Timeout;
   userId: string;
   scope: Scope;
   res: ServerResponse;
@@ -52,6 +56,7 @@ export class LiveHub {
   private heartbeat: NodeJS.Timeout | null = null;
   private stopped = false;
   private listenedBefore = false;
+  private queue: Promise<void> = Promise.resolve();
   /** Settles once the listening connection is up, or has failed and will be retried. */
   private ready: Promise<void> | null = null;
 
@@ -61,15 +66,52 @@ export class LiveHub {
     private log: (message: string, error?: unknown) => void = () => undefined,
   ) {}
 
-  private async scopeOf(userId: string): Promise<Scope> {
-    const res = await this.db.query<{ is_admin: boolean; projects: string[] }>(
-      `SELECT u.is_admin,
-              ARRAY(SELECT m.project_id::text FROM project_memberships m WHERE m.user_id = u.id) AS projects
-         FROM users u WHERE u.id = $1`,
-      [userId],
-    );
-    const row = res.rows[0];
-    return { all: row?.is_admin ?? false, projects: new Set(row?.projects ?? []) };
+  // Preserve NOTIFY order even when refreshing a user's permissions requires I/O.
+  private enqueue(work: () => Promise<void>) {
+    const pending = this.queue.then(work);
+    this.queue = pending.catch((error) => this.log('live updates: could not process event', error));
+    return pending;
+  }
+
+  private close(viewer: Viewer) {
+    this.viewers.delete(viewer);
+    clearTimeout(viewer.timer);
+    if (!viewer.res.writableEnded) viewer.res.end();
+  }
+
+  private async refresh(viewer: Viewer): Promise<boolean> {
+    const { userId, credential } = viewer;
+    try {
+      const token = 'tokenId' in credential;
+      const res = await this.db.query<{
+        is_admin: boolean;
+        projects: string[];
+        expires_at: Date | null;
+      }>(
+        `SELECT u.is_admin,${token ? 'NULL' : 's.expires_at'} AS expires_at,
+              ARRAY(SELECT m.project_id::text FROM project_memberships m WHERE m.user_id=u.id) AS projects
+         FROM users u JOIN ${token ? 'api_tokens' : 'sessions'} s ON s.user_id=u.id
+         WHERE u.id=$1 AND ${token ? 's.id=$2' : 's.token_hash=$2 AND s.expires_at>now()'}`,
+        [userId, token ? credential.tokenId : credential.sessionHash],
+      );
+      const row = res.rows[0];
+      if (row && !this.stopped && !viewer.res.destroyed && !viewer.res.writableEnded) {
+        viewer.scope = { all: row.is_admin, projects: new Set(row.projects) };
+        viewer.expiresAt = row.expires_at?.getTime() ?? null;
+        clearTimeout(viewer.timer);
+        // Long-lived sessions are checked again by the heartbeat before they expire.
+        if (viewer.expiresAt !== null && viewer.expiresAt - Date.now() <= 2 * HEARTBEAT_MS)
+          viewer.timer = setTimeout(
+            () => this.close(viewer),
+            Math.max(0, viewer.expiresAt - Date.now()),
+          );
+        return true;
+      }
+    } catch (error) {
+      this.log('live updates: could not verify access', error);
+    }
+    this.close(viewer);
+    return false;
   }
 
   /**
@@ -77,24 +119,37 @@ export class LiveHub {
    * the response starts only once it is up: a browser that has its headers is subscribed, so a
    * change made right after cannot slip through the gap.
    */
-  async add(userId: string, res: ServerResponse): Promise<void> {
-    const viewer: Viewer = { userId, scope: await this.scopeOf(userId), res };
+  async add(userId: string, credential: Credential, res: ServerResponse): Promise<void> {
     this.ready ??= this.listen();
     await this.ready;
-    if (this.stopped || res.destroyed) return void res.end();
-    res.writeHead(200, {
-      'content-type': 'text/event-stream',
-      'cache-control': 'no-cache, no-transform',
-      connection: 'keep-alive',
-      // Reverse proxies must pass each event on as it comes.
-      'x-accel-buffering': 'no',
+    await this.enqueue(async () => {
+      const viewer: Viewer = {
+        userId,
+        credential,
+        res,
+        scope: { all: false, projects: new Set() },
+        expiresAt: null,
+      };
+      if (!(await this.refresh(viewer))) return;
+      res.writeHead(200, {
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-cache, no-transform',
+        connection: 'keep-alive',
+        'x-accel-buffering': 'no',
+      });
+      res.write('retry: 3000\n\n');
+      this.viewers.add(viewer);
+      res.on('close', () => this.close(viewer));
+      this.heartbeat ??= setInterval(() => {
+        void this.enqueue(async () => {
+          await Promise.all(
+            [...this.viewers].map(async (v) => {
+              if (await this.refresh(v)) v.res.write(': ping\n\n');
+            }),
+          );
+        });
+      }, HEARTBEAT_MS);
     });
-    res.write('retry: 3000\n\n');
-    this.viewers.add(viewer);
-    res.on('close', () => this.viewers.delete(viewer));
-    this.heartbeat ??= setInterval(() => {
-      for (const v of this.viewers) v.res.write(': ping\n\n');
-    }, HEARTBEAT_MS);
   }
 
   private async listen(): Promise<void> {
@@ -112,24 +167,36 @@ export class LiveHub {
     client.on('end', () => retry());
     client.on('notification', (message) => {
       if (message.channel !== CHANNEL || !message.payload) return;
-      let event: LiveEvent;
+      if (this.listener !== client) return;
+      let event: LiveEvent & { recheck?: string };
       try {
         event = JSON.parse(message.payload) as LiveEvent;
       } catch (error) {
         this.log('live updates: unreadable event', error);
         return;
       }
-      // A failed query here must not end the process as an unhandled rejection.
-      this.dispatch(event).catch((error: unknown) =>
-        this.log('live updates: an event could not be passed on', error),
-      );
+      void this.enqueue(async () => {
+        if (this.listener !== client) return;
+        if (event.recheck) {
+          await Promise.all(
+            [...this.viewers].filter((v) => v.userId === event.recheck).map((v) => this.refresh(v)),
+          );
+        } else await this.dispatch(event);
+      });
     });
     try {
       await client.connect();
-      await client.query(`LISTEN ${CHANNEL}`);
-      // Whatever happened while the connection was down was missed: have everyone look again.
-      if (this.listenedBefore) for (const v of this.viewers) send(v, { resync: true });
-      this.listenedBefore = true;
+      await this.enqueue(async () => {
+        await client.query(`LISTEN ${CHANNEL}`);
+        if (this.listenedBefore || this.viewers.size) {
+          await Promise.all(
+            [...this.viewers].map(async (v) => {
+              if (await this.refresh(v)) send(v, { resync: true });
+            }),
+          );
+        }
+        this.listenedBefore = true;
+      });
     } catch (error) {
       retry(error);
     }
@@ -137,9 +204,13 @@ export class LiveHub {
 
   private async dispatch(event: LiveEvent): Promise<void> {
     for (const viewer of this.viewers) {
+      if (viewer.expiresAt !== null && viewer.expiresAt <= Date.now()) {
+        this.close(viewer);
+        continue;
+      }
       // A change of membership, or of who is admin, changes what this viewer may hear about.
       if (event.t === 'user' && event.id === viewer.userId) {
-        viewer.scope = await this.scopeOf(viewer.userId);
+        if (!(await this.refresh(viewer))) continue;
         send(viewer, { p: event.p, t: event.t, a: event.a, c: event.c ?? null });
         continue;
       }
@@ -153,7 +224,7 @@ export class LiveHub {
   async stop(): Promise<void> {
     this.stopped = true;
     if (this.heartbeat) clearInterval(this.heartbeat);
-    for (const v of this.viewers) v.res.end();
+    for (const v of this.viewers) this.close(v);
     this.viewers.clear();
     const client = this.listener;
     this.listener = null;

@@ -1,6 +1,10 @@
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { recordActivity } from './activity.ts';
+import { invitationRecipient } from './admission.ts';
+import { hashToken } from './auth.ts';
+import { emailAddress } from './input.ts';
 import { createPool, withTransaction, type Db } from './db.ts';
 import { isPersonaEmail } from './demo.ts';
 
@@ -14,6 +18,7 @@ import { isPersonaEmail } from './demo.ts';
  */
 const USAGE = `Commands:
   list-admins                        Show who is admin.
+  mailbox-code <email>               Make a single-use code to send to an external mailbox.
   grant-admin <email>                Make an existing account admin.
   revoke-admin <email>               Take admin away from an account.
   projects                           List projects with their ids and Game Directors.
@@ -28,6 +33,20 @@ export async function runAdmin(db: Db, args: string[], out: (line: string) => vo
   };
 
   switch (command) {
+    case 'mailbox-code': {
+      need(1);
+      if (!email || !emailAddress.safeParse(email).success || isPersonaEmail(email))
+        throw new Error('Provide a valid team e-mail address.');
+      const code = randomBytes(24).toString('base64url');
+      await db.query(
+        `INSERT INTO mailbox_codes (email, code_hash, expires_at) VALUES ($1, $2, now() + interval '30 minutes')
+         ON CONFLICT (email) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at`,
+        [email, hashToken(code)],
+      );
+      out(`Send only to ${email}. Expires in 30 minutes.`);
+      out(code);
+      return;
+    }
     case 'list-admins': {
       const res = await db.query<{ display_name: string; email: string | null }>(
         'SELECT display_name, email FROM users WHERE is_admin ORDER BY created_at',
@@ -75,11 +94,7 @@ export async function runAdmin(db: Db, args: string[], out: (line: string) => vo
         if (!project.rowCount) throw new Error(`No project has the id ${projectId}.`);
         if (project.rows[0]!.demo || isPersonaEmail(email!))
           throw new Error('Demo projects and the demo personas stay apart from team projects.');
-        const user = await tx.query<{ id: string }>(
-          'SELECT id FROM users WHERE lower(email) = $1 ORDER BY created_at LIMIT 1',
-          [email],
-        );
-        const userId = user.rows[0]?.id;
+        const userId = await invitationRecipient(tx, email!);
         if (!userId) {
           const inv = await tx.query<{ id: string }>(
             `INSERT INTO project_invitations (project_id, email, roles) VALUES ($1, $2, '{director}')

@@ -129,3 +129,7 @@ export interface CreateBoardTaskInput {
   title: string;
   description?: string;
 }
+
+export type ScopeSummary = Pick<BoardView, 'id' | 'name' | 'scopeLimit' | 'nextEligible'> & {
+  counts: Pick<BoardView['counts'], 'scopeItems'>;
+};

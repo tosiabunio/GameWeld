@@ -6,6 +6,7 @@ import { api, ApiError } from '../api.ts';
 import { assignable } from '../assignees.ts';
 import { Breakdown } from '../components/Breakdown.tsx';
 import { EditableText, EditableTitle } from '../components/ClickToEdit.tsx';
+import { DraftConflicts, useDraft } from '../components/Draft.tsx';
 import { MentionTextarea } from '../components/MentionTextarea.tsx';
 import { RichText } from '../components/RichText.tsx';
 import { ReviewPanel } from '../components/ReviewPanel.tsx';
@@ -90,6 +91,7 @@ export function ItemBreakdown({
       )}
 
       <ItemForm
+        key={item.id}
         item={item}
         readOnly={!canManage}
         onSave={(input) =>
@@ -206,10 +208,20 @@ function ItemForm({
 }: {
   item: BacklogItemDetail;
   readOnly: boolean;
-  onSave: (input: { title: string; description: string }) => Promise<boolean>;
+  onSave: (input: { title?: string; description?: string }) => Promise<boolean>;
 }) {
-  const [title, setTitle] = useState(item.title);
-  const [description, setDescription] = useState(item.description);
+  const {
+    values: { title, description },
+    dirty,
+    patch,
+    change,
+    conflicts,
+    reset,
+  } = useDraft(
+    { title: item.title, description: item.description },
+    { title: t('Title'), description: t('Description') },
+  );
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   // Which field the edit began in, and so which one gets the caret.
   const [editing, setEditing] = useState<false | 'title' | 'description'>(false);
@@ -218,17 +230,17 @@ function ItemForm({
     setEditing(field);
   };
 
-  // Each field follows the server only when it changed there, so a new title from someone else
-  // does not wipe a description that is still being written.
-  useEffect(() => setTitle(item.title), [item.title]);
-  useEffect(() => setDescription(item.description), [item.description]);
-  const dirty = title !== item.title || description !== item.description;
-
   async function submit(e: SubmitEvent) {
     e.preventDefault();
-    const ok = await onSave({ title: title.trim(), description });
+    if (readOnly || !dirty || conflicts.length || saving || !title.trim()) return;
+    setSaving(true);
+    const ok = await onSave(patch);
+    setSaving(false);
     setSaved(ok);
-    if (ok) setEditing(false);
+    if (ok) {
+      reset();
+      setEditing(false);
+    }
   }
 
   if (!editing)
@@ -288,8 +300,8 @@ function ItemForm({
         {t('Title')}
         <input
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          readOnly={readOnly}
+          onChange={(e) => change('title', e.target.value)}
+          readOnly={readOnly || saving}
           required
           maxLength={500}
           autoFocus={editing === 'title'}
@@ -299,8 +311,8 @@ function ItemForm({
         {t('Description')}
         <MentionTextarea
           value={description}
-          onChange={setDescription}
-          readOnly={readOnly}
+          onChange={(value) => change('description', value)}
+          readOnly={readOnly || saving}
           autoFocus={editing === 'description'}
           // The caret goes to the end of what is there, ready to go on writing.
           onFocus={(e) => e.currentTarget.setSelectionRange(description.length, description.length)}
@@ -314,16 +326,21 @@ function ItemForm({
           }
         />
       </label>
+      <DraftConflicts conflicts={conflicts} />
       {!readOnly && (
         <div className="row">
-          <button type="submit" className="primary" disabled={!dirty || title.trim() === ''}>
+          <button
+            type="submit"
+            className="primary"
+            disabled={!dirty || conflicts.length > 0 || saving || title.trim() === ''}
+          >
             {t('Save')}
           </button>
           <button
             type="button"
+            disabled={saving}
             onClick={() => {
-              setTitle(item.title);
-              setDescription(item.description);
+              reset();
               setEditing(false);
             }}
           >

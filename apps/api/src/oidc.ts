@@ -6,6 +6,7 @@ export interface OidcClaims {
   subject: string;
   email: string | null;
   emailVerified: boolean;
+  hostedDomain?: string | null;
   name: string | null;
 }
 
@@ -81,6 +82,7 @@ export class OidcProvider {
       subject: claims.sub,
       email: str(claims.email)?.toLowerCase() ?? null,
       emailVerified: claims.email_verified === true,
+      hostedDomain: str(claims.hd),
       name: str(claims.name),
     };
   }

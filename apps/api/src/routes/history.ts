@@ -133,6 +133,14 @@ export const historyRoutes: FastifyPluginAsync = async (app) => {
           WHERE ${where.join(' AND ')} ORDER BY a.id DESC LIMIT $2`,
         params,
       );
+      // Legacy invitation events also contain the address in previous or next.
+      if (!req.access!.permissions['members.manage']) {
+        for (const row of res.rows)
+          if (row.entity_type === 'invitation') {
+            delete row.previous?.email;
+            delete row.next?.email;
+          }
+      }
       return res.rows.map((r) => ({
         id: Number(r.id),
         action: r.action,
@@ -247,13 +255,16 @@ async function columnStays(
   const now = new Date();
   const stays: ColumnStay[] = [];
   for (const p of placements.rows) {
-    const end = p.removed_at ?? p.board_archived_at;
+    const end =
+      p.board_archived_at && (!p.removed_at || p.board_archived_at < p.removed_at)
+        ? p.board_archived_at
+        : p.removed_at;
     const within = (eventsByTask.get(p.task_id) ?? []).filter(
       (e) => e.created_at >= p.placed_at && (!end || e.created_at <= end),
     );
     const add = (columnId: string, enteredAt: Date, leftAt: Date | null) => {
       const column = columnById.get(columnId);
-      if (!column || (leftAt && leftAt <= enteredAt)) return;
+      if (!column || column.board_id !== p.board_id || (leftAt && leftAt <= enteredAt)) return;
       stays.push({
         taskId: p.task_id,
         taskTitle: p.task_title,
@@ -272,7 +283,12 @@ async function columnStays(
     };
 
     const recorded = within.filter(
-      (e) => e.action === 'task.moved' && e.from_column && e.to_column,
+      (e) =>
+        e.action === 'task.moved' &&
+        e.from_column &&
+        e.to_column &&
+        e.from_column !== e.to_column &&
+        columnById.get(e.to_column)?.board_id === p.board_id,
     );
     // A card is placed in the To Do column of its task's category.
     const todo = columns.rows.find(

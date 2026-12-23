@@ -2,7 +2,7 @@ import type { MyAvatar } from '@gameweld/domain';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AVATAR_SIZE, SOURCE_MAX } from '../src/avatars.ts';
-import { multipart, signInAs, startApp, type TestContext } from './helpers.ts';
+import { multipart, signInAs, startApp, storedFile, type TestContext } from './helpers.ts';
 import { colourAt, halves } from './images.ts';
 
 describe("users' own pictures", () => {
@@ -33,8 +33,6 @@ describe("users' own pictures", () => {
       payload: up.body,
     });
   }
-  const stored = async (key: string) =>
-    (await t.app.ctx.storage.get(key).catch(() => null)) !== null;
   const keys = async () =>
     (
       await t.db.query<{ avatar_source_key: string | null; avatar_id: string | null; id: string }>(
@@ -186,14 +184,14 @@ describe("users' own pictures", () => {
     expect(before.avatar_source_key).not.toBeNull();
     const url = (await call('GET', '/api/me', tester)).json().avatarUrl as string;
     const rendition = `avatars/${before.id}/${before.avatar_id}.avatar`;
-    expect(await stored(rendition)).toBe(true);
+    expect(await storedFile(t, rendition)).toBe(true);
 
     expect((await call('DELETE', '/api/me/avatar', tester)).statusCode).toBe(204);
     expect((await call('GET', '/api/me', tester)).json().avatarUrl).toBeNull();
     expect((await call('GET', '/api/me/avatar', tester)).json()).toBeNull();
     expect((await call('GET', url, developer)).statusCode).toBe(404);
     expect((await call('GET', '/api/me/avatar/source', tester)).statusCode).toBe(404);
-    expect(await stored(rendition)).toBe(false);
-    expect(await stored(before.avatar_source_key!)).toBe(false);
+    expect(await storedFile(t, rendition)).toBe(false);
+    expect(await storedFile(t, before.avatar_source_key!)).toBe(false);
   });
 });

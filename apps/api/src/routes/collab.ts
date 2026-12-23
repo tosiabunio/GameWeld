@@ -1,10 +1,12 @@
+import { Readable } from 'node:stream';
 import type { Attachment, Comment, Dependency, ProjectRole } from '@gameweld/domain';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { recordActivity } from '../activity.ts';
 import { can } from '@gameweld/domain';
 import { projectRoute } from '../authz.ts';
-import { coverKey, coverRendition, UnreadableImage } from '../covers.ts';
+import { coverRendition, UnreadableImage } from '../covers.ts';
+import { cleanAttachment } from '../services/attachmentCleanup.ts';
 import { emitLive } from '../live.ts';
 import { notifyOfComment, notifyOfMentions } from '../services/notifications.ts';
 import { withTransaction, type Queryable } from '../db.ts';
@@ -12,6 +14,35 @@ import { badRequest, conflict, HttpError, notFound } from '../errors.ts';
 import { linkUrl } from '../input.ts';
 import { PayloadTooLarge, PREVIEW_IMAGE_TYPES } from '../storage.ts';
 import * as schema from '../schemas.ts';
+
+// Reserve bounded blocks before passing their bytes to storage. Small uploads reserve
+// their exact size. A slow client holds no connection or database lock between blocks.
+async function* reserveDemoUpload(db: Queryable, key: string, file: Readable, quota: number) {
+  let pending: Buffer[] = [];
+  let bytes = 0;
+  async function reserve() {
+    const result = await db.query<{ ok: boolean }>('SELECT reserve_demo_bytes($1,$2,$3) AS ok', [
+      key,
+      bytes,
+      quota,
+    ]);
+    if (!result.rows[0]?.ok)
+      throw new HttpError(
+        413,
+        'The demo has no room for more files until it next goes back to its sample data.',
+      );
+    const data = Buffer.concat(pending, bytes);
+    pending = [];
+    bytes = 0;
+    return data;
+  }
+  for await (const chunk of file) {
+    pending.push(chunk as Buffer);
+    bytes += (chunk as Buffer).length;
+    if (bytes >= 256 * 1024) yield await reserve();
+  }
+  if (bytes) yield await reserve();
+}
 
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 const commentSchema = z.object({ body: z.string().trim().min(1).max(20_000) });
@@ -405,19 +436,6 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
           projectId,
           req.params as { itemId?: string; taskId?: string },
         );
-        // The demo is open to anyone and shares its disk with the teams: together its projects
-        // hold only so much, until the next reset empties them.
-        if (req.access!.project.demo && config.demoStorageBytes !== null) {
-          const used = await db.query<{ bytes: string }>(
-            `SELECT coalesce(sum(a.size_bytes), 0) AS bytes
-               FROM attachments a JOIN projects p ON p.id = a.project_id WHERE p.demo`,
-          );
-          if (Number(used.rows[0]!.bytes) >= config.demoStorageBytes)
-            throw new HttpError(
-              413,
-              'The demo has no room for more files until it next goes back to its sample data.',
-            );
-        }
         const part = await req
           .file({ limits: { fileSize: config.attachmentMaxBytes } })
           .catch(() => null);
@@ -426,12 +444,68 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
         const contentType = (part.mimetype || 'application/octet-stream').slice(0, 200);
         const id = crypto.randomUUID();
         const key = `${projectId}/${id}`;
-        let sizeBytes: number;
+        // A crash between writing the file and publishing its metadata leaves a durable
+        // cleanup job. Give uploads a day before the background worker can claim them.
+        await db.query(
+          "INSERT INTO attachment_cleanup (storage_key, retry_at) VALUES ($1, now() + interval '1 day')",
+          [key],
+        );
         try {
-          ({ sizeBytes } = await storage.put(key, part.file, config.attachmentMaxBytes));
+          const quota = req.access!.project.demo ? config.demoStorageBytes : null;
+          const source =
+            quota === null
+              ? part.file
+              : Readable.from(reserveDemoUpload(db, key, part.file, quota), { objectMode: false });
+          const { sizeBytes } = await storage.put(key, source, config.attachmentMaxBytes);
           if (part.file.truncated) throw new PayloadTooLarge();
+          // An item's cover belongs to the backlog, so only those who may edit it change it by
+          // uploading; anyone who works a task may change the task's own cover.
+          const becomesCover =
+            PREVIEW_IMAGE_TYPES.has(contentType) &&
+            (target.taskId !== undefined || isDirector(req));
+          await withTransaction(db, async (tx) => {
+            const pending = await tx.query(
+              'DELETE FROM attachment_cleanup WHERE storage_key = $1',
+              [key],
+            );
+            if (!pending.rowCount) throw conflict('The upload expired. Please try again.');
+            await tx.query(
+              `INSERT INTO attachments (id, project_id, item_id, task_id, uploaded_by, file_name, content_type, size_bytes, storage_key)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+              [
+                id,
+                projectId,
+                target.itemId ?? null,
+                target.taskId ?? null,
+                req.user!.id,
+                fileName,
+                contentType,
+                sizeBytes,
+                key,
+              ],
+            );
+            if (becomesCover)
+              await coverWithLatestImage(
+                tx,
+                target.itemId ? { itemId: target.itemId } : { taskId: target.taskId! },
+                projectId,
+              );
+            await recordActivity(tx, {
+              projectId,
+              actorId: req.user!.id,
+              action: 'attachment.added',
+              entityType: target.entityType,
+              entityId: target.entityId,
+              next: {
+                attachmentId: id,
+                fileName,
+                sizeBytes,
+                ...(becomesCover ? { cover: true } : {}),
+              },
+            });
+          });
         } catch (err) {
-          await storage.delete(key);
+          await cleanAttachment(app, key);
           if (err instanceof PayloadTooLarge)
             throw new HttpError(
               413,
@@ -439,46 +513,6 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
             );
           throw err;
         }
-        // An item's cover belongs to the backlog, so only those who may edit it change it by
-        // uploading; anyone who works a task may change the task's own cover.
-        const becomesCover =
-          PREVIEW_IMAGE_TYPES.has(contentType) && (target.taskId !== undefined || isDirector(req));
-        await withTransaction(db, async (tx) => {
-          await tx.query(
-            `INSERT INTO attachments (id, project_id, item_id, task_id, uploaded_by, file_name, content_type, size_bytes, storage_key)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [
-              id,
-              projectId,
-              target.itemId ?? null,
-              target.taskId ?? null,
-              req.user!.id,
-              fileName,
-              contentType,
-              sizeBytes,
-              key,
-            ],
-          );
-          if (becomesCover)
-            await coverWithLatestImage(
-              tx,
-              target.itemId ? { itemId: target.itemId } : { taskId: target.taskId! },
-              projectId,
-            );
-          await recordActivity(tx, {
-            projectId,
-            actorId: req.user!.id,
-            action: 'attachment.added',
-            entityType: target.entityType,
-            entityId: target.entityId,
-            next: {
-              attachmentId: id,
-              fileName,
-              sizeBytes,
-              ...(becomesCover ? { cover: true } : {}),
-            },
-          });
-        });
         const list = await fetchAttachments(db, target);
         return reply.status(201).send(list.find((a) => a.id === id));
       },
@@ -555,7 +589,7 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
       if (!row) throw notFound('Attachment not found');
       if (!PREVIEW_IMAGE_TYPES.has(row.content_type))
         throw notFound('Only PNG, JPEG, GIF, and WebP images have a cover.');
-      const stream = await coverRendition(storage, row.storage_key).catch((err: unknown) => {
+      const stream = await coverRendition(db, storage, row.storage_key).catch((err: unknown) => {
         if (err instanceof UnreadableImage) throw new HttpError(422, err.message);
         throw err;
       });
@@ -589,7 +623,7 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
       const { attachmentId } = req.params as { attachmentId: string };
       const projectId = req.access!.project.id;
       if (!isUuid(attachmentId)) throw notFound('Attachment not found');
-      await withTransaction(db, async (tx) => {
+      const key = await withTransaction(db, async (tx) => {
         const found = (
           await tx.query<{ item_id: string | null; task_id: string | null }>(
             'SELECT item_id, task_id FROM attachments WHERE project_id = $1 AND id = $2',
@@ -640,9 +674,9 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
           entityId: row.item_id ?? row.task_id!,
           previous: { attachmentId, fileName: row.file_name },
         });
-        await storage.delete(row.storage_key);
-        await storage.delete(coverKey(row.storage_key));
+        return row.storage_key;
       });
+      await cleanAttachment(app, key);
       return reply.status(204).send();
     },
   );

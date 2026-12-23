@@ -20,11 +20,12 @@ import { avatarUrl } from '../avatars.ts';
 import { withTransaction, type Db, type Queryable } from '../db.ts';
 import { badRequest, conflict, HttpError, notFound } from '../errors.ts';
 import { calendarDate } from '../input.ts';
+import { rankForMove } from '../services/ranking.ts';
 import { recalculateItemState } from '../services/readiness.ts';
 import {
   assertItemNotArchived,
   placeTask,
-  rankAtEndOfColumn,
+  placeScopeTasks,
   returnTask,
 } from '../services/placement.ts';
 import * as schema from '../schemas.ts';
@@ -212,9 +213,9 @@ export async function fetchView(
        JOIN backlog_items b ON b.id = t.item_id
        JOIN board_columns c ON c.id = p.column_id
        LEFT JOIN users u ON u.id = t.assignee_id
-      WHERE p.board_id = $1 AND p.is_current
+      WHERE p.board_id = $1 AND (p.is_current OR ($2 AND p.removed_reason='reopened after board archival'))
       ORDER BY p.rank, t.id`,
-    [board.id],
+    [board.id, board.state === 'archived'],
   );
   const cards: Record<string, BoardCard[]> = Object.fromEntries(columns.map((c) => [c.id, []]));
   let outOfScopeTasks = 0;
@@ -222,7 +223,7 @@ export async function fetchView(
   for (const r of cardRows.rows) {
     const outOfScope = !scopeIds.has(r.item_id);
     if (outOfScope) outOfScopeTasks++;
-    if (!r.completed) unfinished++;
+    if (board.state === 'active' && !r.completed) unfinished++;
     cards[r.column_id]!.push({
       id: r.id,
       projectId: r.project_id,
@@ -238,7 +239,7 @@ export async function fetchView(
               avatarUrl: avatarUrl(r.assignee_id, r.assignee_avatar_id),
             }
           : null,
-      completed: r.completed,
+      completed: board.state === 'archived' || r.completed,
       completedAt: r.completed_at?.toISOString() ?? null,
       archived: r.archived_at !== null,
       coverAttachmentId: r.cover_attachment_id,
@@ -351,11 +352,77 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
   const db: Db = app.ctx.db;
   const base = '/projects/:projectId/boards';
 
-  const view = async (req: FastifyRequest, boardId: string) => {
-    const board = await fetchBoardRow(db, req.access!.project.id, boardId);
-    if (!board) throw notFound('Workboard not found');
-    return fetchView(db, req.access!.project.id, board, req.access!.project.scope_limit);
-  };
+  // Selecting the active board and reading its settings belong to the same snapshot as its cards.
+  const view = (req: FastifyRequest, boardId: string | null) =>
+    withTransaction(
+      db,
+      async (tx) => {
+        const projectId = req.access!.project.id;
+        if (boardId !== null && !isUuid(boardId)) throw notFound('Workboard not found');
+        const {
+          rows: [board],
+        } = await tx.query<BoardRow & { scope_limit: number; closing_view: BoardView | null }>(
+          `SELECT ${BOARD_COLUMNS}, closing_view, (SELECT scope_limit FROM projects WHERE id = $1) AS scope_limit
+           FROM workboards WHERE project_id = $1 AND ${boardId === null ? "state = 'active'" : 'id = $2'}`,
+          boardId === null ? [projectId] : [projectId, boardId],
+        );
+        if (!board) {
+          if (boardId === null) return null;
+          throw notFound('Workboard not found');
+        }
+        if (board.state === 'archived' && board.closing_view) {
+          // Keep the existing post-cycle acceptance indicator alongside the frozen card data.
+          const view = board.closing_view;
+          const accepted = await tx.query<{ id: string }>(
+            "SELECT id FROM backlog_items WHERE project_id=$1 AND id=ANY($2::uuid[]) AND state='done'",
+            [projectId, view.scope.map((item) => item.id)],
+          );
+          const acceptedIds = new Set(accepted.rows.map((row) => row.id));
+          for (const item of view.scope)
+            if (acceptedIds.has(item.id)) {
+              item.accepted = true;
+              item.state = 'done';
+            }
+          view.counts.acceptedItems = view.scope.filter((item) => item.accepted).length;
+          return { ...view, ...toSummary(board) };
+        }
+        return fetchView(tx, projectId, board, board.scope_limit);
+      },
+      'snapshot',
+    );
+
+  app.get(
+    '/projects/:projectId/board/scope-summary',
+    projectRoute('board.select_scope', {
+      id: 'getScopeSummary',
+      summary: 'The active Workboard’s scope limit, count and next suggestion',
+      response: schema.ScopeSummary.nullable(),
+    }),
+    async (req) =>
+      withTransaction(
+        db,
+        async (tx) => {
+          const projectId = req.access!.project.id;
+          const {
+            rows: [board],
+          } = await tx.query<{ id: string; name: string; scope_limit: number; items: number }>(
+            `SELECT w.id,w.name,p.scope_limit,(SELECT count(*)::int FROM workboard_scope s WHERE s.board_id=w.id) AS items
+         FROM workboards w JOIN projects p ON p.id=w.project_id WHERE p.id=$1 AND w.state='active'`,
+            [projectId],
+          );
+          if (!board) return null;
+          return {
+            id: board.id,
+            name: board.name,
+            scopeLimit: board.scope_limit,
+            counts: { scopeItems: board.items },
+            nextEligible:
+              board.items < board.scope_limit ? await nextEligible(tx, projectId, board.id) : null,
+          };
+        },
+        'snapshot',
+      ),
+  );
 
   /** The project's active board, or null (D1: at most one). */
   app.get(
@@ -366,13 +433,7 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
       description: 'Null when the project has no active Workboard.',
       response: schema.BoardView.nullable(),
     }),
-    async (req): Promise<BoardView | null> => {
-      const res = await db.query<{ id: string }>(
-        `SELECT id FROM workboards WHERE project_id = $1 AND state = 'active'`,
-        [req.access!.project.id],
-      );
-      return res.rows[0] ? view(req, res.rows[0].id) : null;
-    },
+    async (req) => view(req, null),
   );
 
   app.get(
@@ -533,7 +594,12 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
             },
           );
         }
-        for (const t of unfinished.rows) await returnTask(tx, t.id, 'board archived');
+        if (unfinished.rowCount)
+          await returnTask(
+            tx,
+            unfinished.rows.map((t) => t.id),
+            'board archived',
+          );
         const rejected = await tx.query<{ id: string; task_id: string }>(
           `UPDATE work_requests SET status = 'rejected', decided_by = $2, decided_at = now(),
              decision_note = 'Workboard archived', version = version + 1
@@ -550,10 +616,20 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
             next: { taskId: request.task_id, boardId, note: 'Workboard archived' },
           });
         }
-        await tx.query(
-          `UPDATE workboards SET state = 'archived', archived_at = now(), version = version + 1 WHERE id = $1`,
+        const closed = await tx.query<BoardRow>(
+          `UPDATE workboards SET state = 'archived', archived_at = clock_timestamp(), version = version + 1 WHERE id = $1 RETURNING ${BOARD_COLUMNS}`,
           [boardId],
         );
+        const snapshot = await fetchView(
+          tx,
+          projectId,
+          closed.rows[0]!,
+          req.access!.project.scope_limit,
+        );
+        await tx.query('UPDATE workboards SET closing_view=$2 WHERE id=$1', [
+          boardId,
+          JSON.stringify(snapshot),
+        ]);
         await recordActivity(tx, {
           projectId,
           actorId: req.user!.id,
@@ -783,10 +859,10 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
         // Section 8: existing unfinished, unplaced tasks enter their To Do columns; completed ones stay complete.
         const tasks = await tx.query<{ id: string; category: BoardCard['category'] }>(
           `SELECT t.id, t.category FROM tasks t WHERE t.item_id = $1 AND t.archived_at IS NULL AND NOT t.completed
-              AND NOT EXISTS (SELECT 1 FROM task_placements p WHERE p.task_id = t.id AND p.is_current) ORDER BY t.created_at`,
+              AND NOT EXISTS (SELECT 1 FROM task_placements p WHERE p.task_id = t.id AND p.is_current) ORDER BY t.created_at,t.id`,
           [item.id],
         );
-        for (const t of tasks.rows) await placeTask(tx, boardId, t, actorId, false);
+        await placeScopeTasks(tx, boardId, tasks.rows, actorId);
         await recordActivity(tx, {
           projectId: project.id,
           actorId,
@@ -833,7 +909,12 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
           [boardId, itemId],
         );
         if (parsed.data.returnTasks) {
-          for (const t of unfinished.rows) await returnTask(tx, t.id, 'item removed from scope');
+          if (unfinished.rowCount)
+            await returnTask(
+              tx,
+              unfinished.rows.map((t) => t.id),
+              'item removed from scope',
+            );
         } else {
           // The tasks stay; they now show the Out of scope badge, and history says why.
           await tx.query(
@@ -1002,6 +1083,7 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
       const projectId = req.access!.project.id;
       const actorId = req.user!.id;
       await withTransaction(db, async (tx) => {
+        await tx.query('SELECT 1 FROM projects WHERE id=$1 FOR SHARE', [projectId]);
         // Serialize moves per board so concurrent drops never share a rank.
         await activeBoardFor(tx, projectId, boardId);
         await tx.query('SELECT 1 FROM tasks WHERE id = $1 FOR UPDATE', [taskId]);
@@ -1030,38 +1112,13 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
           );
         }
 
-        const neighbor = async (id: string | null | undefined) => {
-          if (!id) return null;
-          if (id === taskId) throw badRequest('A task cannot be placed next to itself');
-          const row = await tx.query<{ rank: string }>(
-            'SELECT rank FROM task_placements WHERE task_id = $1 AND board_id = $2 AND column_id = $3 AND is_current',
-            [id, boardId, columnId],
-          );
-          if (!row.rows[0])
-            throw conflict(
-              'The neighboring card is no longer in that column. Reload and try again.',
-            );
-          return row.rows[0].rank;
-        };
-        let after = await neighbor(afterId);
-        let before = await neighbor(beforeId);
-        let rank: string;
-        if (after === null && before === null) rank = await rankAtEndOfColumn(tx, columnId);
-        else {
-          const bounds = (
-            await tx.query<{ min: string | null; max: string | null }>(
-              'SELECT min(rank), max(rank) FROM task_placements WHERE column_id = $1 AND is_current AND task_id <> $2',
-              [columnId, taskId],
-            )
-          ).rows[0]!;
-          if (after === null && bounds.min !== null && (before === null || bounds.min < before))
-            before = bounds.min;
-          if (before === null && bounds.max !== null && (after === null || bounds.max > after))
-            after = bounds.max;
-          if (after !== null && before !== null && after >= before)
-            throw conflict('Those cards are no longer adjacent. Reload and try again.');
-          rank = generateKeyBetween(after, before);
-        }
+        const lane = await tx.query<{ id: string; rank: string }>(
+          'SELECT task_id AS id, rank FROM task_placements WHERE column_id=$1 AND is_current ORDER BY rank, task_id',
+          [columnId],
+        );
+        const rank = await rankForMove(lane.rows, taskId, afterId, beforeId, (id, key) =>
+          tx.query('UPDATE task_placements SET rank=$2 WHERE task_id=$1 AND is_current', [id, key]),
+        );
         await tx.query(
           'UPDATE task_placements SET column_id = $2, rank = $3 WHERE task_id = $1 AND is_current',
           [taskId, columnId, rank],
@@ -1073,7 +1130,7 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
           entityType: 'task',
           entityId: taskId,
           previous: { columnId: task.placement.columnId },
-          next: { columnId },
+          next: { boardId, columnId },
         });
         if (enteringDone) await setTaskCompleted(tx, task, true, actorId, 'moved into Done', false);
         if (leavingDone)
@@ -1094,25 +1151,11 @@ async function intermediateRank(
 ): Promise<string> {
   const cols = (
     await tx.query<{ id: string; rank: string }>(
-      `SELECT id, rank FROM board_columns WHERE board_id = $1 AND kind = 'intermediate' AND deleted_at IS NULL AND id <> coalesce($2, '00000000-0000-0000-0000-000000000000'::uuid) ORDER BY rank`,
-      [boardId, selfId],
+      `SELECT id, rank FROM board_columns WHERE board_id = $1 AND kind = 'intermediate' AND deleted_at IS NULL ORDER BY rank,id`,
+      [boardId],
     )
   ).rows;
-  const rankOf = (id: string | null) => {
-    if (!id) return null;
-    const c = cols.find((x) => x.id === id);
-    if (!c) throw conflict('The neighboring column no longer exists. Reload and try again.');
-    return c.rank;
-  };
-  let after = rankOf(afterId);
-  let before = rankOf(beforeId);
-  if (after === null && before === null)
-    return generateKeyBetween(cols[cols.length - 1]?.rank ?? null, null);
-  if (after === null && cols[0] && (before === null || cols[0].rank < before))
-    before = cols[0].rank;
-  if (before === null && cols.length && (after === null || cols[cols.length - 1]!.rank > after))
-    after = cols[cols.length - 1]!.rank;
-  if (after !== null && before !== null && after >= before)
-    throw conflict('Those columns are no longer adjacent. Reload and try again.');
-  return generateKeyBetween(after, before);
+  return rankForMove(cols, selfId, afterId, beforeId, (id, key) =>
+    tx.query('UPDATE board_columns SET rank=$2 WHERE id=$1', [id, key]),
+  );
 }

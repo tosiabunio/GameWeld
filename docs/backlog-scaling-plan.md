@@ -128,10 +128,10 @@ description, the MCP tool, and the skill.
   answer for one item. Migration 0014 indexes items by project and state, leaving out archived
   ones. On the way, an item that an archived Workboard kept in its scope while it was also in
   the active one's was listed twice; now it is listed once.
-- **Not built: fetching Done lazily.** The app still reads the whole Backlog in one request. At
-  hundreds of items that is not the problem, and fetching Done in parts would need counts from
-  the server and would stop the search from looking through all of it. The parameters above are
-  what it would use, once a project passes a few thousand items.
+- **Done paging** now runs on the server. The Backlog requests open and review items,
+  a page of Done with full-history filter counts, and a scope summary for people who can
+  activate items. The cursor preserves the exact acceptance time and item ID. Comments
+  refresh open details without reloading these lanes.
 - **The AI tools.** `get_backlog` lists the Done items accepted in the last 30 days, each with
   when, and counts the older ones as `olderDone`; `acceptedSince` reaches further back. The skill
   and [api.md](api.md) say so, and the weekly summary uses it for what was delivered.

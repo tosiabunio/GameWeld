@@ -188,7 +188,13 @@ describe('Admins', () => {
     const admitted = await admit(
       t.db,
       'google',
-      { subject: 'newcomer', email: 'newcomer@example.com', emailVerified: true, name: 'New' },
+      {
+        subject: 'newcomer',
+        email: 'newcomer@example.com',
+        emailVerified: true,
+        hostedDomain: 'example.com',
+        name: 'New',
+      },
       null,
     );
     expect('userId' in admitted).toBe(true);
@@ -249,7 +255,13 @@ describe('Admins', () => {
     await admit(
       t.db,
       'google',
-      { subject: 'examiner', email: 'examiner@example.com', emailVerified: true, name: 'E' },
+      {
+        subject: 'examiner',
+        email: 'examiner@example.com',
+        emailVerified: true,
+        hostedDomain: 'example.com',
+        name: 'E',
+      },
       null,
     );
     const member = await t.db.query(

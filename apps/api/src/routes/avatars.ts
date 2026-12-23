@@ -50,6 +50,14 @@ async function render(source: Buffer, crop: AvatarCrop): Promise<Buffer> {
 /** Users' own pictures: each user manages theirs; any signed-in user may see anyone's. */
 export const avatarRoutes: FastifyPluginAsync = async (app) => {
   const { db, storage, config } = app.ctx;
+  // Obsolete avatars are best-effort cleanup. A disk failure after the profile was
+  // committed must not turn a successful change into a failed request.
+  const removeFile = (key: string) =>
+    storage
+      .delete(key)
+      .catch((err: unknown) =>
+        app.log.error({ err, key }, 'could not remove obsolete avatar file'),
+      );
 
   /**
    * Writes the new files, points the user at them, and only then removes what the previous
@@ -85,11 +93,11 @@ export const avatarRoutes: FastifyPluginAsync = async (app) => {
         return row;
       });
     } catch (err) {
-      for (const key of written) await storage.delete(key);
+      for (const key of written) await removeFile(key);
       throw err;
     }
-    if (previous.avatar_id) await storage.delete(renditionKey(userId, previous.avatar_id));
-    if (newSource && previous.avatar_source_key) await storage.delete(previous.avatar_source_key);
+    if (previous.avatar_id) await removeFile(renditionKey(userId, previous.avatar_id));
+    if (newSource && previous.avatar_source_key) await removeFile(previous.avatar_source_key);
     return { avatarUrl: avatarUrl(userId, avatarId)!, sourceUrl: SOURCE_URL, crop };
   }
 
@@ -197,8 +205,8 @@ export const avatarRoutes: FastifyPluginAsync = async (app) => {
         );
         return row;
       });
-      if (previous.avatar_id) await storage.delete(renditionKey(userId, previous.avatar_id));
-      if (previous.avatar_source_key) await storage.delete(previous.avatar_source_key);
+      if (previous.avatar_id) await removeFile(renditionKey(userId, previous.avatar_id));
+      if (previous.avatar_source_key) await removeFile(previous.avatar_source_key);
       return reply.status(204).send();
     },
   );

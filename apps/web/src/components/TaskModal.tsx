@@ -17,6 +17,7 @@ import { RichText } from './RichText.tsx';
 import { Attachments } from './Attachments.tsx';
 import { Checklist } from './Checklist.tsx';
 import { EditableText, EditableTitle } from './ClickToEdit.tsx';
+import { DraftConflicts, useDraft } from './Draft.tsx';
 import { Comments } from './Comments.tsx';
 import { History } from './History.tsx';
 import { LinksList } from './LinksList.tsx';
@@ -97,8 +98,7 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
     setDeleting(false);
     void reload();
   }, [reload]);
-  // Someone else may change the task while its window is open (live updates). The form keeps
-  // text that is being written: it takes a field from the server only when it changed there.
+  // The form reconciles live changes with its unsaved fields.
   useEffect(() => {
     if (dataVersion > 0) void reload();
   }, [reload, dataVersion]);
@@ -423,19 +423,29 @@ function TaskForm({
   task: TaskDetail;
   readOnly: boolean;
   members: { userId: string; displayName: string }[];
-  onSave: (input: {
-    title: string;
-    description: string;
-    category: TaskCategory;
-  }) => Promise<boolean>;
+  onSave: (
+    input: Partial<{
+      title: string;
+      description: string;
+      category: TaskCategory;
+    }>,
+  ) => Promise<boolean>;
   /** Assignment applies on its own, the moment a person is picked. */
   onAssign: (assigneeId: string | null) => Promise<boolean>;
   /** Whether the title, description, or category differ from what is saved. */
   onDirty: (dirty: boolean) => void;
 }) {
-  const [title, setTitle] = useState(task.title);
-  const [description, setDescription] = useState(task.description);
-  const [category, setCategory] = useState<TaskCategory>(task.category);
+  const {
+    values: { title, description, category },
+    patch,
+    dirty,
+    change,
+    conflicts,
+    reset,
+  } = useDraft(
+    { title: task.title, description: task.description, category: task.category },
+    { title: t('Title'), description: t('Description'), category: t('Category') },
+  );
   const [assigneeId, setAssigneeId] = useState<string | null>(task.assignee?.id ?? null);
   const [saved, setSaved] = useState(false);
   // Which field the edit began in, and so which one gets the caret.
@@ -448,15 +458,8 @@ function TaskForm({
   const [assigning, setAssigning] = useState(false);
   const [assigned, setAssigned] = useState<string | null>(null);
 
-  // Take each field from the server only when it changed there, so assigning someone does not
-  // wipe a title or description that is still being written.
-  useEffect(() => setTitle(task.title), [task.title]);
-  useEffect(() => setDescription(task.description), [task.description]);
-  useEffect(() => setCategory(task.category), [task.category]);
   useEffect(() => setAssigneeId(task.assignee?.id ?? null), [task.assignee?.id]);
 
-  const dirty =
-    title !== task.title || description !== task.description || category !== task.category;
   const reportDirty = useRef(onDirty);
   useEffect(() => {
     reportDirty.current = onDirty;
@@ -465,10 +468,14 @@ function TaskForm({
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
+    if (readOnly || !dirty || conflicts.length || assigning || saving || !title.trim()) return;
     setSaving(true);
-    const ok = await onSave({ title: title.trim(), description, category });
+    const ok = await onSave(patch);
     setSaved(ok);
-    if (ok) setEditing(false);
+    if (ok) {
+      reset();
+      setEditing(false);
+    }
     setSaving(false);
   }
 
@@ -500,7 +507,8 @@ function TaskForm({
               {t('Title')}
               <input
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => change('title', e.target.value)}
+                readOnly={readOnly || saving}
                 required
                 maxLength={500}
                 autoFocus={editing === 'title'}
@@ -510,7 +518,8 @@ function TaskForm({
               {t('Description')}
               <MentionTextarea
                 value={description}
-                onChange={setDescription}
+                onChange={(value) => change('description', value)}
+                readOnly={readOnly || saving}
                 autoFocus={editing === 'description'}
                 // The caret goes to the end of what is there, ready to go on writing.
                 onFocus={(e) =>
@@ -562,12 +571,15 @@ function TaskForm({
             )}
           </>
         )}
+        <DraftConflicts conflicts={conflicts} />
         {!readOnly && (editing || dirty) && (
           <div className="row editor-actions">
             <button
               type="submit"
               className="primary"
-              disabled={!dirty || title.trim() === '' || assigning || saving}
+              disabled={
+                !dirty || conflicts.length > 0 || title.trim() === '' || assigning || saving
+              }
             >
               {t('Save')}
             </button>
@@ -575,9 +587,7 @@ function TaskForm({
               type="button"
               disabled={saving}
               onClick={() => {
-                setTitle(task.title);
-                setDescription(task.description);
-                setCategory(task.category);
+                reset();
                 setEditing(false);
               }}
             >
@@ -596,8 +606,8 @@ function TaskForm({
           {t('Category')}
           <select
             value={category}
-            onChange={(e) => setCategory(e.target.value as TaskCategory)}
-            disabled={readOnly || task.placement !== null}
+            onChange={(e) => change('category', e.target.value as TaskCategory)}
+            disabled={readOnly || saving || task.placement !== null}
             title={
               task.placement
                 ? t('Category cannot be changed while the task is on a Workboard')

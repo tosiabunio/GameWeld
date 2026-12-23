@@ -11,10 +11,14 @@ export function createPool(databaseUrl: string): Db {
 export async function withTransaction<T>(
   db: Db,
   fn: (tx: pg.PoolClient) => Promise<T>,
+  mode: 'write' | 'snapshot' = 'write',
 ): Promise<T> {
   const client = await db.connect();
   try {
-    await client.query('BEGIN');
+    // At READ COMMITTED each SELECT can see a different commit, even inside one transaction.
+    await client.query(
+      mode === 'snapshot' ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN',
+    );
     const result = await fn(client);
     await client.query('COMMIT');
     return result;

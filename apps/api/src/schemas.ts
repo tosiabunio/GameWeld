@@ -656,3 +656,17 @@ export const InviteResult = exact<d.InviteResult>()(
     skipped: z.array(z.string()).describe('Projects where they were already a member, or invited.'),
   }),
 );
+
+export const DonePage = exact<d.DonePage>()(
+  z.object({
+    total: z.number().int(),
+    matched: z.number().int(),
+    items: z.array(BacklogItem),
+    next: z.object({ beforeAt: timestamp(), beforeId: id() }).nullable(),
+  }),
+);
+export const ScopeSummary = exact<d.ScopeSummary>()(
+  BoardView.pick({ id: true, name: true, scopeLimit: true, nextEligible: true }).extend({
+    counts: z.object({ scopeItems: z.number().int() }),
+  }),
+);

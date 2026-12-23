@@ -23,10 +23,21 @@ export interface TestContext {
   close: () => Promise<void>;
 }
 
+/** Storage.get opens a file. Even a presence check must release the stream. */
+export async function storedFile(t: TestContext, key: string): Promise<boolean> {
+  try {
+    (await t.app.ctx.storage.get(key)).destroy();
+    return true;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw err;
+  }
+}
+
 /** Builds an app against the shared test database, seeding demo data if the database is empty. */
 export async function startApp(
   overrides: Partial<NodeJS.ProcessEnv> = {},
-  extras: Pick<AppContext, 'oidcFetch'> = {},
+  extras: Pick<AppContext, 'oidcFetch' | 'logStream'> = {},
 ): Promise<TestContext> {
   const config = testConfig(overrides);
   const db = createPool(config.databaseUrl);

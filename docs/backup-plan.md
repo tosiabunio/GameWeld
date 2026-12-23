@@ -61,6 +61,19 @@ passphrase and the key (**Restore → Direct restore from backup files**).
 A test restore on 29 September 2026 brought back a dump identical to the one on the server, which
 `pg_restore` reads, and every attachment. Repeat it every quarter, and after changing the job.
 
+## Checking attachment storage
+
+The application checks the original attachment files against PostgreSQL every 24 hours.
+It allows one day for new writes. A missing original is logged as an error with its storage
+key. Recover it from a backup that includes that key. An unreferenced original is logged as
+a warning. Check the corresponding database backup before deciding what to do with it.
+The inventory check leaves untracked files in place.
+
+The separate `attachment_cleanup` queue records interrupted uploads and committed deletions.
+It runs at startup and once a minute. Uploads have a 24-hour grace period, and disk errors
+are retried after five minutes. Restore the database and volume from the same backup before
+restarting the application so the queue and attachment metadata agree.
+
 ## Still open
 
 - **Alerts when a backup fails.** Duplicati can report each run by e-mail or to an address such as

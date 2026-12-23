@@ -3166,6 +3166,20 @@ html.modal-open {
 .editor-actions {
   margin-top: 16px;
 }
+.draft-conflict {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent-solid);
+  border-radius: var(--r-md);
+}
+.draft-conflict blockquote {
+  margin: 6px 0 12px;
+  max-height: 10rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .detail-bottom {
   margin-top: 24px;
 }
