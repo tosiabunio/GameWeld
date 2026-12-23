@@ -139,6 +139,7 @@ export async function deleteSession(db: Queryable, token: string): Promise<void>
  * would otherwise stay for good: on an open demo, one for every visitor who ever picked a persona.
  */
 export async function deleteExpiredSessions(db: Queryable): Promise<number> {
+  await db.query('DELETE FROM mailbox_codes WHERE expires_at <= now()');
   const res = await db.query('DELETE FROM sessions WHERE expires_at <= now()');
   return res.rowCount ?? 0;
 }
@@ -303,8 +304,8 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
     );
   }
 
-  // OpenID Connect providers (T1). Both routes are full-page navigations, not API calls: they
-  // end by sending the browser on, to the provider or back to the application.
+  // OpenID Connect providers (T1). The browser follows a redirect for normal sign-in
+  // or starts the same flow from a JSON response when it supplied a mailbox code.
   const back = (reply: FastifyReply, error: SignInError, email?: string | null) => {
     const query = new URLSearchParams({ auth_error: error });
     if (email) query.set('email', email);
@@ -315,31 +316,47 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
     state: z.string(),
     nonce: z.string(),
     verifier: z.string(),
+    mailboxCode: z
+      .string()
+      .regex(/^[\w-]{32}$/)
+      .optional(),
   });
 
   for (const provider of providers) {
     const { id } = provider.config;
 
-    // Steps of a sign-in in the browser, not calls for a client: served, not described.
+    // The optional mailbox code travels in a POST body and the short-lived HttpOnly
+    // flow cookie. It must not appear in a URL, a log entry or the request to Google.
     const hidden = { tag, response: null, hidden: true } as const;
-    app.get(
-      `/api/auth/${id}/start`,
-      publicRoute({
+    app.route({
+      method: ['GET', 'POST'],
+      url: `/api/auth/${id}/start`,
+      ...publicRoute({
         id: `${id}SignInStart`,
         summary: `Start signing in with ${provider.config.label}`,
         ...hidden,
+        response: z.object({ url: z.url() }),
       }),
-      async (req, reply) => {
+      handler: async (req, reply) => {
+        let mailboxCode: string | undefined;
+        if (req.method === 'POST') {
+          const parsed = z
+            .object({ mailboxCode: z.string().regex(/^[\w-]{32}$/) })
+            .safeParse(req.body);
+          if (!parsed.success) return reply.status(400).send({ message: 'Invalid mailbox code.' });
+          mailboxCode = parsed.data.mailboxCode;
+        }
         let started: { url: string; checks: OidcChecks };
         try {
           started = await provider.start();
         } catch (err) {
           req.log.error(err, `${id} sign-in could not reach the provider`);
+          if (mailboxCode) return reply.status(503).send({ message: 'Sign-in unavailable.' });
           return back(reply, 'unavailable');
         }
-        const value = Buffer.from(JSON.stringify({ provider: id, ...started.checks })).toString(
-          'base64url',
-        );
+        const value = Buffer.from(
+          JSON.stringify({ provider: id, ...started.checks, mailboxCode }),
+        ).toString('base64url');
         reply.setCookie(OIDC_COOKIE, value, {
           path: '/api/auth',
           httpOnly: true,
@@ -348,9 +365,9 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
           secure: secureCookies(config),
           maxAge: 10 * 60,
         });
-        return reply.redirect(started.url);
+        return mailboxCode ? reply.send({ url: started.url }) : reply.redirect(started.url);
       },
-    );
+    });
 
     app.get(
       `/api/auth/${id}/callback`,
@@ -365,7 +382,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
         // Choosing Cancel at the provider is not a failure: back to the sign-in page, quietly.
         if ((req.query as { error?: string }).error) return reply.redirect('/');
 
-        let checks: OidcChecks | null = null;
+        let checks: z.infer<typeof checksSchema> | null = null;
         try {
           const parsed = checksSchema.safeParse(
             JSON.parse(Buffer.from(raw ?? '', 'base64url').toString()),
@@ -381,7 +398,13 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
           // The address the provider sent the browser to, rebuilt from PUBLIC_URL rather than from
           // headers a proxy may have rewritten.
           const claims = await provider.finish(new URL(req.url, config.publicUrl!), checks);
-          admission = await admit(db, id, claims, config.initialAdminEmail);
+          admission = await admit(
+            db,
+            id,
+            claims,
+            config.initialAdminEmail,
+            checks.mailboxCode ? hashToken(checks.mailboxCode) : undefined,
+          );
         } catch (err) {
           req.log.error(err, `${id} sign-in failed`);
           return back(reply, 'failed');

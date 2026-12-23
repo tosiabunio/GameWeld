@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { recordActivity } from '../activity.ts';
 import { projectRoute } from '../authz.ts';
 import { withTransaction, type Queryable } from '../db.ts';
-import { badRequest, HttpError } from '../errors.ts';
+import { badRequest, HttpError, notFound } from '../errors.ts';
 import { isCalendarDate } from '../input.ts';
 import { recalculateItemState } from '../services/readiness.ts';
 
@@ -39,10 +39,11 @@ async function exportProject(db: Queryable, projectId: string) {
   const person = (alias: string, prefix: string) =>
     `${alias}.display_name AS "${prefix}Name", ${alias}.email AS "${prefix}Email"`;
 
-  const [project] = await q(
+  const [project] = await q<{ name: string }>(
     `SELECT name, description, done_restricted AS "doneRestricted", scope_limit AS "scopeLimit",
             created_at AS "createdAt", archived_at AS "archivedAt" FROM projects WHERE id = $1`,
   );
+  if (!project) throw notFound('Project not found');
   const members = await q(
     `SELECT u.display_name AS "displayName", u.email, m.roles::text[] AS roles, m.can_accept AS "canAccept"
        FROM project_memberships m JOIN users u ON u.id = m.user_id WHERE m.project_id = $1 ORDER BY m.created_at`,
@@ -352,12 +353,16 @@ export const transferRoutes: FastifyPluginAsync = async (app) => {
       response: { content: 'application/json', description: 'The project, as a file to keep' },
     }),
     async (req, reply) => {
-      const { project } = req.access!;
-      const name = project.name.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'project';
+      const data = await withTransaction(
+        db,
+        (tx) => exportProject(tx, req.access!.project.id),
+        'snapshot',
+      );
+      const name = data.project.name.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'project';
       return reply
         .header('content-type', 'application/json; charset=utf-8')
         .header('content-disposition', `attachment; filename="gameweld-${name}.json"`)
-        .send(JSON.stringify(await exportProject(db, project.id), null, 2));
+        .send(JSON.stringify(data, null, 2));
     },
   );
 

@@ -15,6 +15,15 @@ export const texts: Record<string, string> = {
   'GameWeld is open source.': 'GameWeld jest otwartym oprogramowaniem.',
 
   // Signing in
+  'This address belongs to a different account. Use the original account or contact the instance administrator.':
+    'Ten adres należy do innego konta. Użyj pierwotnego konta lub skontaktuj się z administratorem instancji.',
+  'To confirm this mailbox, ask the instance administrator to send a new code to your address. Enter it below and sign in again.':
+    'Poproś administratora instancji o wysłanie nowego kodu na Twój adres e-mail. Wpisz go poniżej i zaloguj się ponownie.',
+  'I have a mailbox confirmation code': 'Mam kod potwierdzający adres e-mail',
+  'Mailbox confirmation code': 'Kod potwierdzający adres e-mail',
+  'Confirm and sign in with Google': 'Potwierdź i zaloguj się przez Google',
+  'Could not start sign-in. Check the code and try again.':
+    'Nie udało się rozpocząć logowania. Sprawdź kod i spróbuj ponownie.',
   'Sign-in failed': 'Logowanie nie powiodło się',
   'Could not reach GameWeld.': 'Nie udało się połączyć z GameWeld.',
   'Production Management System': 'System zarządzania produkcją',

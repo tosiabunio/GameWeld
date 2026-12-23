@@ -351,11 +351,28 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
   const db: Db = app.ctx.db;
   const base = '/projects/:projectId/boards';
 
-  const view = async (req: FastifyRequest, boardId: string) => {
-    const board = await fetchBoardRow(db, req.access!.project.id, boardId);
-    if (!board) throw notFound('Workboard not found');
-    return fetchView(db, req.access!.project.id, board, req.access!.project.scope_limit);
-  };
+  // Selecting the active board and reading its settings belong to the same snapshot as its cards.
+  const view = (req: FastifyRequest, boardId: string | null) =>
+    withTransaction(
+      db,
+      async (tx) => {
+        const projectId = req.access!.project.id;
+        if (boardId !== null && !isUuid(boardId)) throw notFound('Workboard not found');
+        const {
+          rows: [board],
+        } = await tx.query<BoardRow & { scope_limit: number }>(
+          `SELECT ${BOARD_COLUMNS}, (SELECT scope_limit FROM projects WHERE id = $1) AS scope_limit
+           FROM workboards WHERE project_id = $1 AND ${boardId === null ? "state = 'active'" : 'id = $2'}`,
+          boardId === null ? [projectId] : [projectId, boardId],
+        );
+        if (!board) {
+          if (boardId === null) return null;
+          throw notFound('Workboard not found');
+        }
+        return fetchView(tx, projectId, board, board.scope_limit);
+      },
+      'snapshot',
+    );
 
   /** The project's active board, or null (D1: at most one). */
   app.get(
@@ -366,13 +383,7 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
       description: 'Null when the project has no active Workboard.',
       response: schema.BoardView.nullable(),
     }),
-    async (req): Promise<BoardView | null> => {
-      const res = await db.query<{ id: string }>(
-        `SELECT id FROM workboards WHERE project_id = $1 AND state = 'active'`,
-        [req.access!.project.id],
-      );
-      return res.rows[0] ? view(req, res.rows[0].id) : null;
-    },
+    async (req) => view(req, null),
   );
 
   app.get(

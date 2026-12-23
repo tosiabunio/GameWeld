@@ -9,6 +9,7 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { recordActivity } from '../activity.ts';
+import { invitationRecipient } from '../admission.ts';
 import { projectRoute } from '../authz.ts';
 import { avatarUrl } from '../avatars.ts';
 import { withTransaction, type Queryable } from '../db.ts';
@@ -95,9 +96,8 @@ export async function projectInvitations(
 }
 
 /**
- * Adds someone to a project by address. Someone who has signed in before becomes a member now;
- * anyone else gets an invitation, which their first sign-in with that address turns into a
- * membership. A demo project takes only the personas, and a team project never takes one.
+ * Adds a known recipient or leaves a pending invitation for a verified sign-in.
+ * A demo project takes only the personas, and a team project never takes one.
  */
 export async function addMember(
   tx: Queryable,
@@ -118,11 +118,7 @@ export async function addMember(
     throw badRequest('A demo project takes only the demo personas.');
   if (!m.demo && isPersonaEmail(email))
     throw badRequest('The demo personas cannot join a team project.');
-  const user = await tx.query<{ id: string }>(
-    'SELECT id FROM users WHERE lower(email) = $1 ORDER BY created_at LIMIT 1',
-    [email],
-  );
-  const userId = user.rows[0]?.id;
+  const userId = await invitationRecipient(tx, email);
   if (!userId) {
     const invited = await tx.query<{ id: string }>(
       `INSERT INTO project_invitations (project_id, email, roles, can_accept, invited_by)
@@ -210,7 +206,7 @@ export const memberRoutes: FastifyPluginAsync = async (app) => {
       id: 'addMember',
       summary: 'Add a member, or invite an address that has no account yet',
       description:
-        'An address that has an account on this instance becomes a member at once (201). Any other address is invited (202): its first sign-in with that address makes it a member. GameWeld sends no e-mail.',
+        'A recognized account with a provider-hosted mailbox becomes a member at once (201). Other addresses receive a pending invitation (202). External mailboxes need a confirmation code at sign-in. GameWeld sends no e-mail.',
       body: addSchema,
       response: [
         { status: 201, schema: schema.ProjectMember, description: 'Added' },

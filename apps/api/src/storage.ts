@@ -1,6 +1,6 @@
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createWriteStream } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { mkdir, rename, stat, unlink } from 'node:fs/promises';
+import { mkdir, open, opendir, rename, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { Readable } from 'node:stream';
@@ -15,6 +15,8 @@ export interface Storage {
   put(key: string, data: Readable, limitBytes: number): Promise<{ sizeBytes: number }>;
   get(key: string): Promise<Readable>;
   delete(key: string): Promise<void>;
+  /** Original attachments only. Read the timestamp only for unexpected keys. */
+  originals(): AsyncIterable<{ key: string; modified: () => Promise<number> }>;
 }
 
 export class PayloadTooLarge extends Error {
@@ -61,12 +63,31 @@ export class FilesystemStorage implements Storage {
   }
 
   async get(key: string): Promise<Readable> {
-    const file = this.resolve(key);
-    await stat(file);
-    return createReadStream(file);
+    // Open before returning so a concurrent unlink cannot break a stream after the headers.
+    return (await open(this.resolve(key), 'r')).createReadStream();
+  }
+
+  async *originals() {
+    const folders = await opendir(this.root).catch((err: NodeJS.ErrnoException) => {
+      if (err.code !== 'ENOENT') throw err;
+      return null;
+    });
+    if (!folders) return;
+    const uuid = /^[0-9a-f-]{36}$/i;
+    for await (const folder of folders) {
+      if (!folder.isDirectory() || !uuid.test(folder.name)) continue;
+      const files = await opendir(path.join(this.root, folder.name));
+      for await (const file of files) {
+        if (!file.isFile() || !uuid.test(file.name)) continue;
+        const key = `${folder.name}/${file.name}`;
+        yield { key, modified: async () => (await stat(this.resolve(key))).mtimeMs };
+      }
+    }
   }
 
   async delete(key: string): Promise<void> {
-    await unlink(this.resolve(key)).catch(() => undefined);
+    await unlink(this.resolve(key)).catch((err: NodeJS.ErrnoException) => {
+      if (err.code !== 'ENOENT') throw err;
+    });
   }
 }

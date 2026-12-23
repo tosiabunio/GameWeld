@@ -10,8 +10,6 @@ export const texts: Record<string, string> = {
     'Tylko Testerzy mogą przenosić zadania do kolumny „Gotowe”',
   'Save settings': 'Zapisz ustawienia',
   'Settings saved.': 'Ustawienia zapisano.',
-  'Your unsaved changes were replaced with the current values.':
-    'Niezapisane zmiany zostały zastąpione aktualnymi wartościami.',
   'Could not save': 'Nie udało się zapisać',
 
   // Members
@@ -32,8 +30,8 @@ export const texts: Record<string, string> = {
   'Add member': 'Dodaj członka',
   Email: 'E-mail',
   'name@example.com': 'imie@example.com',
-  'Anyone with a Google account. Someone who has not signed in yet is invited, and joins the first time they sign in with this address.':
-    'Każdy, kto ma konto Google. Osoba, która jeszcze się nie logowała, dostaje zaproszenie i dołącza przy pierwszym logowaniu z tego adresu.',
+  'Anyone with a Google account. For mailboxes outside Gmail or Google Workspace, ask the instance administrator to send a confirmation code.':
+    'Każdy, kto ma konto Google. Jeśli poczta działa poza Gmailem lub Google Workspace, poproś administratora instancji o wysłanie kodu potwierdzającego.',
   '{email} is invited. GameWeld sends no e-mail: tell them to sign in at {address} with that address.':
     'Zaproszono {email}. GameWeld nie wysyła e-maili: przekaż tej osobie, żeby zalogowała się na {address} tym adresem.',
 

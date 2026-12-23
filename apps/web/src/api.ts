@@ -138,6 +138,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export const api = {
   providers: () => request<AuthProviders>('/api/auth/providers'),
+  signInWithCode: (provider: string, mailboxCode: string) =>
+    request<{ url: string }>(`/api/auth/${provider}/start`, json('POST', { mailboxCode })),
   me: () => request<CurrentUser | null>(ME),
   myAvatar: () => request<MyAvatar | null>('/api/me/avatar'),
   /** A new picture and the circle to keep from it. */

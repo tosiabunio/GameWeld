@@ -13,6 +13,13 @@ import type { PluralForms } from '../index.ts';
  *   assignee → osoba przypisana · label → etykieta · checklist → lista kontrolna
  */
 export const texts: Record<string, string> = {
+  '{field} changed while you were editing.': 'Podczas edycji zmieniła się wartość pola „{field}”.',
+  'Saved version': 'Zapisana wersja',
+  '(empty)': '(puste)',
+  'Keep my draft': 'Zachowaj mój szkic',
+  'Use saved version': 'Użyj zapisanej wersji',
+  'Your draft is still here. Review the current values before saving again.':
+    'Szkic został zachowany. Sprawdź bieżące wartości przed ponownym zapisem.',
   // Domain labels (packages/domain), looked up by their English text.
   'Must Have': 'Must Have',
   'Should Have': 'Should Have',

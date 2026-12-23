@@ -15,6 +15,7 @@ import { ApiDescription, checkResponses, publicRoute } from './openapi.ts';
 import { COSTLY, isLoopback, RateLimiter } from './rateLimit.ts';
 import { requestContext } from './requestContext.ts';
 import { FilesystemStorage, type Storage } from './storage.ts';
+import { inspectAttachments, sweepAttachments } from './services/attachmentCleanup.ts';
 import { currentVersion } from './migrate.ts';
 import { acceptanceRoutes } from './routes/acceptance.ts';
 import { adminRoutes } from './routes/admin.ts';
@@ -108,9 +109,28 @@ export async function buildApp(
   app.addHook('onReady', async () => void sweepSessions());
   const sessionSweep = setInterval(() => void sweepSessions(), 60 * 60 * 1000);
   sessionSweep.unref();
+  // Recover interrupted uploads and retry file deletions, including after a restart.
+  const sweepFiles = () =>
+    sweepAttachments(app).catch((err: unknown) =>
+      app.log.error(err, 'could not process pending attachment deletions'),
+    );
+  app.addHook('onReady', sweepFiles);
+  const fileSweep = setInterval(() => void sweepFiles(), 60_000);
+  fileSweep.unref();
+  const fileAudit = setInterval(
+    () => {
+      void inspectAttachments(app).catch((err: unknown) =>
+        app.log.error(err, 'could not check attachment storage'),
+      );
+    },
+    24 * 60 * 60 * 1000,
+  );
+  fileAudit.unref();
   // Before the server waits for requests in flight: a stream is one, and never ends by itself.
   app.addHook('preClose', () => {
     clearInterval(sessionSweep);
+    clearInterval(fileSweep);
+    clearInterval(fileAudit);
     ctx.demoReset?.stop();
     ctx.live.stop();
   });

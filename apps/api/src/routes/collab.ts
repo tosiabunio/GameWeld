@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { recordActivity } from '../activity.ts';
 import { can } from '@gameweld/domain';
 import { projectRoute } from '../authz.ts';
-import { coverKey, coverRendition, UnreadableImage } from '../covers.ts';
+import { coverRendition, UnreadableImage } from '../covers.ts';
+import { cleanAttachment } from '../services/attachmentCleanup.ts';
 import { emitLive } from '../live.ts';
 import { notifyOfComment, notifyOfMentions } from '../services/notifications.ts';
 import { withTransaction, type Queryable } from '../db.ts';
@@ -426,12 +427,63 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
         const contentType = (part.mimetype || 'application/octet-stream').slice(0, 200);
         const id = crypto.randomUUID();
         const key = `${projectId}/${id}`;
-        let sizeBytes: number;
+        // A crash between writing the file and publishing its metadata leaves a durable
+        // cleanup job. Give uploads a day before the background worker can claim them.
+        await db.query(
+          "INSERT INTO attachment_cleanup (storage_key, retry_at) VALUES ($1, now() + interval '1 day')",
+          [key],
+        );
         try {
-          ({ sizeBytes } = await storage.put(key, part.file, config.attachmentMaxBytes));
+          const { sizeBytes } = await storage.put(key, part.file, config.attachmentMaxBytes);
           if (part.file.truncated) throw new PayloadTooLarge();
+          // An item's cover belongs to the backlog, so only those who may edit it change it by
+          // uploading; anyone who works a task may change the task's own cover.
+          const becomesCover =
+            PREVIEW_IMAGE_TYPES.has(contentType) &&
+            (target.taskId !== undefined || isDirector(req));
+          await withTransaction(db, async (tx) => {
+            const pending = await tx.query(
+              'DELETE FROM attachment_cleanup WHERE storage_key = $1',
+              [key],
+            );
+            if (!pending.rowCount) throw conflict('The upload expired. Please try again.');
+            await tx.query(
+              `INSERT INTO attachments (id, project_id, item_id, task_id, uploaded_by, file_name, content_type, size_bytes, storage_key)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+              [
+                id,
+                projectId,
+                target.itemId ?? null,
+                target.taskId ?? null,
+                req.user!.id,
+                fileName,
+                contentType,
+                sizeBytes,
+                key,
+              ],
+            );
+            if (becomesCover)
+              await coverWithLatestImage(
+                tx,
+                target.itemId ? { itemId: target.itemId } : { taskId: target.taskId! },
+                projectId,
+              );
+            await recordActivity(tx, {
+              projectId,
+              actorId: req.user!.id,
+              action: 'attachment.added',
+              entityType: target.entityType,
+              entityId: target.entityId,
+              next: {
+                attachmentId: id,
+                fileName,
+                sizeBytes,
+                ...(becomesCover ? { cover: true } : {}),
+              },
+            });
+          });
         } catch (err) {
-          await storage.delete(key);
+          await cleanAttachment(app, key);
           if (err instanceof PayloadTooLarge)
             throw new HttpError(
               413,
@@ -439,46 +491,6 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
             );
           throw err;
         }
-        // An item's cover belongs to the backlog, so only those who may edit it change it by
-        // uploading; anyone who works a task may change the task's own cover.
-        const becomesCover =
-          PREVIEW_IMAGE_TYPES.has(contentType) && (target.taskId !== undefined || isDirector(req));
-        await withTransaction(db, async (tx) => {
-          await tx.query(
-            `INSERT INTO attachments (id, project_id, item_id, task_id, uploaded_by, file_name, content_type, size_bytes, storage_key)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [
-              id,
-              projectId,
-              target.itemId ?? null,
-              target.taskId ?? null,
-              req.user!.id,
-              fileName,
-              contentType,
-              sizeBytes,
-              key,
-            ],
-          );
-          if (becomesCover)
-            await coverWithLatestImage(
-              tx,
-              target.itemId ? { itemId: target.itemId } : { taskId: target.taskId! },
-              projectId,
-            );
-          await recordActivity(tx, {
-            projectId,
-            actorId: req.user!.id,
-            action: 'attachment.added',
-            entityType: target.entityType,
-            entityId: target.entityId,
-            next: {
-              attachmentId: id,
-              fileName,
-              sizeBytes,
-              ...(becomesCover ? { cover: true } : {}),
-            },
-          });
-        });
         const list = await fetchAttachments(db, target);
         return reply.status(201).send(list.find((a) => a.id === id));
       },
@@ -555,7 +567,7 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
       if (!row) throw notFound('Attachment not found');
       if (!PREVIEW_IMAGE_TYPES.has(row.content_type))
         throw notFound('Only PNG, JPEG, GIF, and WebP images have a cover.');
-      const stream = await coverRendition(storage, row.storage_key).catch((err: unknown) => {
+      const stream = await coverRendition(db, storage, row.storage_key).catch((err: unknown) => {
         if (err instanceof UnreadableImage) throw new HttpError(422, err.message);
         throw err;
       });
@@ -589,7 +601,7 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
       const { attachmentId } = req.params as { attachmentId: string };
       const projectId = req.access!.project.id;
       if (!isUuid(attachmentId)) throw notFound('Attachment not found');
-      await withTransaction(db, async (tx) => {
+      const key = await withTransaction(db, async (tx) => {
         const found = (
           await tx.query<{ item_id: string | null; task_id: string | null }>(
             'SELECT item_id, task_id FROM attachments WHERE project_id = $1 AND id = $2',
@@ -640,9 +652,9 @@ export const collabRoutes: FastifyPluginAsync = async (app) => {
           entityId: row.item_id ?? row.task_id!,
           previous: { attachmentId, fileName: row.file_name },
         });
-        await storage.delete(row.storage_key);
-        await storage.delete(coverKey(row.storage_key));
+        return row.storage_key;
       });
+      await cleanAttachment(app, key);
       return reply.status(204).send();
     },
   );

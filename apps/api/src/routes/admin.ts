@@ -10,6 +10,7 @@ import {
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { requireSession } from '../auth.ts';
+import { invitationRecipient } from '../admission.ts';
 import { avatarUrl } from '../avatars.ts';
 import { withTransaction, type Queryable } from '../db.ts';
 import { isPersonaEmail, personaSql } from '../demo.ts';
@@ -178,7 +179,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       id: 'inviteToInstance',
       summary: 'Make someone an admin, let them create projects, or let them observe projects',
       description:
-        'Admins only. `as: director` lets them create projects and lead them as Game Director; `as: admin` makes them an admin, who may do everything; `as: observer` makes them an Observer of each project in `projectIds` (team projects only), who reads it and changes nothing. Someone with an account gets it at once (201, `person`); anyone else is invited (202), and their first sign-in with that address, with Google, gives it to them. Projects where they are already a member, or invited, are left as they are and named in `skipped`. GameWeld sends no e-mail.',
+        'Admins only. `as: director` lets them create projects and lead them as Game Director; `as: admin` makes them an admin, who may do everything; `as: observer` makes them an Observer of each project in `projectIds` (team projects only), who reads it and changes nothing. A recognized account with a provider-hosted mailbox gets it at once (201, `person`). Other addresses receive a pending invitation (202). External mailboxes need a confirmation code at sign-in. Projects where they are already a member, or invited, are left as they are and named in `skipped`. GameWeld sends no e-mail.',
       body: inviteSchema,
       response: [
         { status: 201, schema: schema.InviteResult, description: 'Given' },
@@ -196,11 +197,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       const { email, as, projectIds } = parsed.data;
       if (isPersonaEmail(email)) throw badRequest('The demo personas cannot be given rights.');
       const result = await withTransaction(db, async (tx): Promise<InviteResult> => {
-        const user = await tx.query<{ id: string }>(
-          'SELECT id FROM users WHERE lower(email) = $1 ORDER BY created_at LIMIT 1',
-          [email],
-        );
-        const userId = user.rows[0]?.id ?? null;
+        const userId = await invitationRecipient(tx, email);
         const done: InviteResult = {
           person: null,
           invitation: null,

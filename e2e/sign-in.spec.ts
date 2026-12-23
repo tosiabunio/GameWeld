@@ -35,3 +35,29 @@ test('a refused provider sign-in explains why, once', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Sign in as' })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('a mailbox code starts Google sign-in in a POST body and stays out of URLs', async ({
+  page,
+}) => {
+  await page.route('**/api/auth/providers', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      json: { ...(await response.json()), oidc: [{ id: 'google', label: 'Google' }] },
+    });
+  });
+  await page.route('**/api/auth/google/start', async (route) => {
+    await route.fulfill({ json: { url: '/?auth_error=account_conflict' } });
+  });
+  await page.goto('/?auth_error=mailbox_required');
+  await expect(page.getByRole('alert')).toContainText('send a new code');
+  await page.getByText('I have a mailbox confirmation code').click();
+  const mailboxCode = 'a'.repeat(32);
+  await page.getByLabel('Mailbox confirmation code', { exact: true }).fill(mailboxCode);
+  const posted = page.waitForRequest('**/api/auth/google/start');
+  await page.getByRole('button', { name: 'Confirm and sign in with Google' }).click();
+  const request = await posted;
+  expect(request.method()).toBe('POST');
+  expect(request.postDataJSON()).toEqual({ mailboxCode });
+  await expect(page.getByRole('alert')).toContainText('different account');
+  await expect(page).toHaveURL(/\/$/);
+});

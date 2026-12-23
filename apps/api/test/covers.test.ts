@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { colourAt, halves } from './images.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COVER_HEIGHT, COVER_WIDTH, coverKey } from '../src/covers.ts';
-import { multipart, signInAs, startApp, type TestContext } from './helpers.ts';
+import { multipart, signInAs, startApp, storedFile, type TestContext } from './helpers.ts';
 
 describe('cover renditions of image attachments', () => {
   let t: TestContext;
@@ -35,8 +35,6 @@ describe('cover renditions of image attachments', () => {
         [id],
       )
     ).rows[0]!.storage_key;
-  const stored = async (key: string) =>
-    (await t.app.ctx.storage.get(key).catch(() => null)) !== null;
 
   beforeAll(async () => {
     t = await startApp();
@@ -65,7 +63,7 @@ describe('cover renditions of image attachments', () => {
   it('renders a 16:9 WebP once, keeps it, and marks it cacheable for good', async () => {
     const id = await upload('wide.png', 'image/png', await halves(1600, 400, 'png'));
     const key = coverKey(await storageKey(id));
-    expect(await stored(key)).toBe(false);
+    expect(await storedFile(t, key)).toBe(false);
 
     const first = await cover(id);
     expect(first.statusCode).toBe(200);
@@ -78,7 +76,7 @@ describe('cover renditions of image attachments', () => {
     // Cropped around the centre: both halves of the wide original survive, neither stretched away.
     expect(await colourAt(first.rawPayload, 100, 225)).toBe('red');
     expect(await colourAt(first.rawPayload, 700, 225)).toBe('blue');
-    expect(await stored(key)).toBe(true);
+    expect(await storedFile(t, key)).toBe(true);
 
     const again = await cover(id);
     expect(again.rawPayload.equals(first.rawPayload)).toBe(true);
@@ -89,7 +87,7 @@ describe('cover renditions of image attachments', () => {
       url: p(`/attachments/${id}`),
       headers: { cookie: director },
     });
-    expect(await stored(key)).toBe(false);
+    expect(await storedFile(t, key)).toBe(false);
   });
 
   it('turns phone photos upright from their EXIF orientation before cropping', async () => {
@@ -123,7 +121,7 @@ describe('cover renditions of image attachments', () => {
     const res = await cover(broken);
     expect(res.statusCode).toBe(422);
     expect(res.json().message).toBe('The image could not be read.');
-    expect(await stored(coverKey(await storageKey(broken)))).toBe(false);
+    expect(await storedFile(t, coverKey(await storageKey(broken)))).toBe(false);
 
     const lost = await upload('lost.png', 'image/png', await halves(64, 64, 'png'));
     await t.app.ctx.storage.delete(await storageKey(lost));

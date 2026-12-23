@@ -30,6 +30,14 @@ function takeReturnedError(): string | null {
       return t(
         'Your provider has not verified this account’s e-mail address, so it cannot be matched to an invitation.',
       );
+    case 'account_conflict':
+      return t(
+        'This address belongs to a different account. Use the original account or contact the instance administrator.',
+      );
+    case 'mailbox_required':
+      return t(
+        'To confirm this mailbox, ask the instance administrator to send a new code to your address. Enter it below and sign in again.',
+      );
     case 'expired':
       return t('The sign-in took too long or was started in another browser. Please try again.');
     case 'unavailable':
@@ -43,6 +51,7 @@ export function SignInPage() {
   const { refresh } = useSession();
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [error, setError] = useState<string | null>(takeReturnedError);
+  const [code, setCode] = useState('');
 
   useEffect(() => {
     api.providers().then(setProviders, (e: Error) => setError(e.message));
@@ -86,6 +95,34 @@ export function SignInPage() {
             <p className="muted">
               {t('GameWeld is by invitation. Use the address you were invited with.')}
             </p>
+            <details>
+              <summary>{t('I have a mailbox confirmation code')}</summary>
+              <form
+                className="form"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  try {
+                    const { url } = await api.signInWithCode('google', code.trim());
+                    window.location.assign(url);
+                  } catch {
+                    setError(t('Could not start sign-in. Check the code and try again.'));
+                  }
+                }}
+              >
+                <label>
+                  {t('Mailbox confirmation code')}
+                  <input
+                    required
+                    autoComplete="one-time-code"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                  />
+                </label>
+                <button className="primary" type="submit">
+                  {t('Confirm and sign in with Google')}
+                </button>
+              </form>
+            </details>
           </section>
         )}
         {providers?.mock.enabled ? (
