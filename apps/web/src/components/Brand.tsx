@@ -1,9 +1,28 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 
-/** Decorative marks: the accessible names live on the surrounding link, heading, or label. */
 /** Where GameWeld's source lives: it is open source (MIT). */
 export const SOURCE_URL = 'https://github.com/tosiabunio/GameWeld';
 
+declare const __APP_VERSION__: string;
+
+export function AppVersion() {
+  return <small className="app-version">v{__APP_VERSION__}</small>;
+}
+
+export function BrandLink() {
+  return (
+    <Link to="/" className="brand-link">
+      <Logo size={28} />
+      <span>
+        GameWeld
+        <AppVersion />
+      </span>
+    </Link>
+  );
+}
+
+/** Decorative marks: the accessible names live on the surrounding link, heading, or label. */
 export function Logo({ size = 24 }: { size?: number }) {
   return (
     <svg

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Avatar, Logo } from '../components/Brand.tsx';
+import { Avatar, BrandLink } from '../components/Brand.tsx';
 import { CommandPalette } from '../components/CommandPalette.tsx';
 import { NotificationsBell } from '../components/NotificationsBell.tsx';
 import { ProfileDialog } from '../components/ProfileDialog.tsx';
@@ -38,10 +38,7 @@ export function Shell({
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <Link to="/">
-            <Logo />
-            GameWeld
-          </Link>
+          <BrandLink />
           {title && <span className="crumb">{title}</span>}
           {titleAction}
         </div>

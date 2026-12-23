@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link } from 'react-router';
-import { Logo, SOURCE_URL } from '../components/Brand.tsx';
+import { BrandLink, SOURCE_URL } from '../components/Brand.tsx';
 import { lang, LANGUAGES, setLang, t, type Lang } from '../i18n/index.ts';
 
 const RichTextMarkdown = lazy(() => import('../components/RichTextMarkdown.tsx'));
@@ -36,10 +35,7 @@ export function MethodPage() {
   return (
     <div className="method-page">
       <header className="method-head">
-        <Link to="/" className="method-brand">
-          <Logo />
-          GameWeld
-        </Link>
+        <BrandLink />
         <nav className="method-langs" aria-label={t('Language')}>
           {(Object.keys(LANGUAGES) as Lang[]).map((l) =>
             l === lang ? (
