@@ -207,7 +207,7 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Summarize browser test durations
+      - name: Summarize browser test durations and compare with main
         env:
           GH_TOKEN: ${{ github.token }}
           E2E_TIMEOUT_MINUTES: *e2e-timeout

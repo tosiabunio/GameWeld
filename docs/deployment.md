@@ -335,9 +335,26 @@ step reaches 80% of the limit. The timer starts measuring after container initia
 The final report uses GitHub's full job timestamps and flags slow jobs even if setup failed
 before the tests started. Warnings leave test results and deployment decisions unchanged.
 
-The report covers the current run attempt only. A dash means timing data was unavailable
+The durations table covers the current run attempt only. A dash means timing data was unavailable
 or the step was skipped. Pull requests normally show `not run` for smoke because only
 successful deployments trigger production checks.
+
+#### Comparing test durations
+
+The **Comparison with previous main runs** table uses the same reference for pull requests
+and releases. It links to up to five successful pushes to `main` from the same workflow
+before the current run started. Rerunning an old pull request keeps that original cutoff.
+Each reference run contributes at most one sample from its latest successful attempt.
+
+For each suite and browser, the table shows how the current test step and full job compare
+with their respective medians. A positive change means the run took longer. Both the job
+and its test step must have succeeded with valid timings. Each row needs at least three
+samples. Missing history leaves the current durations and timeout warnings available.
+
+The final report warns when either duration increases by **at least 30% and 30 seconds**.
+For the short smoke test step the thresholds are **30% and 10 seconds**. The full smoke
+job still uses 30 seconds. A single warning identifies both increases when both qualify.
+If only the full job got slower, check the container and dependency setup first.
 
 ### Post-deployment smoke tests
 
