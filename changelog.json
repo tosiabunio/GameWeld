@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.141",
+    "sha": "a5e9f348aa285b8edbe7fe052ce2da4f18c32dca",
+    "mergedAt": "2026-12-24T20:27:16Z",
+    "pr": 31,
+    "title": "Automatyczne testy logowania i nawigacji w projekcie Demo",
+    "body": "Po każdym wydaniu sprawdzamy, czy można zalogować się na konto demonstracyjne i otworzyć projekt Demo. W Chromium, Firefoksie i WebKit sprawdzamy też, czy widoki Backlog, Breakdown i Workboard wyświetlają dane projektu.",
+    "translations": {
+      "en": {
+        "title": "Automatic login and navigation tests in the Demo project",
+        "body": "After each release, we check whether it is possible to log in to the demo account and open the Demo project. In Chromium, Firefox and WebKit, we also check whether the Backlog, Breakdown and Workboard views display project data."
+      }
+    }
+  },
+  {
     "version": "1.0.140",
     "sha": "fe97c20a38774314e7dea8d1dbdff7224fac450f",
     "mergedAt": "2026-12-24T19:48:27Z",
