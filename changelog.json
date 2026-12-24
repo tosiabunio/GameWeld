@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.132",
+    "sha": "d91c76c4168274e36d4772135f520dfd94269dd9",
+    "mergedAt": "2026-12-24T15:07:02Z",
+    "pr": 22,
+    "title": "Return to automatic browser language detection",
+    "body": "- Choose **Auto** on the sign-in screen, on the Method page or in the top bar. In your profile, choose **Automatic (browser language)**.\n- This clears your saved language and immediately applies the first supported language in your browser’s list. Your page stays open and you keep unsaved edits.\n- GameWeld follows changes to your browser’s language preferences until you choose English or Polish again.",
+    "translations": {
+      "pl": {
+        "title": "Powrót do automatycznego wykrywania języka przeglądarki",
+        "body": "- Wybierz **Auto** na ekranie logowania, na stronie Metoda lub na górnym pasku. W swoim profilu wybierz **Automatyczny (język przeglądarki)**.\n- To usuwa zapisany język i natychmiast stosuje pierwszy obsługiwany język na liście przeglądarki. Twoja strona pozostaje otwarta, a Ty zachowasz niezapisane zmiany.\n- GameWeld jest następcą zmian preferencji językowych przeglądarki do czasu ponownego wyboru języka angielskiego lub polskiego."
+      }
+    }
+  },
+  {
     "version": "1.0.131",
     "sha": "5a60be04f1c7e358a55f13b624ecaa9560b17502",
     "mergedAt": "2026-12-24T14:28:17Z",
