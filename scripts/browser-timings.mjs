@@ -1,10 +1,14 @@
-import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers';
+import { timingRuns } from './browser-history.mjs';
 
 const browsers = { chromium: 'Chromium', firefox: 'Firefox', webkit: 'WebKit' };
 const suites = { e2e: 'E2E', visual: 'Visual', smoke: 'Smoke' };
 const warningPercent = 80;
+const minimumSamples = 3;
+const increasePercent = 30;
+const minimumSeconds = 30;
+const smokeStepSeconds = 10;
 
 function seconds(item) {
   if (!item || item.conclusion === 'skipped') return null;
@@ -14,9 +18,9 @@ function seconds(item) {
 
 function duration(value) {
   if (value === null) return '—';
-  return value < 60
-    ? `${value}s`
-    : `${Math.floor(value / 60)}m ${String(value % 60).padStart(2, '0')}s`;
+  if (value < 60) return `${value}s`;
+  const remainder = value % 60;
+  return `${Math.floor(value / 60)}m ${remainder < 10 ? '0' : ''}${remainder}s`;
 }
 
 function testStepName(suite, browser) {
@@ -25,7 +29,63 @@ function testStepName(suite, browser) {
     : `Run npm run test:${suite} -- --project=${browser}`;
 }
 
-export function browserTimings(jobs, limits) {
+function measurement(jobs, suite, browser) {
+  // Reusable workflow jobs have a caller prefix, e.g. "deploy / smoke (webkit)".
+  const job = jobs.find((j) => j.name.split(' / ').at(-1) === `${suite} (${browser})`);
+  const step = job?.steps?.find((s) => s.name === testStepName(suite, browser));
+  const elapsed = seconds(job);
+  const test = seconds(step);
+  const comparable =
+    job?.conclusion === 'success' && step?.conclusion === 'success' && test > 0 && elapsed >= test;
+  return { job, elapsed, test, comparable };
+}
+
+function compare(current, samples, minimum) {
+  const sorted = samples.toSorted((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  const delta = current - median;
+  const sign = delta > 0 ? '+' : delta < 0 ? '-' : '';
+  const percent = Math.round((Math.abs(delta) * 1000) / median) / 10;
+  const change = `${sign}${duration(Math.abs(delta))} (${sign}${percent}%)`;
+  // Never apply the threshold to a rounded display value.
+  const slow = delta >= minimum && delta * 100 >= median * increasePercent;
+  return {
+    cells: `${duration(median)} | ${slow ? '⚠️ ' : ''}${change}`,
+    warning: slow ? `${duration(current)} vs ${duration(median)} median, ${change}` : null,
+  };
+}
+
+function comparisonRow(current, history, suite, browser) {
+  const samples = history
+    .map((run) => measurement(run.jobs, suite, browser))
+    .filter((sample) => sample.comparable);
+  const pair = `${suites[suite]} / ${browsers[browser]}`;
+  const row = `| ${suites[suite]} | ${browsers[browser]} | ${samples.length} |`;
+  if (samples.length < minimumSamples) return { row: `${row} — | — | — | — |` };
+
+  const step = compare(
+    current.test,
+    samples.map((s) => s.test),
+    suite === 'smoke' ? smokeStepSeconds : minimumSeconds,
+  );
+  const full = compare(
+    current.elapsed,
+    samples.map((s) => s.elapsed),
+    minimumSeconds,
+  );
+  const changes = [];
+  if (step.warning) changes.push(`test step ${step.warning}`);
+  if (full.warning) changes.push(`full job ${full.warning}`);
+  return {
+    row: `${row} ${step.cells} | ${full.cells} |`,
+    warning: changes.length
+      ? `${pair} slowed down compared with ${samples.length} main runs (${changes.join(', ')}).`
+      : null,
+  };
+}
+
+export function browserTimings(jobs, limits, { history = [], incomplete = false } = {}) {
   const lines = [
     '## Browser test durations',
     '',
@@ -33,15 +93,14 @@ export function browserTimings(jobs, limits) {
     '| --- | --- | --- | ---: | ---: | ---: | ---: |',
   ];
   const warnings = [];
+  const comparisons = [];
   for (const [suite, label] of Object.entries(suites)) {
     const minutes = limits[suite];
     if (!Number.isFinite(minutes) || minutes <= 0) throw new Error(`Invalid ${suite} timeout`);
     const limit = minutes * 60;
     for (const [browser, name] of Object.entries(browsers)) {
-      // Reusable workflow jobs have a caller prefix, e.g. "deploy / smoke (webkit)".
-      const job = jobs.find((j) => j.name.split(' / ').at(-1) === `${suite} (${browser})`);
-      const step = job?.steps?.find((s) => s.name === testStepName(suite, browser));
-      const elapsed = seconds(job);
+      const current = measurement(jobs, suite, browser);
+      const { job, elapsed, test } = current;
       const percent = elapsed === null ? null : Math.floor((elapsed * 100) / limit);
       const slow = percent !== null && percent >= warningPercent;
       if (slow) {
@@ -53,8 +112,13 @@ export function browserTimings(jobs, limits) {
       const link = job?.html_url ? `[${result}](${job.html_url})` : result;
       const used = percent === null ? '—' : `${slow ? '⚠️ ' : ''}${percent}%`;
       lines.push(
-        `| ${label} | ${name} | ${link} | ${duration(seconds(step))} | ${duration(elapsed)} | ${minutes}m | ${used} |`,
+        `| ${label} | ${name} | ${link} | ${duration(test)} | ${duration(elapsed)} | ${minutes}m | ${used} |`,
       );
+      if (current.comparable) {
+        const comparison = comparisonRow(current, history, suite, browser);
+        comparisons.push(comparison.row);
+        if (comparison.warning) warnings.push(comparison.warning);
+      }
     }
   }
   lines.push(
@@ -62,7 +126,25 @@ export function browserTimings(jobs, limits) {
     `Warnings start at ${warningPercent}% of the full job limit, including setup and cleanup.`,
     'The visual step includes the Docker build. A dash means no timing was recorded in this attempt.',
     '',
+    '### Comparison with previous main runs',
+    '',
   );
+  if (incomplete) lines.push('Some historical data could not be retrieved.', '');
+  if (history.length && comparisons.length) {
+    lines.push(
+      `Compared with successful main runs ${history.map((r) => `[#${r.number}](${r.url})`).join(', ')}.`,
+      '',
+      '| Suite | Browser | Samples | Step median | Step change | Job median | Job change |',
+      '| --- | --- | ---: | ---: | ---: | ---: | ---: |',
+      ...comparisons,
+      '',
+      `Each comparison needs ${minimumSamples} successful samples for the same suite and browser.`,
+      `A warning requires an increase of at least ${increasePercent}% and ${minimumSeconds}s (${smokeStepSeconds}s for the smoke test step).`,
+      '',
+    );
+  } else {
+    lines.push('No comparable browser timings are available for this attempt.', '');
+  }
   return { summary: lines.join('\n'), warnings };
 }
 
@@ -86,16 +168,17 @@ function watchTests() {
 }
 
 function writeSummary() {
-  const { GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_STEP_SUMMARY } = process.env;
-  const path = `repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100`;
-  const pages = execFileSync('gh', ['api', '--paginate', '--slurp', path], { encoding: 'utf8' });
-  const jobs = JSON.parse(pages).flatMap((page) => page.jobs);
-  const { summary, warnings } = browserTimings(jobs, {
-    e2e: Number(process.env.E2E_TIMEOUT_MINUTES),
-    visual: Number(process.env.VISUAL_TIMEOUT_MINUTES),
-    smoke: Number(process.env.SMOKE_TIMEOUT_MINUTES),
-  });
-  appendFileSync(GITHUB_STEP_SUMMARY, summary);
+  const { jobs, ...baseline } = timingRuns(process.env);
+  const { summary, warnings } = browserTimings(
+    jobs,
+    {
+      e2e: Number(process.env.E2E_TIMEOUT_MINUTES),
+      visual: Number(process.env.VISUAL_TIMEOUT_MINUTES),
+      smoke: Number(process.env.SMOKE_TIMEOUT_MINUTES),
+    },
+    baseline,
+  );
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   for (const message of warnings) console.log(`::warning title=Browser test duration::${message}`);
 }
 

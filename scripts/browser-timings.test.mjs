@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { URL } from 'node:url';
 import { parse } from 'yaml';
+import { timingRuns } from './browser-history.mjs';
 import { browserTimings } from './browser-timings.mjs';
 
 function workflow(name) {
@@ -40,6 +41,22 @@ function job(suite, browser, elapsed) {
     conclusion: 'success',
     ...interval(0, elapsed),
     steps: [{ name, conclusion: 'success', ...interval(30, 41) }],
+  };
+}
+
+function timed(suite, browser, step, elapsed) {
+  const result = job(suite, browser, elapsed);
+  Object.assign(result.steps[0], interval(0, step));
+  return result;
+}
+
+function baseline(...runs) {
+  return {
+    history: runs.map((jobs, i) => ({
+      number: 10 - i,
+      url: `https://github.com/tosiabunio/GameWeld/actions/runs/${10 - i}`,
+      jobs,
+    })),
   };
 }
 
@@ -112,6 +129,142 @@ test('partial runs preserve failures and distinguish missing times from zero sec
   assert.match(summary, /Chromium \| skipped \| — \| —/);
   assert.doesNotMatch(summary, /NaN|undefined/);
   assert.deepEqual(warnings, []);
+});
+
+test('each suite and browser has independent medians for the test command and full job', () => {
+  const prior = baseline(
+    ...[100, 800, 95, 105, 85].map((n) => [
+      timed('e2e', 'webkit', n, n + 60),
+      timed('visual', 'webkit', 200, 230),
+      timed('e2e', 'firefox', 50, 80),
+    ]),
+  );
+  const { summary, warnings } = browserTimings(
+    [timed('e2e', 'webkit', 130, 144), timed('visual', 'webkit', 180, 230)],
+    limits,
+    prior,
+  );
+  assert.ok(
+    summary.includes('| E2E | WebKit | 5 | 1m 40s | ⚠️ +30s (+30%) | 2m 40s | -16s (-10%) |'),
+  );
+  assert.ok(summary.includes('| Visual | WebKit | 5 | 3m 20s | -20s (-10%) | 3m 50s | 0s (0%) |'));
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /E2E \/ WebKit .*test step/);
+  assert.doesNotMatch(warnings[0], /full job/);
+});
+
+test('a slowdown requires both the relative and absolute increases and warns once per pair', () => {
+  const row = (step, elapsed) => timed('visual', 'chromium', step, elapsed);
+  const prior = baseline(...Array.from({ length: 3 }, () => [row(80, 200)]));
+  const warn = (step, elapsed) => browserTimings([row(step, elapsed)], limits, prior).warnings;
+  assert.deepEqual(warn(109, 259), []); // +36.25% but only 29s, and +59s but only 29.5%.
+  assert.match(warn(80, 260)[0], /full job/);
+  assert.doesNotMatch(warn(80, 260)[0], /test step/);
+  const both = warn(110, 260);
+  assert.equal(both.length, 1);
+  assert.match(both[0], /test step .*full job/);
+});
+
+test('short smoke steps have a 10s floor and use both middle values for even sample counts', () => {
+  const smokeJob = (n) => timed('smoke', 'firefox', n, 40);
+  const prior = baseline(...[6, 8, 5, 7].map((n) => [smokeJob(n)]));
+  const { summary, warnings } = browserTimings([smokeJob(16)], limits, prior);
+  assert.ok(summary.includes('| Smoke | Firefox | 4 | 6.5s | +9.5s (+146.2%) |'));
+  assert.deepEqual(warnings, []);
+  const odd = baseline(...[5, 7, 6].map((n) => [smokeJob(n)]));
+  assert.match(browserTimings([smokeJob(16)], limits, odd).warnings[0], /Smoke \/ Firefox/);
+});
+
+test('failed, skipped, missing and invalid samples do not generate misleading comparisons', () => {
+  const example = () => timed('e2e', 'webkit', 20, 50);
+  const failed = { ...example(), conclusion: 'failure' };
+  const skipped = example();
+  skipped.steps[0].conclusion = 'skipped';
+  const prior = baseline([example()], [failed], [skipped], [], [timed('e2e', 'webkit', 0, 60)]);
+  const { summary, warnings } = browserTimings([timed('e2e', 'webkit', 90, 150)], limits, prior);
+  assert.ok(summary.includes('| E2E | WebKit | 1 | — | — | — | — |'));
+  assert.deepEqual(warnings, []);
+  const valid = baseline([example()], [example()], [example()]);
+  const cancelled = { ...job('e2e', 'webkit', 1216), conclusion: 'cancelled' };
+  const timeout = browserTimings([cancelled], limits, valid);
+  assert.equal(timeout.warnings.length, 1);
+  assert.match(timeout.warnings[0], /101%/);
+  assert.doesNotMatch(timeout.summary, /slowed down|NaN|Infinity|Step median/);
+});
+
+const runEnv = { GITHUB_REPOSITORY: 'owner/repo', GITHUB_RUN_ID: '88', GITHUB_RUN_ATTEMPT: '2' };
+
+test('history follows the original workflow and excludes newer runs and later retries', () => {
+  const calls = [];
+  const data = timingRuns(runEnv, (path, paginate) => {
+    calls.push(path);
+    if (path.endsWith('/runs/88')) {
+      return { workflow_id: 7, run_number: 14, created_at: '2026-12-24T11:00:00Z' };
+    }
+    if (path.includes('/workflows/')) {
+      return {
+        workflow_runs: [15, 14, 13, 12, 11].map((number) => ({
+          id: 100 + number,
+          run_number: number,
+          run_attempt: 3,
+          updated_at: number === 12 ? '2026-12-25T12:00:00Z' : '2026-12-23T12:00:00Z',
+        })),
+      };
+    }
+    assert.equal(paginate, true);
+    return [{ jobs: [1] }, { jobs: [2] }];
+  });
+  assert.deepEqual(data.jobs, [1, 2]);
+  assert.match(calls[0], /runs\/88\/attempts\/2\/jobs/);
+  assert.match(
+    calls[2],
+    /workflows\/7\/runs\?branch=main&event=push&status=success&created=%3C2026-12-24T11%3A00%3A00Z&per_page=5/,
+  );
+  assert.deepEqual(
+    data.history.map((run) => run.number),
+    [13, 11],
+  );
+  assert.match(calls[3], /runs\/113\/attempts\/3\/jobs/);
+  assert.equal(data.incomplete, false);
+});
+
+test('a history API failure keeps current durations and the existing timeout warnings', () => {
+  const { jobs, ...prior } = timingRuns(runEnv, (path) => {
+    if (path.includes('/attempts/2/')) return [{ jobs: [job('visual', 'webkit', 720)] }];
+    throw new Error('API unavailable');
+  });
+  const { summary, warnings } = browserTimings(jobs, limits, prior);
+  assert.match(summary, /Some historical data could not be retrieved/);
+  assert.match(summary, /12m 00s .*80%/);
+  assert.equal(warnings.length, 1);
+});
+
+test('one unavailable prior attempt still lets the other runs expose a slowdown', () => {
+  const { jobs, ...prior } = timingRuns(runEnv, (path) => {
+    if (path.includes('/88/attempts/')) return [{ jobs: [timed('e2e', 'webkit', 135, 180)] }];
+    if (path.endsWith('/runs/88')) {
+      return { workflow_id: 7, run_number: 14, created_at: '2026-12-24T11:00:00Z' };
+    }
+    if (path.includes('/workflows/')) {
+      return {
+        workflow_runs: [10, 11, 12, 13].map((id) => ({
+          id,
+          run_number: id,
+          run_attempt: 1,
+          updated_at: '2026-12-22T11:00:00Z',
+          html_url: `https://github.com/owner/repo/actions/runs/${id}`,
+        })),
+      };
+    }
+    if (path.includes('/12/attempts/')) throw new Error('Attempt unavailable');
+    return [{ jobs: [timed('e2e', 'webkit', 100, 145)] }];
+  });
+  const { summary, warnings } = browserTimings(jobs, limits, prior);
+  assert.match(summary, /Some historical data could not be retrieved/);
+  assert.match(summary, /\[#13\].*\[#11\].*\[#10\]/);
+  assert.doesNotMatch(summary, /\[#12\]/);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /WebKit .*3 main runs .*35%/);
 });
 
 test('the live timer warns during a slow test and preserves the test exit status', (t) => {
