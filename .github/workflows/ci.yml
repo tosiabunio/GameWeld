@@ -207,10 +207,24 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Summarize browser test durations and compare with main
+      - name: Summarize browser test durations, compare with main and chart trends
         env:
           GH_TOKEN: ${{ github.token }}
           E2E_TIMEOUT_MINUTES: *e2e-timeout
           VISUAL_TIMEOUT_MINUTES: *visual-timeout
           SMOKE_TIMEOUT_MINUTES: *smoke-timeout
+          BROWSER_TRENDS_PATH: &trends-path ${{ runner.temp }}/browser-trends-${{ github.run_attempt }}.html
         run: node scripts/browser-timings.mjs
+      - name: Upload browser timing charts
+        id: charts
+        uses: actions/upload-artifact@v7
+        with:
+          path: *trends-path
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Link to the full charts
+        if: steps.charts.outputs.artifact-url != ''
+        env:
+          REPORT_URL: ${{ steps.charts.outputs.artifact-url }}
+        run: echo "[Download line charts and exact times (HTML)]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"

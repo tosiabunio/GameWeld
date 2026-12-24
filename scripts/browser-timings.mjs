@@ -1,10 +1,12 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers';
-import { timingRuns } from './browser-history.mjs';
+import { timingRuns, trendSize } from './browser-history.mjs';
+import { trendHtml, trendSummary } from './browser-trends.mjs';
 
 const browsers = { chromium: 'Chromium', firefox: 'Firefox', webkit: 'WebKit' };
 const suites = { e2e: 'E2E', visual: 'Visual', smoke: 'Smoke' };
 const warningPercent = 80;
+const comparisonSize = 5;
 const minimumSamples = 3;
 const increasePercent = 30;
 const minimumSeconds = 30;
@@ -85,7 +87,10 @@ function comparisonRow(current, history, suite, browser) {
   };
 }
 
-export function browserTimings(jobs, limits, { history = [], incomplete = false } = {}) {
+export function browserTimings(jobs, limits, { history = [], mainRun, incomplete = false } = {}) {
+  const baseline = history.slice(0, comparisonSize).filter((run) => run.jobs);
+  const window = (mainRun ? [mainRun, ...history] : history).slice(0, trendSize).reverse();
+  const trends = { runs: window.map((run) => run.number), suites: [] };
   const lines = [
     '## Browser test durations',
     '',
@@ -95,11 +100,18 @@ export function browserTimings(jobs, limits, { history = [], incomplete = false 
   const warnings = [];
   const comparisons = [];
   for (const [suite, label] of Object.entries(suites)) {
+    const series = [];
+    trends.suites.push({ label, series });
     const minutes = limits[suite];
     if (!Number.isFinite(minutes) || minutes <= 0) throw new Error(`Invalid ${suite} timeout`);
     const limit = minutes * 60;
     for (const [browser, name] of Object.entries(browsers)) {
       const current = measurement(jobs, suite, browser);
+      const samples = window.map((run) => {
+        const sample = measurement(run.jobs ?? [], suite, browser);
+        return sample.comparable ? { test: sample.test, elapsed: sample.elapsed } : null;
+      });
+      series.push({ name, samples });
       const { job, elapsed, test } = current;
       const percent = elapsed === null ? null : Math.floor((elapsed * 100) / limit);
       const slow = percent !== null && percent >= warningPercent;
@@ -115,7 +127,7 @@ export function browserTimings(jobs, limits, { history = [], incomplete = false 
         `| ${label} | ${name} | ${link} | ${duration(test)} | ${duration(elapsed)} | ${minutes}m | ${used} |`,
       );
       if (current.comparable) {
-        const comparison = comparisonRow(current, history, suite, browser);
+        const comparison = comparisonRow(current, baseline, suite, browser);
         comparisons.push(comparison.row);
         if (comparison.warning) warnings.push(comparison.warning);
       }
@@ -130,9 +142,9 @@ export function browserTimings(jobs, limits, { history = [], incomplete = false 
     '',
   );
   if (incomplete) lines.push('Some historical data could not be retrieved.', '');
-  if (history.length && comparisons.length) {
+  if (baseline.length && comparisons.length) {
     lines.push(
-      `Compared with successful main runs ${history.map((r) => `[#${r.number}](${r.url})`).join(', ')}.`,
+      `Compared with successful main runs ${baseline.map((r) => `[#${r.number}](${r.url})`).join(', ')}.`,
       '',
       '| Suite | Browser | Samples | Step median | Step change | Job median | Job change |',
       '| --- | --- | ---: | ---: | ---: | ---: | ---: |',
@@ -145,7 +157,8 @@ export function browserTimings(jobs, limits, { history = [], incomplete = false 
   } else {
     lines.push('No comparable browser timings are available for this attempt.', '');
   }
-  return { summary: lines.join('\n'), warnings };
+  lines.push(...trendSummary(trends));
+  return { summary: lines.join('\n'), warnings, trends };
 }
 
 // The first workflow step runs after container initialization. The final report also
@@ -167,9 +180,9 @@ function watchTests() {
   );
 }
 
-function writeSummary() {
-  const { jobs, ...baseline } = timingRuns(process.env);
-  const { summary, warnings } = browserTimings(
+async function writeSummary() {
+  const { jobs, ...baseline } = await timingRuns(process.env);
+  const { summary, warnings, trends } = browserTimings(
     jobs,
     {
       e2e: Number(process.env.E2E_TIMEOUT_MINUTES),
@@ -180,9 +193,12 @@ function writeSummary() {
   );
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   for (const message of warnings) console.log(`::warning title=Browser test duration::${message}`);
+  if (process.env.BROWSER_TRENDS_PATH && trends.runs.length) {
+    writeFileSync(process.env.BROWSER_TRENDS_PATH, trendHtml(trends));
+  }
 }
 
 if (import.meta.main) {
   if (process.argv[2] === '--watch') watchTests();
-  else writeSummary();
+  else await writeSummary();
 }
