@@ -7,6 +7,9 @@ on:
       release_sha:
         required: true
         type: string
+      playwright_image:
+        required: true
+        type: string
     secrets:
       DEPLOY_SSH_KEY:
         required: false
@@ -66,6 +69,9 @@ jobs:
     needs: rollout
     if: needs.rollout.outputs.deployed == 'true'
     runs-on: ubuntu-latest
+    container:
+      image: ${{ inputs.playwright_image }}
+      options: --init --shm-size=1g
     permissions:
       contents: read
     timeout-minutes: 10
@@ -83,7 +89,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --workspaces=false --ignore-scripts
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:smoke -- --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v7
         if: failure()

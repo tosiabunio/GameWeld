@@ -299,6 +299,11 @@ The CI workflow in `.github/workflows/ci.yml` builds and tests each release befo
    page in Chromium, Firefox and WebKit. A superseded commit or a skipped SSH step starts no
    production checks.
 
+The `e2e` and `smoke` jobs use the same Playwright image as the visual tests. It includes all
+three browsers and their system libraries, so the jobs can start WebKit without downloading
+Ubuntu packages. CI pins the image by digest and passes it to the deployment workflow for
+`smoke`. Only the browser checks run in that image. The SSH rollout runs on its own runner.
+
 Only `rollout` uses the following repository secrets. Without `DEPLOY_SSH_KEY` it only tags the image.
 
 | Secret | Holds |
