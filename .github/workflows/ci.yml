@@ -97,6 +97,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test:e2e -- --project=${{ matrix.browser }}
+        # Firefox requires HOME to belong to the browser user. Actions mounts /github/home as pwuser.
+        env:
+          HOME: /root
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

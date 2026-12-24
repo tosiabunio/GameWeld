@@ -36,3 +36,10 @@ test('E2E and smoke run every browser without installing browsers or system pack
     }
   }
 });
+
+test('Firefox launches with the container user’s home in E2E and smoke', () => {
+  for (const [suite, job] of Object.entries({ e2e, smoke })) {
+    const step = job.steps.find(({ run }) => run?.startsWith(`npm run test:${suite} `));
+    assert.equal(step?.env?.HOME, '/root', `Set HOME for the ${suite} browser step`);
+  }
+});

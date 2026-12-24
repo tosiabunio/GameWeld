@@ -90,6 +90,9 @@ jobs:
           cache: npm
       - run: npm ci --workspaces=false --ignore-scripts
       - run: npm run test:smoke -- --project=${{ matrix.browser }}
+        # Firefox requires HOME to belong to the browser user. Actions mounts /github/home as pwuser.
+        env:
+          HOME: /root
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
