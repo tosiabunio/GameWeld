@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Avatar, BrandLink } from '../components/Brand.tsx';
 import { CommandPalette } from '../components/CommandPalette.tsx';
+import { LanguageSwitcher } from '../components/LanguageSwitcher.tsx';
 import { NotificationsBell } from '../components/NotificationsBell.tsx';
 import { ProfileDialog } from '../components/ProfileDialog.tsx';
 import { t } from '../i18n/index.ts';
@@ -23,6 +24,7 @@ export function Shell({
   titleAction?: ReactNode;
 }) {
   const user = useCurrentUser();
+  const leaveLabel = user.provider === 'mock' ? t('Switch persona') : t('Sign out');
   const { signOut } = useSession();
   const [profileOpen, setProfileOpen] = useState(false);
   const navigate = useNavigate();
@@ -44,6 +46,7 @@ export function Shell({
         </div>
         {nav}
         <div className="user">
+          <LanguageSwitcher compact />
           {user.isAdmin && (
             <Link to="/admin" className="method-link" data-testid="admin-link">
               {t('Administration')}
@@ -64,8 +67,27 @@ export function Shell({
             <Avatar name={user.displayName} url={user.avatarUrl} />
             <span data-testid="current-user">{user.displayName}</span>
           </button>
-          <button type="button" className="quiet" onClick={() => void leave()}>
-            {user.provider === 'mock' ? t('Switch persona') : t('Sign out')}
+          <button
+            type="button"
+            className="quiet leave"
+            aria-label={leaveLabel}
+            title={leaveLabel}
+            onClick={() => void leave()}
+          >
+            <span>{leaveLabel}</span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M7 2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h4M6 8h8m-3-3 3 3-3 3" />
+            </svg>
           </button>
         </div>
       </header>
