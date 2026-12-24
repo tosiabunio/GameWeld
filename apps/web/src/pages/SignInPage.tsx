@@ -3,6 +3,7 @@ import { ROLE_LABELS } from '@gameweld/domain';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.ts';
 import { AppVersion, Avatar, Logo, SOURCE_URL } from '../components/Brand.tsx';
+import { LanguageSwitcher } from '../components/LanguageSwitcher.tsx';
 import { t, tp } from '../i18n/index.ts';
 import { useSession } from '../session.tsx';
 
@@ -74,6 +75,10 @@ export function SignInPage() {
           <Logo size={44} />
           <h1>GameWeld</h1>
           <p className="muted">{t('Production Management System')}</p>
+          <div className="auth-tools">
+            <LanguageSwitcher />
+            <AppVersion />
+          </div>
         </div>
         {error && (
           <p className="error" role="alert">
@@ -176,7 +181,6 @@ export function SignInPage() {
           <a href={SOURCE_URL} target="_blank" rel="noreferrer" data-testid="source-link">
             {t('Source code on GitHub')}
           </a>
-          <AppVersion />
         </p>
       </div>
     </main>

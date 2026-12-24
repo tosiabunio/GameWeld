@@ -237,7 +237,9 @@ can become `latest`. For a local build, pull the version commit before rebuildin
 
 ### Changelog
 
-Click the version on the sign-in page or in the header to read the changelog. It is public.
+Choose English or Polski next to the version on the sign-in page, then click the version
+to read the public changelog. The browser remembers the choice for the Method page and
+the signed-in app too. The version in the header opens the same changelog.
 The browser loads the history bundled with that version when the dialog opens.
 
 Write the PR title and the `## Changes` section for users. Markdown lists and links work.

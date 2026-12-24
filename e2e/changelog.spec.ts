@@ -104,14 +104,23 @@ test('the version and home link work independently inside a project and on the m
   await expect(page).toHaveURL(/\/method$/);
 });
 
-test('the saved language selects titles and Markdown, with an independent original for each release', async ({
+test('switching languages on sign-in changes the changelog and keeps originals available', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('gameweld:lang', 'pl'));
-  await page.reload();
-  await page.getByRole('button', { name: `${version} – Historia zmian` }).click();
+  const languages = page.getByRole('navigation', { name: 'Language' });
+  await expect(languages.locator('[aria-current]')).toHaveText('English');
+  const polish = languages.getByRole('button', { name: 'Polski' });
+  await expect(polish).toBeInViewport({ ratio: 1 });
+  await polish.press('Enter');
+  await expect(
+    page.getByRole('navigation', { name: 'Język' }).locator('[aria-current]'),
+  ).toHaveText('Polski');
+  await expect(page).toHaveURL(/\/$/);
+  const trigger = page.getByRole('button', { name: `${version} – Historia zmian` });
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+  await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'Historia zmian' });
   const more = dialog.getByRole('button', { name: 'Pokaż starsze wersje' });
   await expect(dialog.locator('.release-meta').first()).toBeVisible();
@@ -131,6 +140,13 @@ test('the saved language selects titles and Markdown, with an independent origin
   await entry.getByRole('button', { name: 'Pokaż tłumaczenie' }).click();
   await expect(entry.locator('.rich-text')).toContainText('Kliknij numer wersji');
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(languages.locator('[aria-current]')).toHaveText('English');
+  await page.getByRole('button', { name: `${version} – Changelog` }).click();
+  const english = page.getByRole('dialog', { name: 'Changelog' });
+  await expect(english.locator('.release-meta strong').first()).toHaveText(version);
+  await expect(english.getByRole('button', { name: 'Close' })).toBeVisible();
 });
 
 test('English readers see translated Polish notes, with the original for any missing field', async ({
