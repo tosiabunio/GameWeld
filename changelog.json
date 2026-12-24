@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.143",
+    "sha": "3e030992b8e602521f29863b74b6c9691fbd1d90",
+    "mergedAt": "2026-12-24T22:22:29Z",
+    "pr": 33,
+    "title": "Monitorowanie czasu testów w przeglądarkach",
+    "body": "Przy każdym wydaniu sprawdzamy, ile czasu zajmują testy w Chromium, Firefoksie i WebKit. Gdy testy zbliżają się do limitu czasu, dostajemy ostrzeżenie. Dzięki temu łatwiej zauważyć spowolnienie, zanim przerwie ono kolejne wydanie.",
+    "translations": {
+      "en": {
+        "title": "Monitoring the test time in browsers",
+        "body": "With each release, we check how long it takes to test in Chromium, Firefox and WebKit. As the tests approach the time limit, we get a warning. This makes it easier to notice a slowdown before it interrupts the next release."
+      }
+    }
+  },
+  {
     "version": "1.0.142",
     "sha": "9a59d9885ef9b54acd32a42c9204c8e39905e507",
     "mergedAt": "2026-12-24T21:36:50Z",
