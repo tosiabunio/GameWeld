@@ -1,8 +1,9 @@
 import { TASK_CATEGORIES, TASK_CATEGORY_LABELS, type TaskCategory } from '@gameweld/domain';
 import { useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router';
-import { api, ApiError, type TrelloImportMode, type TrelloImportResult } from '../api.ts';
+import { api, type TrelloImportMode, type TrelloImportResult } from '../api.ts';
 import { t, tj, tp } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useProject } from '../pages/ProjectPage.tsx';
 
 /**
@@ -15,7 +16,7 @@ export function TransferPanel() {
   const [category, setCategory] = useState<TaskCategory>('code');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
   const [done, setDone] = useState<TrelloImportResult | null>(null);
 
   async function submit(e: SubmitEvent) {
@@ -29,18 +30,16 @@ export function TransferPanel() {
       try {
         board = JSON.parse(await file.text());
       } catch {
-        throw new ApiError(
-          400,
-          t(
-            'That file is not JSON. In Trello: board menu → Print, export, and share → Export as JSON.',
-          ),
+        setError(
+          'That file is not JSON. In Trello: board menu → Print, export, and share → Export as JSON.',
         );
+        return;
       }
       setDone(await api.importTrello(project.id, { mode, category, board }));
       notifyChanged();
       setFile(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('The import failed'));
+      setError('The import failed', err);
     } finally {
       setBusy(false);
     }

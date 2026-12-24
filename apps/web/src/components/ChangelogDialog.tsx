@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { lang as pageLang, LocaleContext, type Lang } from '../i18n/index.ts';
+import { LocaleContext, type Lang } from '../i18n/index.ts';
 import { texts as polish } from '../i18n/pl/releaseLabels.ts';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { LoadError } from './LoadError.tsx';
@@ -59,6 +59,7 @@ export function ChangelogDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const header = useRef<HTMLElement>(null);
   const anchor = useRef<{ item: HTMLElement; offset: number } | null>(null);
+  const { lang: pageLang } = useContext(LocaleContext);
   const [lang, setLang] = useState(pageLang);
   const date = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'long' }), [lang]);
   const t = (text: string) => (lang === 'pl' ? (polish[text] ?? text) : text);

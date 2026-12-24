@@ -1,22 +1,27 @@
 import type { AuthProviders, SignInError } from '@gameweld/domain';
 import { ROLE_LABELS } from '@gameweld/domain';
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { AppVersion, Avatar, Logo, SOURCE_URL } from '../components/Brand.tsx';
 import { LanguageSwitcher } from '../components/LanguageSwitcher.tsx';
-import { t, tp } from '../i18n/index.ts';
+import { formatDateTime, t, tp } from '../i18n/index.ts';
 import { useSession } from '../session.tsx';
+import { useErrorMessage } from '../useErrorMessage.ts';
 
 /**
  * A provider sign-in that did not get in comes back as `?auth_error=` (and the address it used).
  * Read once, then taken out of the address bar so a reload does not show it again.
  */
-function takeReturnedError(): string | null {
+function takeReturnedError() {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('auth_error') as SignInError | null;
   if (!code) return null;
   const email = params.get('email');
   window.history.replaceState(null, '', window.location.pathname);
+  return { code, email };
+}
+
+function returnedError(code: SignInError, email: string | null) {
   switch (code) {
     case 'not_invited':
       return email
@@ -51,20 +56,22 @@ function takeReturnedError(): string | null {
 export function SignInPage() {
   const { refresh } = useSession();
   const [providers, setProviders] = useState<AuthProviders | null>(null);
-  const [error, setError] = useState<string | null>(takeReturnedError);
+  const [returned, setReturned] = useState(takeReturnedError);
+  const [error, setError] = useErrorMessage();
   const [code, setCode] = useState('');
 
   useEffect(() => {
-    api.providers().then(setProviders, (e: Error) => setError(e.message));
-  }, []);
+    api.providers().then(setProviders, (e: unknown) => setError('Could not reach GameWeld.', e));
+  }, [setError]);
 
   async function pick(persona: string) {
+    setReturned(null);
     setError(null);
     try {
       await api.mockSignIn(persona);
       await refresh();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Sign-in failed'));
+      setError('Sign-in failed', e);
     }
   }
 
@@ -80,9 +87,9 @@ export function SignInPage() {
             <AppVersion />
           </div>
         </div>
-        {error && (
+        {(error || returned) && (
           <p className="error" role="alert">
-            {error}
+            {error ?? (returned && returnedError(returned.code, returned.email))}
           </p>
         )}
         {providers && providers.oidc.length > 0 && (
@@ -110,7 +117,7 @@ export function SignInPage() {
                     const { url } = await api.signInWithCode('google', code.trim());
                     window.location.assign(url);
                   } catch {
-                    setError(t('Could not start sign-in. Check the code and try again.'));
+                    setError('Could not start sign-in. Check the code and try again.');
                   }
                 }}
               >
@@ -170,7 +177,7 @@ export function SignInPage() {
               {
                 count: providers.demoReset.everyHours,
                 hours: tp(providers.demoReset.everyHours, 'hour'),
-                time: new Date(providers.demoReset.nextAt).toLocaleString(),
+                time: formatDateTime(providers.demoReset.nextAt),
               },
             )}
           </p>

@@ -1,7 +1,8 @@
 import type { ApiToken, CreatedToken, TokenAccess } from '@gameweld/domain';
 import { useEffect, useState, type SubmitEvent } from 'react';
-import { api, ApiError } from '../api.ts';
-import { t, tj } from '../i18n/index.ts';
+import { api } from '../api.ts';
+import { formatDate, formatDateTime, t, tj } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 
 const ACCESS_LABELS: Record<TokenAccess, string> = {
   read: 'Read only',
@@ -19,7 +20,7 @@ export function ApiTokens() {
   const [access, setAccess] = useState<TokenAccess>('read');
   const [created, setCreated] = useState<CreatedToken | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   useEffect(() => {
     api.tokens().then(setTokens, () => setTokens([]));
@@ -36,7 +37,7 @@ export function ApiTokens() {
       setName('');
       setAccess('read');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('Something went wrong'));
+      setError('Something went wrong', err);
     } finally {
       setBusy(false);
     }
@@ -49,7 +50,7 @@ export function ApiTokens() {
       setTokens((list) => list?.filter((x) => x.id !== token.id) ?? null);
       if (created?.token.id === token.id) setCreated(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('Something went wrong'));
+      setError('Something went wrong', err);
     }
   }
 
@@ -106,11 +107,11 @@ export function ApiTokens() {
                   {t(ACCESS_LABELS[token.access])}
                 </span>
                 <p className="muted small">
-                  {t('Made {date}', { date: new Date(token.createdAt).toLocaleDateString() })}
+                  {t('Made {date}', { date: formatDate(token.createdAt) })}
                   {' · '}
                   {token.lastUsedAt
                     ? t('last used {date}', {
-                        date: new Date(token.lastUsedAt).toLocaleString(),
+                        date: formatDateTime(token.lastUsedAt),
                       })
                     : t('never used')}
                 </p>

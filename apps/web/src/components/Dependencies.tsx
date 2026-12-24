@@ -2,8 +2,9 @@ import type { BacklogItem, Dependency } from '@gameweld/domain';
 import { CATEGORY_LABELS, STATE_LABELS } from '@gameweld/domain';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useProject } from '../pages/ProjectPage.tsx';
 
 /** D9: informational item-to-item dependencies with the referenced item's state. Never blocking. */
@@ -22,7 +23,7 @@ export function Dependencies({
   const canDirect = project.permissions['backlog.manage'];
   const [items, setItems] = useState<BacklogItem[]>([]);
   const [target, setTarget] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   useEffect(() => {
     if (canDirect) api.backlog(project.id).then(setItems);
@@ -34,7 +35,7 @@ export function Dependencies({
       await action();
       await onChanged();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
     }
   }
 

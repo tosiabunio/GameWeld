@@ -1,8 +1,8 @@
 import type { ProjectSummary, SearchResults } from '@gameweld/domain';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { api } from '../api.ts';
-import { t } from '../i18n/index.ts';
+import { LocaleContext, t } from '../i18n/index.ts';
 import type { TaskLinkState } from '../taskLinks.ts';
 
 interface Entry {
@@ -23,6 +23,7 @@ export const SHORTCUT = isMac ? '⌘K' : 'Ctrl K';
  * goes there. A task opens in its window over the page the viewer is on.
  */
 export function CommandPalette() {
+  const { lang } = useContext(LocaleContext);
   const { projectId } = useParams<{ projectId?: string }>();
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
@@ -124,7 +125,7 @@ export function CommandPalette() {
     if (matches(t('All projects')))
       list.push({ key: 'go:projects', group: t('Projects'), label: t('All projects'), to: '/' });
     return list;
-  }, [query, projectId, projects, found, pathname, search, hash]);
+  }, [query, projectId, projects, found, pathname, search, hash, lang]);
 
   useEffect(() => setChosen(0), [entries.length, query]);
 

@@ -1,7 +1,8 @@
 import type { Comment } from '@gameweld/domain';
 import { useState, type SubmitEvent } from 'react';
-import { api, ApiError } from '../api.ts';
-import { t } from '../i18n/index.ts';
+import { api } from '../api.ts';
+import { formatDateTime, t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { MentionTextarea } from './MentionTextarea.tsx';
 import { RichText } from './RichText.tsx';
 import { useProject } from '../pages/ProjectPage.tsx';
@@ -24,7 +25,7 @@ export function Comments({
   const canDirect = project.permissions['backlog.manage'];
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
@@ -33,12 +34,10 @@ export function Comments({
       await onChanged();
       return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
       return false;
     }
   }
-
-  const fmt = (iso: string) => new Date(iso).toLocaleString();
 
   return (
     <div data-testid="comments-block">
@@ -56,7 +55,7 @@ export function Comments({
               <div className="muted small row between">
                 <span>
                   {c.kind === 'rejection' && <span className="badge warn">{t('Rejected')}</span>}{' '}
-                  {c.author.displayName} · {fmt(c.createdAt)}
+                  {c.author.displayName} · {formatDateTime(c.createdAt)}
                   {c.updatedAt !== c.createdAt && ` · ${t('edited')}`}
                 </span>
                 {c.kind === 'comment' && editing?.id !== c.id && (

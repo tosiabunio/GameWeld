@@ -11,8 +11,9 @@ import {
 } from '@gameweld/domain';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { t, tp } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { bandedTreemap, type Rect } from '../treemap.ts';
 import { useProject } from './ProjectPage.tsx';
 
@@ -44,7 +45,7 @@ const percent = (part: number, whole: number) => (whole ? Math.round((part / who
 export function OverviewPage() {
   const { project, dataVersion } = useProject();
   const [overview, setOverview] = useState<ProjectOverview | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   // Like every page, it follows what happens, by whoever's hand.
   useEffect(() => {
@@ -53,7 +54,7 @@ export function OverviewPage() {
         setOverview(o);
         setError(null);
       },
-      (e: unknown) => setError(e instanceof ApiError ? e.message : t('Something went wrong')),
+      (e: unknown) => setError('Something went wrong', e),
     );
   }, [project.id, dataVersion]);
 

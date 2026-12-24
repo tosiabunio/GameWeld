@@ -238,8 +238,10 @@ can become `latest`. For a local build, pull the version commit before rebuildin
 ### Changelog
 
 Choose English or Polski next to the version on the sign-in page, then click the version
-to read the public changelog. The browser remembers the choice for the Method page and
-the signed-in app too. The version in the header opens the same changelog.
+to read the public changelog. You can also change the interface language on the Method
+page or in your profile. The view updates in place and keeps unsaved edits. The browser
+remembers the choice when storage is available. The version in the header opens the
+same changelog.
 
 The changelog opens in the interface language. Use the language switch in the dialog
 header to change the notes, dates and controls in place. This choice lasts until you

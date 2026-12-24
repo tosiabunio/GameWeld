@@ -1,5 +1,5 @@
 import type { Label, Task } from '@gameweld/domain';
-import { t } from '../i18n/index.ts';
+import { formatDate, t } from '../i18n/index.ts';
 
 /** A date kept as YYYY-MM-DD is a day on the viewer's calendar, not a moment in some time zone. */
 export function parseDay(day: string): Date {
@@ -15,7 +15,7 @@ export function daysUntil(day: string): number {
 }
 
 export const formatDay = (day: string) =>
-  parseDay(day).toLocaleDateString(undefined, {
+  formatDate(parseDay(day), {
     month: 'short',
     day: 'numeric',
     ...(parseDay(day).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),

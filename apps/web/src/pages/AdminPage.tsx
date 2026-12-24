@@ -7,8 +7,9 @@ import {
 } from '@gameweld/domain';
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import { Navigate } from 'react-router';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useSession } from '../session.tsx';
 import { Shell } from './Shell.tsx';
 
@@ -22,17 +23,17 @@ export function AdminPage() {
   const { session } = useSession();
   const me = session.state === 'signed-in' ? session.user : null;
   const [data, setData] = useState<InstancePeople | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
   const [email, setEmail] = useState('');
   const [as, setAs] = useState<InstanceRole>('director');
   const [projectIds, setProjectIds] = useState<string[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ result: InviteResult; email: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
       setData(await api.instancePeople());
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
     }
   }, []);
   useEffect(() => {
@@ -48,7 +49,7 @@ export function AdminPage() {
       await action();
       await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
     }
   }
 
@@ -63,7 +64,7 @@ export function AdminPage() {
       });
       setEmail('');
       setProjectIds([]);
-      setNotice(describe(res, address));
+      setNotice({ result: res, email: address });
     });
   }
 
@@ -139,7 +140,7 @@ export function AdminPage() {
         </div>
         {notice && (
           <p className="hint ok" role="status">
-            {notice}
+            {describe(notice.result, notice.email)}
           </p>
         )}
       </form>

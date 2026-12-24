@@ -1,11 +1,16 @@
-import { createContext, createElement, Fragment, type ReactNode } from 'react';
+import {
+  createContext,
+  createElement,
+  Fragment,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 
 /**
  * The interface's language. English is the source: every text in the code is English, and is
  * its own key. Another language is a dictionary from those texts to its own; a text it lacks
  * shows in English, so a new screen works before it is translated. The language is the
- * viewer's, kept in this browser, and defaults to the browser's own. Changing it reloads the
- * page, which keeps `t` a plain function that any code can call.
+ * viewer's, kept in this browser, and defaults to the browser's own.
  */
 export const LANGUAGES = { en: 'English', pl: 'Polski' } as const;
 export type Lang = keyof typeof LANGUAGES;
@@ -22,37 +27,70 @@ function initial(): Lang {
   return navigator.language.toLowerCase().startsWith('pl') ? 'pl' : 'en';
 }
 
-export const lang: Lang = initial();
-document.documentElement.lang = lang;
+interface Locale {
+  lang: Lang;
+  t: typeof t;
+  setLang: (next: Lang) => void;
+  pending?: Lang;
+  error?: string;
+}
 
-export function setLang(next: Lang) {
+let locale: Locale = { lang: 'en', t, setLang };
+let polish: { texts: Record<string, string>; plurals: Record<string, PluralForms> } | undefined;
+const listeners = new Set<() => void>();
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => listeners.delete(notify);
+}
+
+/**
+ * Render the app again in place when the language changes. Plain helpers outside React
+ * (including drag announcements) read the same snapshot. The changelog overrides the
+ * context only for its own controls and content.
+ */
+export const LocaleContext = createContext<Locale>(locale);
+export function useAppLocale() {
+  return useSyncExternalStore(subscribe, () => locale);
+}
+
+function publish(next: Locale) {
+  locale = next;
+  document.documentElement.lang = next.lang;
+  for (const notify of listeners) notify();
+}
+
+export function loadLanguage() {
+  return setLang(initial(), false);
+}
+
+async function setLang(next: Lang, remember = true) {
+  // Keep the current language until the dictionary is ready. A second choice
+  // (even switching back to English) supersedes a slow download.
+  if (next === 'pl' && !polish) {
+    const loading = { lang: locale.lang, pending: next, t, setLang };
+    publish(loading);
+    try {
+      polish = await import('./pl/index.ts');
+    } catch {
+      if (locale === loading)
+        publish({ lang: locale.lang, t, setLang, error: 'Could not load Polish.' });
+      return;
+    }
+    if (locale !== loading) return;
+  }
+  publish({ lang: next, t, setLang });
+  if (!remember) return;
   try {
     localStorage.setItem(KEY, next);
   } catch {
-    // Nothing to keep it in: the choice cannot outlive the reload, so it is not made.
-    return;
-  }
-  window.location.reload();
-}
-
-let dictionary: Record<string, string> = {};
-let nouns: Record<string, PluralForms> = {};
-
-/**
- * Loads the viewer's language, which is a chunk of its own so that nobody downloads a
- * dictionary they do not read. The application starts after this (see main.tsx): texts are
- * looked up wherever code runs, some of it while modules load.
- */
-export async function loadLanguage(): Promise<void> {
-  if (lang !== 'pl') return;
-  try {
-    const pl = await import('./pl/index.ts');
-    dictionary = pl.texts;
-    nouns = pl.plurals;
-  } catch {
-    // Without its dictionary the interface shows in English rather than not at all.
+    // The choice still works for the open page if storage is unavailable.
   }
 }
+
+export const formatDate = (date: string | Date, options?: Intl.DateTimeFormatOptions) =>
+  (typeof date === 'string' ? new Date(date) : date).toLocaleDateString(locale.lang, options);
+export const formatDateTime = (iso: string) => new Date(iso).toLocaleString(locale.lang);
 
 const fill = (text: string, vars?: Record<string, string | number>) =>
   vars ? text.replace(/\{(\w+)\}/g, (whole, name: string) => String(vars[name] ?? whole)) : text;
@@ -63,12 +101,11 @@ const fill = (text: string, vars?: Record<string, string | number>) =>
  * use, and a dictionary may then carry "Archive [heading]" beside "Archive".
  */
 export function t(text: string, vars?: Record<string, string | number>, context?: string): string {
+  const dictionary = locale.lang === 'pl' && polish?.texts;
+  if (!dictionary) return fill(text, vars);
   const own = context ? dictionary[`${text} [${context}]`] : undefined;
   return fill(own ?? dictionary[text] ?? text, vars);
 }
-
-/** Components inside the changelog can use its language without changing the page. */
-export const LocaleContext = createContext({ lang, t, setLang });
 
 /**
  * A text with elements inside it. The parts to wrap are numbered in the text,
@@ -108,8 +145,8 @@ const enPlural = (n: number, noun: string) =>
  * key; its English plural is regular unless `plural` gives it.
  */
 export function tp(n: number, noun: string, plural?: string): string {
-  if (lang === 'pl') {
-    const forms = nouns[noun];
+  if (locale.lang === 'pl') {
+    const forms = polish?.plurals[noun];
     if (forms) {
       if (n === 1) return forms[0];
       const tens = n % 100;

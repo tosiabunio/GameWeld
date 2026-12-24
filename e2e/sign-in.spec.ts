@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import manifest from '../package.json' with { type: 'json' };
+import { pauseDownload } from './helpers.ts';
 
 test('the application version stays visible across pages and on a phone', async ({ page }) => {
   const version = `v${manifest.version}`;
@@ -33,6 +34,42 @@ test('a persona can sign in and sees the demo project', async ({ page }) => {
   const card = page.getByTestId('project-card').first();
   await expect(card).toContainText('Demo project');
   await expect(card).toContainText('Your roles: Game Director');
+});
+
+test('a late dictionary does not override the latest language choice', async ({ page }) => {
+  const delayed = pauseDownload();
+  const asset = '**/assets/pl-*.js';
+  await page.route(asset, async (route) => {
+    await delayed.pending;
+    await route.continue();
+  });
+  await page.goto('/');
+  const languages = page.getByRole('navigation', { name: 'Language' });
+  const requested = page.waitForRequest(asset);
+  await languages.getByRole('button', { name: 'Polski' }).click();
+  await requested;
+  await expect(languages).toHaveAttribute('aria-busy', 'true');
+  await languages.getByRole('button', { name: 'English' }).click();
+  const loaded = page.waitForResponse(asset);
+  delayed.resume();
+  await loaded;
+  await expect(languages).toHaveAttribute('aria-busy', 'false');
+  await expect(languages.locator('[aria-current]')).toHaveText('English');
+  expect(await page.evaluate(() => localStorage.getItem('gameweld:lang'))).toBe('en');
+  await page.getByRole('button', { name: 'Polski' }).click();
+  await expect(page.getByRole('heading', { name: 'Zaloguj się jako' })).toBeVisible();
+});
+
+test('an unavailable dictionary keeps the page usable and the saved language intact', async ({
+  page,
+}) => {
+  await page.route('**/assets/pl-*.js', (route) => route.abort());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Polski' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Could not load Polish.');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('heading', { name: 'Sign in as' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('gameweld:lang'))).toBeNull();
 });
 
 test('switching persona returns to the picker and signs in as someone else', async ({ page }) => {

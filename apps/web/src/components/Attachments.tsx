@@ -1,7 +1,8 @@
 import type { Attachment } from '@gameweld/domain';
 import { useRef, useState } from 'react';
-import { api, ApiError } from '../api.ts';
-import { t } from '../i18n/index.ts';
+import { api } from '../api.ts';
+import { formatDate, t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useProject } from '../pages/ProjectPage.tsx';
 import { useCurrentUser } from '../session.tsx';
 
@@ -35,7 +36,7 @@ export function Attachments({
   const canDirect = project.permissions['backlog.manage'];
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   async function upload(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -45,7 +46,7 @@ export function Attachments({
       for (const file of Array.from(files)) await api.uploadAttachment(project.id, owner, file);
       await onChanged();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Upload failed'));
+      setError('Upload failed', e);
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
@@ -58,7 +59,7 @@ export function Attachments({
       await api.deleteAttachment(project.id, a.id);
       await onChanged();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Could not delete the attachment'));
+      setError('Could not delete the attachment', e);
     }
   }
 
@@ -89,8 +90,7 @@ export function Attachments({
                   {a.fileName}
                 </a>
                 <span className="muted small">
-                  {formatSize(a.sizeBytes)} · {a.uploadedBy.displayName} ·{' '}
-                  {new Date(a.createdAt).toLocaleDateString()}
+                  {formatSize(a.sizeBytes)} · {a.uploadedBy.displayName} · {formatDate(a.createdAt)}
                   {coverId === a.id && ` · ${t('cover')}`}
                 </span>
               </div>

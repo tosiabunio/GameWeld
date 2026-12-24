@@ -36,6 +36,12 @@ export function recentCount(
   return Math.min(page, Math.max(RECENT_AT_LEAST, recent));
 }
 
+/** The same local month stays folded even when the heading changes language. */
+export function acceptedMonthKey(item: BacklogItem): string {
+  const date = new Date(acceptedTime(item));
+  return `${date.getFullYear()}-${date.getMonth() + 1}`;
+}
+
 /** The month an item was accepted in, as a heading in the viewer's language: "September 2026". */
 export function acceptedMonth(item: BacklogItem, locale: string): string {
   const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(

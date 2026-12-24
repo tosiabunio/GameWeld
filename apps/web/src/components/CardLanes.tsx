@@ -66,6 +66,7 @@ export interface Lane<T> {
    * folds its cards away. Only while the cards that show fall under more than one.
    */
   groupOf?: (item: T) => string;
+  groupTitle?: (item: T) => string;
 }
 
 export interface CardRenderContext {
@@ -329,7 +330,11 @@ export function CardLanes<T extends { id: string; title: string }>({
         const group = groups[n]!;
         const key = foldKey(lane.id, group);
         if (group !== groups[n - 1])
-          rows.push({ heading: group, key, count: groups.filter((g) => g === group).length });
+          rows.push({
+            heading: lane.groupTitle?.(item) ?? group,
+            key,
+            count: groups.filter((g) => g === group).length,
+          });
         if (folded.has(key)) return;
       }
       rows.push({ item, index: indexOf.get(item.id)! });

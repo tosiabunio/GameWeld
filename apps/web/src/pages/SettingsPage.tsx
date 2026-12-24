@@ -6,6 +6,7 @@ import { api, ApiError } from '../api.ts';
 import { DraftConflicts, useDraft } from '../components/Draft.tsx';
 import { TransferPanel } from '../components/TransferPanel.tsx';
 import { t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useCurrentUser } from '../session.tsx';
 import { useProject } from './ProjectPage.tsx';
 
@@ -56,31 +57,27 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
       doneRestricted: t('Restrict moving tasks into Done to Testers'),
     },
   );
-  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useErrorMessage();
   const [saving, setSaving] = useState(false);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     if (readOnly || !dirty || saving || conflicts.length) return;
     setSaving(true);
-    setStatus(null);
+    setSaved(false);
+    setError(null);
     try {
       await api.updateProject(project.id, { version: project.version, ...patch });
       await reload();
       reset();
-      setStatus({ kind: 'ok', text: t('Settings saved.') });
+      setSaved(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         await reload();
-        setStatus({
-          kind: 'error',
-          text: t('Your draft is still here. Review the current values before saving again.'),
-        });
+        setError('Your draft is still here. Review the current values before saving again.');
       } else {
-        setStatus({
-          kind: 'error',
-          text: err instanceof ApiError ? err.message : t('Could not save'),
-        });
+        setError('Could not save', err);
       }
     } finally {
       setSaving(false);
@@ -130,9 +127,8 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
         {t('Restrict moving tasks into Done to Testers')}
       </label>
       <DraftConflicts conflicts={conflicts} />
-      {status && (status.kind === 'error' || !dirty) && (
-        <p className={status.kind === 'ok' ? 'ok' : 'error'}>{status.text}</p>
-      )}
+      {error && <p className="error">{error}</p>}
+      {saved && !dirty && <p className="ok">{t('Settings saved.')}</p>}
       {!readOnly && (
         <div className="row">
           <button
@@ -151,7 +147,7 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
 function MembersTable({ readOnly }: { readOnly: boolean }) {
   const { project, reload } = useProject();
   const me = useCurrentUser();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   async function update(
     member: ProjectMember,
@@ -159,14 +155,14 @@ function MembersTable({ readOnly }: { readOnly: boolean }) {
   ) {
     setError(null);
     if (patch.roles && patch.roles.length === 0) {
-      setError(t('A member needs at least one role. Remove the member instead.'));
+      setError('A member needs at least one role. Remove the member instead.');
       return;
     }
     try {
       await api.updateMember(project.id, member.userId, patch);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('Could not update the member'));
+      setError('Could not update the member', err);
     }
   }
 
@@ -176,7 +172,7 @@ function MembersTable({ readOnly }: { readOnly: boolean }) {
       await api.removeMember(project.id, member.userId);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('Could not remove the member'));
+      setError('Could not remove the member', err);
     }
   }
 
@@ -254,7 +250,7 @@ function MembersTable({ readOnly }: { readOnly: boolean }) {
 
 function InvitationsTable({ readOnly }: { readOnly: boolean }) {
   const { project, reload } = useProject();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   async function cancel(invitation: ProjectInvitation) {
     setError(null);
@@ -262,7 +258,7 @@ function InvitationsTable({ readOnly }: { readOnly: boolean }) {
       await api.cancelInvitation(project.id, invitation.id);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('Could not cancel the invitation'));
+      setError('Could not cancel the invitation', err);
     }
   }
 
@@ -309,7 +305,7 @@ function AddMemberForm() {
   const [users, setUsers] = useState<UserSummary[]>([]);
   const [email, setEmail] = useState('');
   const [roles, setRoles] = useState<ProjectRole[]>(['developer']);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
   const [invited, setInvited] = useState<string | null>(null);
 
   useEffect(() => {
@@ -331,7 +327,7 @@ function AddMemberForm() {
       setRoles(['developer']);
       await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('Could not add the member'));
+      setError('Could not add the member', err);
     }
   }
 
@@ -397,7 +393,7 @@ function AddMemberForm() {
 function DangerZone() {
   const { project, reload } = useProject();
   const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   async function toggleArchive() {
     setError(null);
@@ -409,7 +405,7 @@ function DangerZone() {
       if (!project.archived) navigate('/');
       else await reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('Could not change the archive state'));
+      setError('Could not change the archive state', err);
     }
   }
 

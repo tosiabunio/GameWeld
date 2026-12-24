@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'reac
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api, ApiError } from '../api.ts';
 import { assignable } from '../assignees.ts';
-import { t } from '../i18n/index.ts';
+import { formatDateTime, t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useProject } from '../pages/ProjectPage.tsx';
 import type { TaskLinkState } from '../taskLinks.ts';
 import { ResourcePanel } from './ResourcePanel.tsx';
@@ -42,7 +43,7 @@ export function TaskHome() {
   const { taskId } = useParams<{ taskId: string }>();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
   useEffect(() => {
     let current = true;
     api.task(project.id, taskId!).then(
@@ -55,8 +56,7 @@ export function TaskHome() {
         };
         void navigate(pathname, { replace: true, state });
       },
-      (e: unknown) =>
-        current && setError(e instanceof ApiError ? e.message : t('Could not load the task')),
+      (e: unknown) => current && setError('Could not load the task', e),
     );
     return () => {
       current = false;
@@ -83,14 +83,14 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
   const canComplete = project.permissions['task.complete'];
   const [deleting, setDeleting] = useState(false);
   const [task, setTask] = useState<TaskDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   const reload = useCallback(async () => {
     try {
       setTask(await api.task(project.id, taskId));
       setError(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Could not load the task'));
+      setError('Could not load the task', e);
     }
   }, [project.id, taskId]);
 
@@ -142,7 +142,7 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
       return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) await reload();
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
       return false;
     }
   }
@@ -159,7 +159,7 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
         <TaskFlags task={task} />
         {task.completedAt && (
           <span className="muted">
-            {t('completed {date}', { date: new Date(task.completedAt).toLocaleString() })}
+            {t('completed {date}', { date: formatDateTime(task.completedAt) })}
           </span>
         )}
         {/* Dragging a card into Done is one way to finish a task; a task that waits in the
@@ -456,7 +456,7 @@ function TaskForm({
   };
   const [saving, setSaving] = useState(false);
   const [assigning, setAssigning] = useState(false);
-  const [assigned, setAssigned] = useState<string | null>(null);
+  const [assigned, setAssigned] = useState<{ name: string | undefined } | null>(null);
 
   useEffect(() => setAssigneeId(task.assignee?.id ?? null), [task.assignee?.id]);
 
@@ -490,7 +490,7 @@ function TaskForm({
       return;
     }
     const name = members.find((m) => m.userId === next)?.displayName;
-    setAssigned(name ? t('Assigned to {name}.', { name }) : t('Unassigned.'));
+    setAssigned({ name });
   }
 
   return (
@@ -645,7 +645,9 @@ function TaskForm({
           ) : (
             assigned && (
               <span className="hint ok" role="status">
-                {assigned}
+                {assigned.name
+                  ? t('Assigned to {name}.', { name: assigned.name })
+                  : t('Unassigned.')}
               </span>
             )
           )}

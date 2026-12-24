@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import releases from '../changelog.json' with { type: 'json' };
 import manifest from '../package.json' with { type: 'json' };
-import { signIn } from './helpers.ts';
+import { pauseDownload, signIn } from './helpers.ts';
 
 const version = `v${manifest.version}`;
 test.use({ timezoneId: 'UTC' });
@@ -119,9 +119,9 @@ test('switching inside the dialog keeps the same window and page language, even 
 });
 
 test('loading and retry controls follow the dialog language too', async ({ page }) => {
-  const download = Promise.withResolvers<void>();
+  const download = pauseDownload();
   await page.route('**/assets/changelog-*.js', async (route) => {
-    await download.promise;
+    await download.pending;
     await route.abort();
   });
   await page.goto('/');
@@ -129,7 +129,7 @@ test('loading and retry controls follow the dialog language too', async ({ page 
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Polski' }).click();
   await expect(dialog.getByRole('status')).toHaveText('Wczytywanie…');
-  download.resolve();
+  download.resume();
   await expect(dialog.getByRole('alert')).toContainText('Nie udało się wczytać historii zmian.');
   await expect(dialog.getByRole('button', { name: 'Spróbuj ponownie' })).toBeVisible();
   await dialog.getByRole('button', { name: 'English' }).click();
@@ -196,7 +196,8 @@ test('switching languages keeps loaded releases and the reader’s place when tr
   await reading.evaluate((item) => {
     const box = item.closest('dialog')!;
     const edge = box.querySelector('header')!.getBoundingClientRect().bottom;
-    box.scrollTop += item.getBoundingClientRect().top - edge + item.offsetHeight / 2;
+    const bounds = item.getBoundingClientRect();
+    box.scrollTop += bounds.top - edge + bounds.height / 2;
   });
   await dialog.getByRole('button', { name: 'English' }).click();
   await expect(reading.locator('h3')).toBeInViewport({ ratio: 1 });

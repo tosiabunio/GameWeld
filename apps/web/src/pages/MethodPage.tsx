@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useState } from 'react';
 import { BrandLink, SOURCE_URL } from '../components/Brand.tsx';
 import { LanguageSwitcher } from '../components/LanguageSwitcher.tsx';
-import { lang, t, type Lang } from '../i18n/index.ts';
+import { LocaleContext, t, type Lang } from '../i18n/index.ts';
 
 const RichTextMarkdown = lazy(() => import('../components/RichTextMarkdown.tsx'));
 
@@ -20,18 +20,22 @@ const TITLES: Record<Lang, string> = { en: 'The GameWeld Method', pl: 'Metoda Ga
  * change as the profile does.
  */
 export function MethodPage() {
-  const [text, setText] = useState<string | null>(null);
+  const { lang } = useContext(LocaleContext);
+  const [article, setArticle] = useState<{ lang: Lang; text: string | null }>();
 
   useEffect(() => {
     let live = true;
-    void TEXTS[lang]().then((m) => live && setText(m.default));
+    void TEXTS[lang]().then(
+      (m) => live && setArticle({ lang, text: m.default }),
+      () => live && setArticle({ lang, text: null }),
+    );
     const before = document.title;
     document.title = TITLES[lang];
     return () => {
       live = false;
       document.title = before;
     };
-  }, []);
+  }, [lang]);
 
   return (
     <div className="method-page">
@@ -40,11 +44,15 @@ export function MethodPage() {
         <LanguageSwitcher />
       </header>
       <main className="method" lang={lang}>
-        {text === null ? (
+        {article?.lang !== lang ? (
           <p className="muted">{t('Loading…')}</p>
+        ) : article.text === null ? (
+          <p role="alert" className="error">
+            {t('Could not load the method.')}
+          </p>
         ) : (
           <Suspense fallback={<p className="muted">{t('Loading…')}</p>}>
-            <RichTextMarkdown text={text} />
+            <RichTextMarkdown text={article.text} />
           </Suspense>
         )}
       </main>

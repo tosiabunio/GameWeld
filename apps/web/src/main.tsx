@@ -1,21 +1,27 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
-import { loadLanguage } from './i18n/index.ts';
+import { App } from './App.tsx';
+import { loadLanguage, LocaleContext, useAppLocale } from './i18n/index.ts';
+import { SessionProvider } from './session.tsx';
 import './styles.css';
 
-// The language first, then everything that shows text: some of it is looked up as modules load.
 await loadLanguage();
-const [{ App }, { SessionProvider }] = await Promise.all([
-  import('./App.tsx'),
-  import('./session.tsx'),
-]);
+
+function LocalizedApp() {
+  const locale = useAppLocale();
+  return (
+    <LocaleContext.Provider value={locale}>
+      <App />
+    </LocaleContext.Provider>
+  );
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <SessionProvider>
-        <App />
+        <LocalizedApp />
       </SessionProvider>
     </BrowserRouter>
   </StrictMode>,

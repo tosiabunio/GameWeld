@@ -17,9 +17,16 @@ import { History } from '../components/History.tsx';
 import { LoadError } from '../components/LoadError.tsx';
 import { RequestsPanel } from '../components/RequestsPanel.tsx';
 import { daysUntil, formatDay, LabelChips, TaskFlags } from '../components/TaskBadges.tsx';
-import { t, tj, tp } from '../i18n/index.ts';
-import { useTaskLinks } from '../taskLinks.ts';
+import { formatDate, t, tj, tp } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
+import { useTaskLinks, type TaskLinkState } from '../taskLinks.ts';
 import { useProject } from './ProjectPage.tsx';
+
+interface DeletedTask {
+  title: string;
+  item: string;
+  link: { to: string; state: TaskLinkState };
+}
 
 /**
  * The project's active Workboard, or, under its own address, one that was archived. An archived
@@ -31,13 +38,10 @@ export function WorkboardPage() {
   const { boardId } = useParams<{ boardId?: string }>();
   const canManage = project.permissions['board.manage'];
   const [board, setBoard] = useState<BoardView | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
   // Why the board could not be loaded, apart from what an action on it answered.
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{
-    text: string;
-    link?: { to: string; state?: unknown; label: string };
-  } | null>(null);
+  const [loadError, setLoadError] = useErrorMessage();
+  const [notice, setNotice] = useState<DeletedTask | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -57,9 +61,7 @@ export function WorkboardPage() {
           return asked ? shown : undefined;
         });
       setLoadError(
-        missing && boardId
-          ? t('That Workboard does not exist.')
-          : t('Could not load the Workboard'),
+        missing && boardId ? 'That Workboard does not exist.' : 'Could not load the Workboard',
       );
     }
   }, [project.id, boardId]);
@@ -81,7 +83,7 @@ export function WorkboardPage() {
       } else await reload();
       return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
       await reload();
       return false;
     }
@@ -129,7 +131,7 @@ export function WorkboardPage() {
           {board.archivedAt
             ? t(
                 'This Workboard was archived on {date}. It is history: it shows the cards as they stood, and nothing on it can be changed.',
-                { date: new Date(board.archivedAt).toLocaleDateString() },
+                { date: formatDate(board.archivedAt) },
               )
             : t(
                 'This Workboard was archived. It is history: it shows the cards as they stood, and nothing on it can be changed.',
@@ -154,18 +156,11 @@ export function WorkboardPage() {
       {loadError && <LoadError message={loadError} retry={() => void reload()} />}
       {notice && (
         <p className="notice info" role="status" data-testid="board-notice">
-          {notice.text}
-          {notice.link && (
-            <>
-              {' '}
-              <Link to={notice.link.to} state={notice.link.state}>
-                {notice.link.label}
-              </Link>
-            </>
-          )}
+          {t('“{title}” deleted from “{item}”.', { title: notice.title, item: notice.item })}{' '}
+          <Link {...notice.link}>{t('View deleted task')}</Link>
         </p>
       )}
-      <Columns board={board} onChange={run} onNotice={setNotice} />
+      <Columns board={board} onChange={run} onNotice={setNotice} onError={setError} />
       <RequestsPanel board={board} onBoardChanged={reload} />
       {project.permissions['project.history'] && (
         <History query={{ entityType: 'workboard', entityId: board.id }} />
@@ -238,7 +233,7 @@ function ArchivedBoards({ projectId, except }: { projectId: string; except?: str
             <Link to={`/projects/${projectId}/board/${b.id}`}>{b.name}</Link>{' '}
             <span className="muted">
               {t('archived {date}', {
-                date: b.archivedAt ? new Date(b.archivedAt).toLocaleDateString() : '',
+                date: b.archivedAt ? formatDate(b.archivedAt) : '',
               })}
             </span>
           </li>
@@ -584,7 +579,7 @@ function ScopeMenu({
                     category: t(CATEGORY_LABELS[s.category]),
                     done: s.taskCounts.completed,
                     total: s.taskCounts.total,
-                    date: new Date(s.addedAt).toLocaleDateString(),
+                    date: formatDate(s.addedAt),
                   })}
                 </p>
                 {canSelect &&
@@ -629,12 +624,12 @@ function Columns({
   board,
   onChange,
   onNotice,
+  onError,
 }: {
   board: BoardView;
   onChange: (action: () => Promise<BoardView | void>) => Promise<boolean>;
-  onNotice: (
-    notice: { text: string; link?: { to: string; state?: unknown; label: string } } | null,
-  ) => void;
+  onNotice: (notice: DeletedTask) => void;
+  onError: (key: string) => void;
 }) {
   const { project } = useProject();
   const tasks = useTaskLinks(project.id);
@@ -666,9 +661,12 @@ function Columns({
   /** Dropped images become the task's attachments; the server makes the last one the cover. */
   async function attachImages(card: BoardCard, files: File[]) {
     const images = coverImages(files);
+    if (images.length === 0) {
+      onError(NOT_A_COVER_IMAGE);
+      return;
+    }
     setUploading(card.id);
     await onChange(async () => {
-      if (images.length === 0) throw new ApiError(400, NOT_A_COVER_IMAGE);
       for (const file of images) await api.uploadAttachment(project.id, { taskId: card.id }, file);
     });
     setUploading(null);
@@ -806,11 +804,9 @@ function Columns({
                       if (ok) {
                         setDeleting(null);
                         onNotice({
-                          text: t('“{title}” deleted from “{item}”.', {
-                            title: card.title,
-                            item: card.itemTitle,
-                          }),
-                          link: { ...tasks.link(card.id), label: t('View deleted task') },
+                          title: card.title,
+                          item: card.itemTitle,
+                          link: tasks.link(card.id),
                         });
                       }
                     })

@@ -37,8 +37,13 @@ test('sign-in and the method share the language selected before signing in', asy
   await expect(page.getByRole('heading', { level: 1, name: 'Metoda GameWeld' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '5. Kod, Assety i Treść' })).toBeVisible();
   await expect(page).toHaveTitle('Metoda GameWeld');
+  const original = await page.locator('main.method').elementHandle();
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'The GameWeld Method' })).toBeVisible();
+  await expect(page).toHaveTitle('The GameWeld Method');
+  await expect(page.locator('main.method')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('link', { name: 'Source code on GitHub' })).toBeVisible();
+  expect(await original.evaluate((el) => el.isConnected)).toBe(true);
   await page.getByRole('link', { name: 'GameWeld', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in as' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Polski' })).toBeVisible();
