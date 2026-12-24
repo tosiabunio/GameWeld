@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.125",
+    "sha": "2e672ec82b22b6ebc34bf2d5f40c2e4e06cf69bd",
+    "mergedAt": "2026-12-24T00:54:34Z",
+    "pr": 15,
+    "title": "Open the GameWeld changelog from the version number",
+    "body": "- Click the version number on the sign-in page, in the app header or on the Method page to see what changed.\n- Browse releases from newest to oldest, with dates and links to the original pull requests.\n- Each merge into main adds a new entry using the pull request description."
+  },
+  {
     "version": "1.0.124",
     "sha": "e3b78feb488994d466e14e8cf6c5eea5b02d11c9",
     "mergedAt": "2026-12-24T00:30:46Z",
