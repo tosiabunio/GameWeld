@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.136",
+    "sha": "2d7faeb08deb77f7815c4908f7762a25aa3a0845",
+    "mergedAt": "2026-12-24T17:07:22Z",
+    "pr": 26,
+    "title": "Pełna nazwa opcji języka w profilu i szerszy zakres testów wizualnych",
+    "body": "Na wąskich ekranach w profilu widać już pełną nazwę opcji „Automatycznie (język przeglądarki)”. Testy wizualne obejmują teraz także ekran logowania, historię zmian, profil, Backlog i Breakdown.",
+    "translations": {
+      "en": {
+        "title": "Full name of the language options in the profile and a wider range of visual tests",
+        "body": "On the narrow screens in the profile you can already see the full name of the “Automatic (browser language)” option. Visual tests now also include the sign-in screen, changelog, profile, Backlog and Breakdown."
+      }
+    }
+  },
+  {
     "version": "1.0.135",
     "sha": "61930ae132413aa39201a5f8db93b7b323ae538b",
     "mergedAt": "2026-12-24T16:40:59Z",
