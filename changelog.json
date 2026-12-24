@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.139",
+    "sha": "cc9cc06d326d36183347a737376319e48373313c",
+    "mergedAt": "2026-12-24T19:01:54Z",
+    "pr": 29,
+    "title": "Automatyczne sprawdzanie ekranu logowania i wersji po wdrożeniu",
+    "body": "Po każdym wdrożeniu automatycznie sprawdzamy w Chromium, Firefoksie i WebKit, czy na gameweld.eu ładuje się ekran logowania, widać opcje logowania i wyświetla się właściwy numer wersji.",
+    "translations": {
+      "en": {
+        "title": "Automatically check the sign-in screen and versions after implementation",
+        "body": "After each implementation, we automatically check in Chromium, Firefox and WebKit whether the sign-in screen is loaded on gameweld.eu, you can see the login options and the correct version number is displayed."
+      }
+    }
+  },
+  {
     "version": "1.0.138",
     "sha": "f12655281e33426ff15ad96eccd4697afb678fc6",
     "mergedAt": "2026-12-24T18:41:35Z",
