@@ -1,5 +1,12 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["e2e", "visual", "playwright.config.ts", "vitest.config.ts", "eslint.config.js"]
+  "include": [
+    "e2e",
+    "visual",
+    "smoke",
+    "playwright.config.ts",
+    "vitest.config.ts",
+    "eslint.config.js"
+  ]
 }

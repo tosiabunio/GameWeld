@@ -282,7 +282,7 @@ Rerunning the same workflow reuses the recorded snapshot, including its translat
 
 ## Continuous deployment
 
-`.github/workflows/ci.yml`:
+The CI workflow in `.github/workflows/ci.yml` builds and tests each release before deployment.
 
 1. `image` builds the Docker image for every change. On `main` it pushes
    `ghcr.io/tosiabunio/gameweld:sha-<commit>` using the commit selected by `version`.
@@ -290,10 +290,16 @@ Rerunning the same workflow reuses the recorded snapshot, including its translat
    API and PostgreSQL database so changes to the demo project stay within that job.
 3. `visual` compares the interface with separate reference images for each browser. Both browser
    suites run in parallel on pull requests and on `main`. A failure in one browser leaves the others running.
-4. `deploy` runs on `main` after `checks`, `image` and all six `e2e` and `visual` jobs pass. It tags that image as `latest` and
-   connects over SSH to the server, which asks Dokploy to deploy the application.
+4. `deploy` runs on `main` after `checks`, `image` and all six browser jobs pass. It calls
+   `.github/workflows/deploy.yml` with the exact commit used for the image. Its concurrency
+   group keeps the next deployment waiting until the smoke tests finish.
+5. `rollout` checks that the commit is still at the tip of `main`, tags the image as `latest`
+   and asks the server over SSH to deploy it through Dokploy.
+6. After a successful rollout request, three independent `smoke` jobs check the public sign-in
+   page in Chromium, Firefox and WebKit. A superseded commit or a skipped SSH step starts no
+   production checks.
 
-The job takes three repository secrets; without `DEPLOY_SSH_KEY` it only tags the image:
+Only `rollout` uses the following repository secrets. Without `DEPLOY_SSH_KEY` it only tags the image.
 
 | Secret | Holds |
 | --- | --- |
@@ -305,3 +311,20 @@ On the server, that key can do exactly one thing: its `authorized_keys` entry fo
 deploy script with `restrict`, so it has no shell, no tunnels, and no forwarding. The script
 calls Dokploy's local API, so the panel stays off the internet. The `deploy` user has no password
 and no sudo.
+
+### Post-deployment smoke tests
+
+Each browser opens [gameweld.eu](https://gameweld.eu/) in a new anonymous session. It checks for
+HTTP 200, the GameWeld heading, a visible version button in the viewport and a sign-in option
+loaded from the API. The button text must match `v` followed by the version in the deployed
+commit's root `package.json`. The tests never sign in or modify project data.
+
+Dokploy may briefly serve the previous image or return an error. Each browser retries the full
+navigation for up to two minutes. If a browser still fails, the workflow fails and the other
+browsers finish. Download its artifact, such as `smoke-report-webkit`, within seven days to
+inspect the HTML report, screenshot and trace. A failed check does not roll back the release.
+
+To recheck production locally, check out the deployed version commit and run `make setup`
+followed by `npm run test:smoke`. To check one engine, use
+`npm run test:smoke -- --project=firefox`. Open `playwright-report/smoke/index.html` for the
+local report. These checks do not start a development server or database.

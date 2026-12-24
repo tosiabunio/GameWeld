@@ -20,6 +20,7 @@
     "test:unit": "node --test scripts/version-main.test.mjs && vitest run --project domain --project web",
     "test:integration": "vitest run --project api",
     "test:e2e": "node scripts/test-e2e.mjs",
+    "test:smoke": "playwright test --config=smoke/playwright.config.ts",
     "dev": "npm run dev -w apps/api & npm run dev -w apps/web; wait"
   },
   "devDependencies": {

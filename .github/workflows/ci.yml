@@ -154,46 +154,16 @@ jobs:
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [version, checks, e2e, visual, image]
-    runs-on: ubuntu-latest
     concurrency:
       group: deploy
       cancel-in-progress: false
     permissions:
       contents: read
       packages: write
-    env:
-      RELEASE_SHA: ${{ needs.version.outputs.sha }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      release_sha: ${{ needs.version.outputs.sha }}
+    secrets:
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      # The server's host key (`ssh-ed25519 AAAA…`), pinned so the key is only ever offered to it.
       DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
-    steps:
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Tag the tested image as latest if main still points to it
-        id: promote
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [[ "$tip" != "$RELEASE_SHA" ]]; then
-            echo "Skipping deployment of a superseded commit."
-            exit 0
-          fi
-          docker buildx imagetools create \
-            --tag ghcr.io/tosiabunio/gameweld:latest \
-            "ghcr.io/tosiabunio/gameweld:sha-$RELEASE_SHA"
-          echo "published=true" >> "$GITHUB_OUTPUT"
-      # The key may only run the server's deploy script, which asks Dokploy to pull `latest`.
-      - name: Roll out on gameweld.eu
-        if: steps.promote.outputs.published == 'true' && env.DEPLOY_SSH_KEY != ''
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
-          chmod 600 ~/.ssh/deploy
-          printf '%s %s\n' "$DEPLOY_HOST" "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "deploy@$DEPLOY_HOST" "$RELEASE_SHA"
