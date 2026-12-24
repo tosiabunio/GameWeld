@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.135",
+    "sha": "61930ae132413aa39201a5f8db93b7b323ae538b",
+    "mergedAt": "2026-12-24T16:40:59Z",
+    "pr": 25,
+    "title": "Automatyczne testy wizualne",
+    "body": "Nowe testy wykrywają problemy z układem interfejsu przed publikacją zmian. Sprawdzamy wygląd aplikacji na czterech rozmiarach ekranu, po polsku i angielsku, w trybie jasnym i ciemnym.",
+    "translations": {
+      "en": {
+        "title": "Automatic visual testing",
+        "body": "New tests detect interface layout issues before the changes are published. We check the appearance of the application on four screen sizes, in Polish and English, in light and dark mode."
+      }
+    }
+  },
+  {
     "version": "1.0.134",
     "sha": "658132f1b327e3c320459eab257c53d5f73fa37d",
     "mergedAt": "2026-12-24T16:13:03Z",
