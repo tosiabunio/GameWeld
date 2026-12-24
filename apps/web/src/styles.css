@@ -466,16 +466,30 @@ input[type='file']::file-selector-button:hover {
   font-weight: 500;
   letter-spacing: -0.015em;
 }
+.brand-home {
+  position: relative;
+  padding-left: 37px;
+}
 .brand-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
   color: inherit;
   text-decoration: none;
   border-radius: var(--r-sm);
 }
-.app-version {
-  display: block;
+.brand-link .logo {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+}
+button.app-version {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  background: transparent;
   color: var(--muted);
   font-size: 12px;
   font-weight: 400;
@@ -483,6 +497,13 @@ input[type='file']::file-selector-button:hover {
   letter-spacing: normal;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+button.app-version:hover:not(:disabled),
+button.app-version:focus-visible {
+  color: var(--accent);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .logo {
   flex: none;
@@ -840,8 +861,8 @@ input[type='file']::file-selector-button:hover {
   .user .me > span:last-child {
     display: none;
   }
-  .brand-link {
-    gap: 6px;
+  .brand-home {
+    padding-left: 34px;
   }
 }
 @media (max-width: 380px) {
@@ -1008,7 +1029,7 @@ input[type='file']::file-selector-button:hover {
   font-size: 0.9rem;
 }
 .auth-foot .app-version {
-  margin-top: 8px;
+  margin: 8px auto 0;
 }
 
 /* The method: a document to read, open to anyone. */
@@ -3132,6 +3153,81 @@ html.modal-open {
 .modal-close:hover {
   color: var(--fg);
 }
+.changelog {
+  width: min(660px, calc(100vw - 32px));
+  margin: auto;
+  background: var(--surface);
+}
+.changelog .modal-head {
+  margin: 0;
+  padding: 14px 16px 14px 24px;
+  background: var(--surface);
+}
+.changelog-body {
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+.changelog-body > ol {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 5px;
+}
+.changelog-body > ol > li {
+  position: relative;
+  border-left: 1px solid var(--border);
+  padding: 0 0 28px 20px;
+}
+.changelog-body > ol > li:last-child {
+  border-color: transparent;
+  padding-bottom: 0;
+}
+.changelog-body > ol > li::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.changelog-body > ol > li:first-child::before {
+  background: var(--accent-solid);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.release-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.release-meta strong {
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  font-variant-numeric: tabular-nums;
+  background: var(--sunken);
+}
+.changelog-body > ol > li:first-child .release-meta strong {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.release-meta a {
+  margin-left: auto;
+}
+.changelog-body h3 {
+  margin: 10px 0 7px;
+  font-size: 1.1rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.changelog .rich-text {
+  overflow-x: auto;
+}
+.changelog-body > button {
+  margin-top: 20px;
+}
 .task-modal .task-editor {
   margin-top: 16px;
 }
@@ -3151,6 +3247,12 @@ html.modal-open {
   .task-modal-head {
     margin: 0 -16px 12px;
     padding: 10px 8px 10px 16px;
+  }
+  .changelog .modal-head {
+    padding: 10px 8px 10px 16px;
+  }
+  .changelog-body {
+    padding: 20px 16px;
   }
 }
 
