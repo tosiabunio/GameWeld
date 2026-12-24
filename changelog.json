@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.140",
+    "sha": "fe97c20a38774314e7dea8d1dbdff7224fac450f",
+    "mergedAt": "2026-12-24T19:48:27Z",
+    "pr": 30,
+    "title": "Sprawdzanie historii zmian po polsku i angielsku",
+    "body": "Po każdym wydaniu sprawdzamy w Chromium, Firefoksie i WebKit, czy kliknięcie numeru wersji otwiera historię zmian. Sprawdzamy też, czy po zmianie języka w tym samym oknie można przeczytać pełny opis najnowszych zmian po polsku i angielsku.",
+    "translations": {
+      "en": {
+        "title": "Checking the changelog in Polish and English",
+        "body": "After each release, we check in Chromium, Firefox and WebKit whether clicking on the version number opens the changelog. We also check whether after changing the language in the same window you can read the full description of the latest changes in Polish and English."
+      }
+    }
+  },
+  {
     "version": "1.0.139",
     "sha": "cc9cc06d326d36183347a737376319e48373313c",
     "mergedAt": "2026-12-24T19:01:54Z",
