@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.126",
+    "sha": "961e4246a0535bf551ebcb74c65f8c7af73d3685",
+    "mergedAt": "2026-12-24T12:08:32Z",
+    "pr": 16,
+    "title": "Read the changelog in your language",
+    "body": "- GameWeld displays the release history in Polish or English, depending on your language settings.\n- New entries are translated automatically.\n- Select “Show original” to read the original text of any translated entry.",
+    "translations": {
+      "pl": {
+        "title": "Przeczytaj dziennik zmian w swoim języku",
+        "body": "- GameWeld wyświetla historię wydań w języku polskim lub angielskim, w zależności od ustawień językowych.\n- Nowe wpisy tłumaczone są automatycznie.\n- Wybierz „Pokaż oryginał”, aby przeczytać oryginalny tekst dowolnego przetłumaczonego wpisu."
+      }
+    }
+  },
+  {
     "version": "1.0.125",
     "sha": "2e672ec82b22b6ebc34bf2d5f40c2e4e06cf69bd",
     "mergedAt": "2026-12-24T00:54:34Z",
