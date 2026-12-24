@@ -346,9 +346,11 @@ The Backlog and the Workboard filter their cards by part of a title, an assignee
 
 Descriptions and comments are Markdown (GitHub's flavour). A line break in the text is a line break on screen; raw HTML is shown as text; a picture is shown as a link to it, because attachments are the place for pictures. Typing "@" suggests the project's members, and a mention stays in the text as it reads, "@Devin Developer", tied to the member by that name. A member newly named in a comment or a description is notified, once; an edit that leaves the mention standing does not tell them again.
 
-The interface supports English and Polish. On the first visit, GameWeld uses whichever comes first in the browser's list of preferred languages, including regional variants. If neither appears, it uses English. GameWeld checks the list on each visit until the viewer chooses a language. When browser storage is available, that choice takes priority on future visits in the same browser.
+The interface supports English and Polish. In **Auto** mode, the default on the first visit, GameWeld uses whichever comes first in the browser's list of preferred languages, including regional variants. If neither appears, it uses English. GameWeld checks the list on each visit and whenever the browser reports a change.
 
-After signing in, viewers can select **EN** or **PL** directly in the top bar. The active language is highlighted. The sign-in screen, Method page and profile share the same preference. The interface, dates and local messages update without reloading the page. The current view, open profile and unsaved form entries stay in place. Interface text without a translation appears in English. Project content and server error messages stay in their original language.
+The sign-in screen, Method page, top bar and profile share the same language preference. Choosing **EN** or **PL** keeps that language even if the browser's preferences change. The browser remembers the choice across visits when storage is available. Choosing **Auto** (**Automatic** in the profile) clears the saved choice and immediately follows the browser again, even if the current language stays the same.
+
+The interface, dates and local messages update without reloading the page. The current view, open profile and unsaved form entries stay in place. Interface text without a translation appears in English. Project content and server error messages stay in their original language.
 
 Anyone can click the version on the sign-in screen to read the changelog in the selected language. The changelog also has its own language switch. It keeps the dialog open and the current release in view without changing the saved language.
 

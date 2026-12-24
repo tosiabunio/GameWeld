@@ -913,7 +913,7 @@ button.app-version:focus-visible {
     padding-left: 34px;
   }
 }
-@media (max-width: 370px) {
+@media (max-width: 389px) {
   .topbar .brand-home .logo {
     display: none;
   }
@@ -925,6 +925,25 @@ button.app-version:focus-visible {
   }
   .user {
     gap: 5px;
+  }
+}
+@media (max-width: 350px) {
+  /* Leave room for wider system fonts without shrinking the touch targets. */
+  .topbar {
+    padding-inline: 4px;
+  }
+  .topbar .brand {
+    font-size: 13px;
+  }
+  .user {
+    gap: 2px;
+  }
+  .user button:is(.palette-button, .bell, .leave) {
+    display: grid;
+    place-items: center;
+    margin-right: 0;
+    width: 24px;
+    padding-inline: 0;
   }
 }
 
@@ -1039,10 +1058,13 @@ button.app-version:focus-visible {
   gap: 14px;
   font-size: 0.9rem;
 }
-.language-switch button[aria-current] {
+.language-switch button[aria-current],
+.language-switch button[aria-disabled='true'] {
   color: var(--fg);
-  cursor: default;
   font-weight: 600;
+}
+.language-switch button[aria-disabled='true'] {
+  cursor: default;
 }
 
 /* Sign-in */
@@ -1102,13 +1124,13 @@ button.app-version:focus-visible {
   border: 0;
   border-radius: var(--r-sm);
 }
-:is(.auth-tools, .changelog) .language-switch button[aria-current] {
+:is(.auth-tools, .changelog) .language-switch button[aria-disabled='true'] {
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
 .topbar .language-switch {
   display: grid;
-  grid-template-columns: repeat(2, 30px);
+  grid-template-columns: 42px repeat(2, 30px);
   flex: none;
   font-size: 12px;
 }
@@ -1118,12 +1140,26 @@ button.app-version:focus-visible {
   color: var(--muted);
 }
 .topbar .language-switch > button[aria-current] {
+  color: var(--fg);
+}
+.topbar .language-switch > button[aria-disabled='true'] {
   color: var(--on-accent);
   background: var(--accent-solid);
 }
 .topbar .language-switch .error {
   grid-column: 1 / -1;
   text-align: center;
+}
+@media (max-width: 420px) {
+  .topbar .language-switch {
+    grid-template-columns: 34px 24px 24px;
+    padding: 2px;
+    gap: 1px;
+    font-size: 11px;
+  }
+  .topbar .language-switch > button {
+    padding-inline: 1px;
+  }
 }
 .auth-tools .app-version {
   min-height: 36px;
@@ -1159,6 +1195,21 @@ button.app-version:focus-visible {
 }
 .method-head .brand-link {
   font-weight: 600;
+}
+.method-head .language-switch button[aria-disabled='true'] {
+  background: var(--sunken);
+}
+@media (max-width: 430px) {
+  .method-head {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .method-head .language-switch {
+    gap: 2px;
+  }
+  .method-head .language-switch button {
+    padding-inline: 4px;
+  }
 }
 .method {
   max-width: 760px;
@@ -3651,6 +3702,10 @@ html.modal-open {
 }
 .profile-modal > .panel:last-child {
   margin-bottom: 0;
+}
+.profile-modal select {
+  max-width: 100%;
+  margin-bottom: 6px;
 }
 @media (max-width: 760px) {
   .profile-modal {

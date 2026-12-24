@@ -19,7 +19,7 @@ type Editing = { src: string; file: File } | { src: string; initial: AvatarCrop 
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const user = useCurrentUser();
-  const { lang, setLang, pending, error: languageError } = useContext(LocaleContext);
+  const { lang, setLang, browser, pending, error: languageError } = useContext(LocaleContext);
   const { refresh } = useSession();
   const [avatar, setAvatar] = useState<MyAvatar | null | undefined>(undefined);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -198,10 +198,14 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
         <h2 id="language-heading">{t('Language')}</h2>
         <select
           aria-label={t('Language')}
-          value={pending ?? lang}
+          value={browser?.active ? 'auto' : (pending ?? lang)}
           aria-busy={!!pending}
-          onChange={(e) => setLang(e.target.value as Lang)}
+          onChange={(e) => {
+            if (e.target.value === 'auto') browser?.select();
+            else setLang(e.target.value as Lang);
+          }}
         >
+          <option value="auto">{t('Automatic (browser language)')}</option>
           {Object.entries(LANGUAGES).map(([code, name]) => (
             <option key={code} value={code}>
               {name}
@@ -214,7 +218,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <p className="muted small">
-          {t('The language changes immediately. This browser remembers your choice.')}
+          {t('Choose Automatic to follow your browser again. This clears your saved language.')}
         </p>
       </section>
       <ApiTokens />
