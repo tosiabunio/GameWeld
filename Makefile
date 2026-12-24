@@ -54,7 +54,7 @@ visual visual-update:
 	  trap 'docker compose -f compose.visual.yml down' EXIT; \
 	  BASELINE_MODE=$(if $(filter visual-update,$@),rw,ro) \
 	    docker compose -f compose.visual.yml run --rm --build \
-	    visual $(if $(filter visual-update,$@),--update-snapshots) $(VISUAL_ARGS)
+	    visual $(if $(filter visual-update,$@),--update-snapshots=changed) $(VISUAL_ARGS)
 
 ## Run unit, integration, and browser tests against a throwaway database.
 test: setup

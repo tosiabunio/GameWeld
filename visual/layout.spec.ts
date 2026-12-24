@@ -1,17 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { pauseDownload, taskModal } from '../e2e/helpers.ts';
-
-// Also guard against clipping outside the screenshot and overflowing a scrollable parent.
-async function fits(element: Locator) {
-  await expect(element).toBeVisible();
-  const box = await element.evaluate((el) => {
-    const { left, right } = el.getBoundingClientRect();
-    return { left, right, excess: el.scrollWidth - el.clientWidth };
-  });
-  expect(box.left).toBeGreaterThanOrEqual(0);
-  expect(box.right).toBeLessThanOrEqual(element.page().viewportSize()!.width);
-  expect(box.excess).toBeLessThanOrEqual(0);
-}
+import { fits, openPage, projects, snapshot } from './helpers.ts';
 
 async function tableFits(table: Locator) {
   const frame = table.locator('..');
@@ -30,27 +19,6 @@ async function tableFits(table: Locator) {
   expect(edge).toBeLessThanOrEqual(table.page().viewportSize()!.width);
   expect(await right(table.locator('th').last())).toBeLessThanOrEqual(edge + 1);
 }
-
-async function snapshot(page: Page, name: string) {
-  await page.mouse.move(0, 0);
-  await fits(page.locator('html'));
-  await expect(page.locator('.app-version')).toBeVisible();
-  await expect(page).toHaveScreenshot(name + '.png');
-}
-
-async function projects(page: Page) {
-  const link = page.getByRole('link', { name: 'Demo project' });
-  await expect(link).toBeVisible();
-  return (await link.getAttribute('href'))!;
-}
-
-test.beforeEach(async ({ page, locale, colorScheme }) => {
-  await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('lang', locale!.slice(0, 2));
-  expect(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)).toBe(
-    colorScheme === 'dark',
-  );
-});
 
 test('project cards, overview and the expanded map', async ({ page }) => {
   const project = await projects(page);
@@ -146,7 +114,7 @@ test('task labels, colour palettes and a long move destination', async ({ page }
 test.describe('administration', () => {
   test.use({ storageState: 'test-results/admin.json' });
   test('people and the last column of projects', async ({ page }) => {
-    await page.goto('/admin');
+    await openPage(page, '/admin');
     const table = page.getByTestId('instance-people');
     await tableFits(table);
     await expect(table.locator('..')).toHaveScreenshot('people.png');
