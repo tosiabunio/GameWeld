@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.142",
+    "sha": "9a59d9885ef9b54acd32a42c9204c8e39905e507",
+    "mergedAt": "2026-12-24T21:36:50Z",
+    "pr": 32,
+    "title": "Stabilniejsze testy w przeglądarkach przed wdrożeniem i po nim",
+    "body": "Przed wdrożeniem i po nim sprawdzamy działanie aplikacji w środowisku z gotowymi przeglądarkami. Dzięki temu problemy z pobieraniem pakietów potrzebnych do uruchomienia WebKit nie przerywają już testów.",
+    "translations": {
+      "en": {
+        "title": "More stable tests in browsers before and after implementation",
+        "body": "Before and after implementation, we check the operation of the application in an environment with ready-made browsers. Thanks to this, the problems with downloading the packages needed to run WebKit no longer interrupt the tests."
+      }
+    }
+  },
+  {
     "version": "1.0.141",
     "sha": "a5e9f348aa285b8edbe7fe052ce2da4f18c32dca",
     "mergedAt": "2026-12-24T20:27:16Z",
