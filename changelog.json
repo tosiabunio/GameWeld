@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.127",
+    "sha": "8f1d75f734cabfbbc3fc73151d42d08cf11eebdc",
+    "mergedAt": "2026-12-24T12:31:48Z",
+    "pr": 17,
+    "title": "Change the language on the sign-in page",
+    "body": "- Choose Polish or English on the sign-in screen.\n- Click the version number to read the changelog without signing in.\n- Your browser remembers your language preference.",
+    "translations": {
+      "pl": {
+        "title": "Zmień język na stronie logowania",
+        "body": "- Wybierz polski lub angielski na ekranie logowania.\n- Kliknij numer wersji, aby przeczytać dziennik zmian bez logowania.\n- Twoja przeglądarka pamięta preferencje językowe."
+      }
+    }
+  },
+  {
     "version": "1.0.126",
     "sha": "961e4246a0535bf551ebcb74c65f8c7af73d3685",
     "mergedAt": "2026-12-24T12:08:32Z",
