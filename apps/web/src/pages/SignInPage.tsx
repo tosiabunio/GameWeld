@@ -2,7 +2,7 @@ import type { AuthProviders, SignInError } from '@gameweld/domain';
 import { ROLE_LABELS } from '@gameweld/domain';
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api.ts';
-import { Avatar, Logo, SOURCE_URL } from '../components/Brand.tsx';
+import { AppVersion, Avatar, Logo, SOURCE_URL } from '../components/Brand.tsx';
 import { t, tp } from '../i18n/index.ts';
 import { useSession } from '../session.tsx';
 
@@ -176,6 +176,7 @@ export function SignInPage() {
           <a href={SOURCE_URL} target="_blank" rel="noreferrer" data-testid="source-link">
             {t('Source code on GitHub')}
           </a>
+          <AppVersion />
         </p>
       </div>
     </main>

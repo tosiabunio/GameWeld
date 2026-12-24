@@ -1,4 +1,27 @@
 import { expect, test } from '@playwright/test';
+import manifest from '../package.json' with { type: 'json' };
+
+test('the application version stays visible across pages and on a phone', async ({ page }) => {
+  const version = `v${manifest.version}`;
+  const headerVersion = page.getByRole('banner').getByText(version, { exact: true });
+
+  await page.goto('/');
+  await expect(page.getByText(version, { exact: true })).toBeVisible();
+
+  await page.getByTestId('persona-director').click();
+  await expect(page.getByTestId('current-user')).toBeVisible();
+  await expect(headerVersion).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole('link', { name: 'Demo project' }).click();
+  await expect(page.getByTestId('backlog')).toBeVisible();
+  await expect(headerVersion).toBeInViewport({ ratio: 1 });
+  // Even the settings link next to the version must be clear of the user controls.
+  await page.getByRole('link', { name: 'Project settings' }).click({ trial: true });
+
+  await page.goto('/method');
+  await expect(headerVersion).toBeInViewport({ ratio: 1 });
+});
 
 test('a persona can sign in and sees the demo project', async ({ page }) => {
   await page.goto('/');

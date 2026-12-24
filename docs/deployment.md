@@ -217,6 +217,12 @@ The sign-in page tells visitors how often the data is reset and when next, and t
 `list_projects` returns the time as `demoResetAt`, so an assistant can warn before work that
 would be lost. Locally, `DEMO_RESET_HOURS=1 make up` tries it.
 
+## Application version
+
+The sign-in page and the header show the version from the root `package.json`. To advance it,
+run `npm version patch --no-git-tag-version` in the repository root (or use `minor` or `major`)
+and commit both `package.json` and `package-lock.json`. Rebuild the web client to see the change.
+
 ## Continuous deployment
 
 `.github/workflows/ci.yml`:

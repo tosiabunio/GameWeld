@@ -466,13 +466,23 @@ input[type='file']::file-selector-button:hover {
   font-weight: 500;
   letter-spacing: -0.015em;
 }
-.brand a {
+.brand-link {
   display: inline-flex;
   align-items: center;
   gap: 9px;
   color: inherit;
   text-decoration: none;
   border-radius: var(--r-sm);
+}
+.app-version {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .logo {
   flex: none;
@@ -740,8 +750,7 @@ input[type='file']::file-selector-button:hover {
   color: var(--muted);
 }
 
-/* The project's settings: a cog right after the project's name. `.brand a` lays links out as a
-   row, so these rules name the brand too. */
+/* The project's settings: a cog right after the project's name. */
 .brand .settings-link {
   position: relative;
   flex: none;
@@ -751,6 +760,8 @@ input[type='file']::file-selector-button:hover {
   height: 28px;
   margin-left: -4px;
   color: var(--muted);
+  border-radius: var(--r-sm);
+  text-decoration: none;
 }
 .brand .settings-link:hover {
   color: var(--fg);
@@ -800,7 +811,8 @@ input[type='file']::file-selector-button:hover {
     padding-bottom: 10px;
   }
   .topbar .brand {
-    flex: 1;
+    /* Let the controls wrap before they cover the name, version or settings. */
+    flex: 1 0 auto;
   }
   .crumb {
     display: none;
@@ -818,7 +830,7 @@ input[type='file']::file-selector-button:hover {
   .tabs {
     order: 3;
     flex-basis: 100%;
-    justify-content: center;
+    justify-content: safe center;
     gap: 32px;
     min-height: 42px;
     overflow-x: auto;
@@ -828,8 +840,17 @@ input[type='file']::file-selector-button:hover {
   .user .me > span:last-child {
     display: none;
   }
-  .brand > a {
+  .brand-link {
     gap: 6px;
+  }
+}
+@media (max-width: 380px) {
+  .topbar {
+    padding-inline: 12px;
+    column-gap: 6px;
+  }
+  .user {
+    gap: 4px;
   }
 }
 
@@ -986,6 +1007,9 @@ input[type='file']::file-selector-button:hover {
   text-align: center;
   font-size: 0.9rem;
 }
+.auth-foot .app-version {
+  margin-top: 8px;
+}
 
 /* The method: a document to read, open to anyone. */
 .method-page {
@@ -1002,13 +1026,8 @@ input[type='file']::file-selector-button:hover {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
-.method-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--fg);
+.method-head .brand-link {
   font-weight: 600;
-  text-decoration: none;
 }
 .method-langs {
   display: flex;
