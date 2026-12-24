@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.137",
+    "sha": "29e52ea552d7fc703d5824f0ab7fa2849ccbe3cc",
+    "mergedAt": "2026-12-24T17:35:22Z",
+    "pr": 27,
+    "title": "Testy wizualne w Firefoksie i WebKit",
+    "body": "Przed każdym wydaniem sprawdzamy teraz wygląd aplikacji w Chromium, Firefoksie i WebKit. Na małych ekranach pole wyboru języka w profilu ma więcej miejsca na pełną nazwę opcji.",
+    "translations": {
+      "en": {
+        "title": "Visual Testing in Firefox and WebKit",
+        "body": "Before each release, we now check the appearance of the application in Chromium, Firefox and WebKit. On small screens, the language selection box in the profile has more space for the full name of the options."
+      }
+    }
+  },
+  {
     "version": "1.0.136",
     "sha": "2d7faeb08deb77f7815c4908f7762a25aa3a0845",
     "mergedAt": "2026-12-24T17:07:22Z",
