@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.144",
+    "sha": "ebaee354248f0e7e246b34d2e32e7df237f7777a",
+    "mergedAt": "2026-12-24T23:10:13Z",
+    "pr": 34,
+    "title": "Porównanie czasu testów w przeglądarkach z poprzednimi wydaniami",
+    "body": "Porównujemy czas testów w Chromium, Firefoksie i WebKit z wynikami poprzednich wydań. Gdy testy trwają wyraźnie dłużej niż zwykle, otrzymujemy ostrzeżenie. Dzięki temu możemy wcześniej zauważyć spowolnienie i sprawdzić jego przyczynę.",
+    "translations": {
+      "en": {
+        "title": "Comparison of test time in browsers with previous releases",
+        "body": "We compare the test time in Chromium, Firefox and WebKit with the results of previous releases. When the tests take significantly longer than usual, we receive a warning. Thanks to this, we can previously notice a slowdown and check its cause."
+      }
+    }
+  },
+  {
     "version": "1.0.143",
     "sha": "3e030992b8e602521f29863b74b6c9691fbd1d90",
     "mergedAt": "2026-12-24T22:22:29Z",
