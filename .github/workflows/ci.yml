@@ -5,8 +5,36 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  # Only this job can write to main. The GITHUB_TOKEN push does not start a second workflow.
+  version:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Advance the patch version for merges into main
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/version-main.mjs
+
   checks:
+    needs: version
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -23,6 +51,8 @@ jobs:
       TEST_DATABASE_URL: postgres://gameweld:gameweld@localhost:5433/gameweld_test
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.sha || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -45,6 +75,8 @@ jobs:
   # Builds the image for every change; on main it is published under the commit's tag, which only
   # becomes `latest` once the checks pass.
   image:
+    needs: version
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -53,6 +85,8 @@ jobs:
       PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.sha || github.sha }}
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         if: env.PUBLISH == 'true'
@@ -64,14 +98,14 @@ jobs:
         with:
           context: .
           push: ${{ env.PUBLISH == 'true' }}
-          tags: ghcr.io/tosiabunio/gameweld:sha-${{ github.sha }}
+          tags: ghcr.io/tosiabunio/gameweld:sha-${{ needs.version.outputs.sha || github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   # A green main becomes `latest`, and the server rolls it out (docs/deployment.md).
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, image]
+    needs: [version, checks, image]
     runs-on: ubuntu-latest
     concurrency:
       group: deploy
@@ -80,6 +114,7 @@ jobs:
       contents: read
       packages: write
     env:
+      RELEASE_SHA: ${{ needs.version.outputs.sha }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       # The server's host key (`ssh-ed25519 AAAA…`), pinned so the key is only ever offered to it.
@@ -91,17 +126,26 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Tag the tested image as latest
-        run: >-
-          docker buildx imagetools create
-          --tag ghcr.io/tosiabunio/gameweld:latest
-          ghcr.io/tosiabunio/gameweld:sha-${{ github.sha }}
+      - name: Tag the tested image as latest if main still points to it
+        id: promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$tip" != "$RELEASE_SHA" ]]; then
+            echo "Skipping deployment of a superseded commit."
+            exit 0
+          fi
+          docker buildx imagetools create \
+            --tag ghcr.io/tosiabunio/gameweld:latest \
+            "ghcr.io/tosiabunio/gameweld:sha-$RELEASE_SHA"
+          echo "published=true" >> "$GITHUB_OUTPUT"
       # The key may only run the server's deploy script, which asks Dokploy to pull `latest`.
       - name: Roll out on gameweld.eu
-        if: env.DEPLOY_SSH_KEY != ''
+        if: steps.promote.outputs.published == 'true' && env.DEPLOY_SSH_KEY != ''
         run: |
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
           chmod 600 ~/.ssh/deploy
           printf '%s %s\n' "$DEPLOY_HOST" "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "deploy@$DEPLOY_HOST" "$GITHUB_SHA"
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "deploy@$DEPLOY_HOST" "$RELEASE_SHA"

@@ -219,16 +219,27 @@ would be lost. Locally, `DEMO_RESET_HOURS=1 make up` tries it.
 
 ## Application version
 
-The sign-in page and the header show the version from the root `package.json`. To advance it,
-run `npm version patch --no-git-tag-version` in the repository root (or use `minor` or `major`)
-and commit both `package.json` and `package-lock.json`. Rebuild the web client to see the change.
+The sign-in page and the header show the version from the root `package.json` at build time.
+Each merge into `main` advances the patch number once. The first merge after `1.0.123` yields
+`1.0.124`, then `1.0.125`. Leave the version fields alone in feature branches.
+
+On a push to `main`, the `version` job walks the first parents since the last change to the
+root version. It counts merge commits and uses GitHub's merged PRs to recognise squash and
+rebase merges. A PR with several commits counts once. Direct commits, PR checks and reruns
+do not increment the version. If two merges arrive before the first bump lands, the newer
+run accounts for both.
+
+The job needs permission to push the two root manifests to `main` with `GITHUB_TOKEN`.
+The same workflow checks, builds and deploys that version commit. A failed build keeps its
+number, so rerunning it retries the same version. Only a build still at the tip of `main`
+can become `latest`. For a local build, pull the version commit before rebuilding.
 
 ## Continuous deployment
 
 `.github/workflows/ci.yml`:
 
 1. `image` builds the Docker image for every change. On `main` it pushes
-   `ghcr.io/tosiabunio/gameweld:sha-<commit>`.
+   `ghcr.io/tosiabunio/gameweld:sha-<commit>` using the commit selected by `version`.
 2. `deploy` runs on `main` after `checks` and `image` pass. It tags that image as `latest` and
    connects over SSH to the server, which asks Dokploy to deploy the application.
 
