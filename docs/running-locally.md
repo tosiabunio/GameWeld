@@ -68,7 +68,7 @@ On pull requests and on `main`, CI runs a separate `visual` job for each engine.
 2. Reproduce one failure with `make visual VISUAL_ARGS="--project=firefox-320x640-pl-dark -g profile"`. Run all tests in one browser with `make visual VISUAL_ARGS="--project='webkit-*'"`, or use `make visual VISUAL_ARGS="views.spec.ts"` to check one file across all browsers.
 3. If the change is intentional, use `make visual-update VISUAL_ARGS="--project=firefox-320x640-pl-dark -g profile"` to record just that case. Chromium keeps its original directories under `visual/baselines/`. Firefox and WebKit have their own `firefox/` and `webkit/` subdirectories there. Review the changed PNGs, run `make visual` again and include the reviewed files in the pull request. The comparison command mounts the baselines read-only and fails on missing images.
 
-When upgrading Playwright, keep the image tag and digest in `visual/Dockerfile` aligned with the version in `package-lock.json`. Use an unfiltered `make visual-update` only when you intend to review the whole set.
+When upgrading Playwright, update the image tag and digest in both `visual/Dockerfile` and the `e2e` job in `.github/workflows/ci.yml`. CI passes that image to the post-deployment smoke tests. Run `node --test scripts/playwright-image.test.mjs` to check that all three suites use the same image and that its version matches `package-lock.json`. Use an unfiltered `make visual-update` only when you intend to review the whole set.
 
 ## Personas
 
