@@ -125,7 +125,7 @@ Bug reports and ideas are welcome as [GitHub issues](https://github.com/tosiabun
 
 `make test` runs the unit and integration tests, then the same [end-to-end scenarios](docs/running-locally.md#end-to-end-tests) in Chromium, Firefox and WebKit. Every pull request also runs `npm run lint`, `npm run typecheck` and [visual regression tests](docs/running-locally.md#visual-regression-tests) (`make visual`).
 
-After each deployment to [gameweld.eu](https://gameweld.eu/), [smoke tests](docs/deployment.md#post-deployment-smoke-tests) check that all three browsers load the sign-in page and display the expected version.
+After each deployment to [gameweld.eu](https://gameweld.eu/), [smoke tests](docs/deployment.md#post-deployment-smoke-tests) check the sign-in page, the version number and the latest pull request's release notes in English and Polish in all three browsers.
 
 ## License
 
