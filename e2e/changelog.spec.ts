@@ -17,7 +17,13 @@ test('the public changelog opens on demand, newest first, and returns focus on E
   await trigger.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Changelog' });
   await expect(dialog.locator('.release-meta strong').first()).toHaveText(version);
-  await expect(dialog.getByRole('heading', { level: 3 }).first()).toHaveText(releases[0]!.title);
+  const latest: {
+    title: string;
+    translations?: Record<string, { title?: string; body?: string }>;
+  } = releases[0]!;
+  await expect(dialog.getByRole('heading', { level: 3 }).first()).toHaveText(
+    latest.translations?.en?.title ?? latest.title,
+  );
   await expect(dialog.locator('time').first()).toHaveAttribute('datetime', releases[0]!.mergedAt);
   const recent = releases.slice(0, 10);
   await expect(dialog.locator('.release-meta strong')).toHaveText(
@@ -41,6 +47,7 @@ test('older entries load on request and PR text renders as Markdown without embe
 }) => {
   const history = Array.from({ length: 11 }, (_, i) => ({
     ...releases[0],
+    translations: undefined,
     version: `1.0.${11 - i}`,
     title: `Change ${11 - i}`,
     body:
@@ -95,4 +102,77 @@ test('the version and home link work independently inside a project and on the m
   await expect(polish.locator('.release-meta strong').first()).toHaveText(version);
   await polish.getByRole('button', { name: 'Zamknij' }).click();
   await expect(page).toHaveURL(/\/method$/);
+});
+
+test('the saved language selects titles and Markdown, with an independent original for each release', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('gameweld:lang', 'pl'));
+  await page.reload();
+  await page.getByRole('button', { name: `${version} – Historia zmian` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Historia zmian' });
+  const more = dialog.getByRole('button', { name: 'Pokaż starsze wersje' });
+  await expect(dialog.locator('.release-meta').first()).toBeVisible();
+  while (await more.isVisible()) await more.click();
+  const entry = dialog
+    .locator('.changelog-body > ol > li')
+    .filter({ has: page.getByText('v1.0.125', { exact: true }) });
+  await expect(entry.getByRole('heading')).toHaveText('Historia zmian po kliknięciu numeru wersji');
+  await expect(entry.locator('.rich-text li')).toHaveCount(3);
+  await expect(entry.locator('.rich-text code')).toHaveText('main');
+  await entry.getByRole('button', { name: 'Pokaż oryginał' }).click();
+  await expect(entry.getByRole('heading')).toHaveText(
+    'Open the GameWeld changelog from the version number',
+  );
+  await expect(entry.locator('.rich-text')).toContainText('Click the version number');
+  await expect(dialog.getByRole('heading', { name: /Automatyczne zwiększanie/ })).toBeVisible();
+  await entry.getByRole('button', { name: 'Pokaż tłumaczenie' }).click();
+  await expect(entry.locator('.rich-text')).toContainText('Kliknij numer wersji');
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('English readers see translated Polish notes, with the original for any missing field', async ({
+  page,
+}) => {
+  const history = [
+    {
+      ...releases[0],
+      title: 'Nowe zadania',
+      body: 'Dodaj **zadanie**.',
+      translations: { en: { title: 'New tasks', body: 'Add a **task**.' } },
+    },
+    {
+      ...releases[1],
+      title: 'New projects',
+      body: 'Nowy projekt.',
+      translations: { en: { body: 'New project.' } },
+    },
+    {
+      ...releases[2],
+      title: 'Original title',
+      body: 'Original description.',
+      translations: undefined,
+    },
+  ];
+  await page.route('**/assets/changelog-*.js', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `export default ${JSON.stringify(history)};`,
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: `${version} – Changelog` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Changelog' });
+  await expect(dialog.locator('h3')).toHaveText(['New tasks', 'New projects', 'Original title']);
+  await expect(dialog.locator('.rich-text')).toHaveText([
+    'Add a task.',
+    'New project.',
+    'Original description.',
+  ]);
+  await expect(dialog.locator('.rich-text strong')).toHaveText('task');
+  await expect(dialog.getByRole('button', { name: 'Show original' })).toHaveCount(2);
+  await dialog.getByRole('button', { name: 'Show original' }).first().click();
+  await expect(dialog.locator('.rich-text strong')).toHaveText('zadanie');
 });

@@ -1,7 +1,8 @@
 ## Changes
 
 <!-- The PR title and this section appear in the public GameWeld changelog.
-Describe the changes for users. Keep internal details out of this section. -->
+Write for users in English or Polish. GameWeld translates the title and notes automatically.
+Put technical identifiers in backticks and keep internal details out of this section. -->
 
 ## Verification
 

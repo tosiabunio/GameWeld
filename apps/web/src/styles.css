@@ -3225,6 +3225,15 @@ html.modal-open {
 .changelog .rich-text {
   overflow-x: auto;
 }
+.changelog .release-language {
+  margin: 4px 0 -4px;
+  padding: 5px 0;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.changelog .release-language:hover {
+  text-decoration: underline;
+}
 .changelog-body > button {
   margin-top: 20px;
 }
