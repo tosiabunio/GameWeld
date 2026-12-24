@@ -14,6 +14,52 @@ const day = (offset: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+test('the label picker keeps names readable and all eight colours visible', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await signIn(page, 'director');
+  await page.setViewportSize({ width: 320, height: 440 });
+  const post = async (path: string, data: object) => {
+    const response = await page.request.post('/api' + path, { data });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const project = '/projects/' + (await post('/projects', { name: 'Label picker' })).id;
+  const item = await post(project + '/backlog', { title: 'Levels', category: 'must' });
+  const task = await post(project + '/backlog/' + item.id + '/tasks', {
+    title: 'Lighting',
+    category: 'assets',
+  });
+  await post(project + '/labels', { name: 'Performance', color: 'orange' });
+  await post(project + '/labels', { name: 'W'.repeat(40), color: 'teal' });
+  await page.goto(project + '/tasks/' + task.id);
+  const trigger = taskModal(page).getByRole('button', { name: 'Labels', exact: true });
+  await trigger.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await trigger.click();
+  const picker = page.getByRole('group', { name: 'Labels', exact: true });
+  const checkbox = picker.getByRole('checkbox', { name: 'Performance' });
+  await expect(checkbox).toBeVisible();
+  expect.soft(await checkbox.boundingBox()).toMatchObject({ width: 16, height: 16 });
+  const chips = picker.locator('.label-chip');
+  await expect(chips).toHaveCount(2);
+  for (const chip of await chips.all()) {
+    expect.soft(await chip.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  expect.soft(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  // Both the new label form and the inline editor use the same palette.
+  await picker.getByRole('button', { name: 'Edit label Performance' }).click();
+  const palettes = picker.getByRole('radiogroup');
+  await expect(palettes).toHaveCount(2);
+  await expect(picker).toBeInViewport({ ratio: 1 });
+  for (const palette of await palettes.all()) {
+    const colours = await palette
+      .getByRole('radio')
+      .evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).backgroundColor));
+    expect.soft(new Set(colours).size).toBe(8);
+    expect.soft(colours).not.toContain('rgba(0, 0, 0, 0)');
+  }
+});
+
 test('a card carries labels, a date, and a blocked flag; the Workboard has an end date', async ({
   page,
 }) => {

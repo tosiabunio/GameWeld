@@ -489,6 +489,7 @@ function ScopeMenu({
       })}
       triggerClassName={`scope-pill${toReview > 0 ? ' review' : ''}`}
       popoverClassName="scope-popover"
+      onClose={() => setRemoving(null)}
       align="start"
       triggerContent={
         <>

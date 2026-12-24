@@ -285,7 +285,7 @@ function Swatches({
           aria-checked={value === color}
           aria-label={t(color)}
           title={t(color)}
-          className={`swatch label-${color}`}
+          className={`label-swatch label-${color}`}
           onClick={() => onChange(color)}
         />
       ))}

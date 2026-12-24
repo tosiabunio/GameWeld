@@ -4,6 +4,7 @@ import { useEffect, useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, ApiError } from '../api.ts';
 import { DraftConflicts, useDraft } from '../components/Draft.tsx';
+import { ScrollableTable } from '../components/ScrollableTable.tsx';
 import { TransferPanel } from '../components/TransferPanel.tsx';
 import { t } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
@@ -179,7 +180,7 @@ function MembersTable({ readOnly }: { readOnly: boolean }) {
   return (
     <>
       {error && <p className="error">{error}</p>}
-      <table className="table" data-testid="members-table">
+      <ScrollableTable label={t('Members')} data-testid="members-table">
         <thead>
           <tr>
             <th>{t('Member')}</th>
@@ -243,7 +244,7 @@ function MembersTable({ readOnly }: { readOnly: boolean }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </ScrollableTable>
     </>
   );
 }
@@ -266,7 +267,7 @@ function InvitationsTable({ readOnly }: { readOnly: boolean }) {
     <>
       <h3>{t('Invited, not signed in yet')}</h3>
       {error && <p className="error">{error}</p>}
-      <table className="table" data-testid="invitations-table">
+      <ScrollableTable label={t('Invited, not signed in yet')} data-testid="invitations-table">
         <thead>
           <tr>
             <th>{t('Email')}</th>
@@ -295,7 +296,7 @@ function InvitationsTable({ readOnly }: { readOnly: boolean }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </ScrollableTable>
     </>
   );
 }

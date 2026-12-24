@@ -361,6 +361,7 @@ input[type='file']::file-selector-button:hover {
 }
 .form label {
   display: grid;
+  min-width: 0;
   gap: 5px;
   font-weight: 600;
   font-size: 0.9rem;
@@ -375,11 +376,12 @@ input[type='file']::file-selector-button:hover {
 .form label > input,
 .form label > select,
 .form label > textarea {
+  min-width: 0;
   font-size: 1rem;
   font-weight: 400;
 }
 /* A select is a pixel shorter than a text input by default; side by side, fields must agree. */
-.form label > input,
+.form label > input:not([type='checkbox'], [type='radio']),
 .form label > select {
   min-height: calc(1.45em + 16px);
 }
@@ -1006,10 +1008,10 @@ button.app-version:focus-visible {
 .section-head-title > p {
   margin: 0;
 }
-.section-head:has(.confirm) {
+.section-head:has(> .page-controls > .confirm) {
   flex-wrap: wrap;
 }
-.section-head:has(.confirm) > .page-controls {
+.section-head > .page-controls:has(> .confirm) {
   flex-basis: 100%;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -1440,10 +1442,13 @@ ul.persona-list {
   background: var(--ok);
 }
 
+.table-scroll {
+  overflow-x: auto;
+  margin-bottom: 16px;
+}
 .table {
   width: 100%;
   border-collapse: collapse;
-  margin-bottom: 16px;
 }
 /* A short list inside a table cell, such as someone's projects on the Administration page. */
 .plain-list {
@@ -1493,7 +1498,7 @@ ul.card-list {
   gap: 14px;
 }
 ul.project-grid {
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
 }
 .card-list li {
   position: relative;
@@ -2865,6 +2870,7 @@ a.button:hover {
 }
 fieldset.choices {
   display: grid;
+  min-width: 0;
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -2997,6 +3003,16 @@ fieldset.choices input {
 .label-row .menu-check {
   flex: 1;
   min-width: 0;
+  gap: 8px;
+}
+.label-row input[type='checkbox'] {
+  flex: none;
+  margin: 0;
+}
+.label-row .label-chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
 }
 .label-row .link {
   font-size: 12px;
@@ -3015,11 +3031,13 @@ fieldset.choices input {
 }
 .swatches {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   gap: 6px;
 }
-.swatch {
-  width: 22px;
-  height: 22px;
+.label-swatch {
+  width: 24px;
+  height: 24px;
   min-height: 0;
   padding: 0;
   border: 2px solid transparent;
@@ -3027,7 +3045,11 @@ fieldset.choices input {
   background: var(--label);
   box-shadow: none;
 }
-.swatch[aria-checked='true'] {
+button.label-swatch:hover {
+  background: var(--label);
+  filter: brightness(1.15);
+}
+.label-swatch[aria-checked='true'] {
   border-color: var(--surface);
   box-shadow: 0 0 0 2px var(--label);
 }
@@ -3493,7 +3515,7 @@ html.modal-open {
 .detail-resources .form {
   max-width: 100%;
 }
-.detail-resources input,
+.detail-resources input:not([type='checkbox'], [type='radio']),
 .detail-resources select {
   width: 100%;
   min-width: 0;
@@ -3507,9 +3529,6 @@ html.modal-open {
     border-left: 0;
     padding-left: 0;
     grid-template-columns: 1fr 1fr;
-  }
-  .task-properties label {
-    min-width: 0;
   }
   .detail-bottom {
     grid-template-columns: minmax(0, 1fr);
@@ -3929,7 +3948,7 @@ html.modal-open {
 }
 .overview-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 0 20px;
 }
 .progress-rows {
@@ -4087,7 +4106,7 @@ html.modal-open {
   color: var(--accent);
   font-size: 0.9rem;
 }
-.map-table .table {
+.map-table .table-scroll {
   margin-top: 10px;
 }
 .table .number {
