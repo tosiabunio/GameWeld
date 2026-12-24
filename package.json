@@ -17,7 +17,7 @@
     "format": "prettier --write .",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json",
     "build": "npm run build -w apps/web",
-    "test:unit": "node --test scripts/version-main.test.mjs && vitest run --project domain --project web",
+    "test:unit": "node --test scripts/*.test.mjs && vitest run --project domain --project web",
     "test:integration": "vitest run --project api",
     "test:e2e": "node scripts/test-e2e.mjs",
     "test:smoke": "playwright test --config=smoke/playwright.config.ts",

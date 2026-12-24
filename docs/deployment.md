@@ -319,6 +319,12 @@ HTTP 200, the GameWeld heading, a visible version button in the viewport and a s
 loaded from the API. The button text must match `v` followed by the version in the deployed
 commit's root `package.json`. The tests never sign in or modify project data.
 
+Each browser clicks the version button, reads the latest PR in English and switches the open
+dialog to Polish. In both languages it checks the release version, the PR link, the title
+and the full visible description against the deployed commit's `changelog.json`. The comparison
+uses the text readers see after Markdown formatting. A missing description or the same text
+in both languages fails the check, even when the interface labels change correctly.
+
 Dokploy may briefly serve the previous image or return an error. Each browser retries the full
 navigation for up to two minutes. If a browser still fails, the workflow fails and the other
 browsers finish. Download its artifact, such as `smoke-report-webkit`, within seven days to
