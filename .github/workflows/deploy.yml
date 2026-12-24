@@ -10,6 +10,9 @@ on:
       playwright_image:
         required: true
         type: string
+      smoke_timeout_minutes:
+        required: true
+        type: number
     secrets:
       DEPLOY_SSH_KEY:
         required: false
@@ -74,12 +77,14 @@ jobs:
       options: --init --shm-size=1g
     permissions:
       contents: read
-    timeout-minutes: 10
+    timeout-minutes: ${{ inputs.smoke_timeout_minutes }}
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
     steps:
+      - name: Record start of browser job steps
+        run: echo "BROWSER_STEPS_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.release_sha }}
@@ -90,9 +95,12 @@ jobs:
           cache: npm
       - run: npm ci --workspaces=false --ignore-scripts
       - run: npm run test:smoke -- --project=${{ matrix.browser }}
+        shell: bash scripts/browser-step.sh {0}
         # Firefox requires HOME to belong to the browser user. Actions mounts /github/home as pwuser.
         env:
           HOME: /root
+          BROWSER_NAME: ${{ matrix.browser }}
+          TIMEOUT_MINUTES: ${{ inputs.smoke_timeout_minutes }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

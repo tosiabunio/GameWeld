@@ -317,6 +317,28 @@ deploy script with `restrict`, so it has no shell, no tunnels, and no forwarding
 calls Dokploy's local API, so the panel stays off the internet. The `deploy` user has no password
 and no sudo.
 
+### Browser test durations
+
+Open the **Summary** tab of a CI run to see **Browser test durations**. Each row links to
+one browser job. The **Test step** column measures the command that runs the suite. For
+visual tests, `make visual` includes the Docker build. **Full job** also counts container
+initialization, setup and cleanup. Time spent waiting for a runner is excluded.
+
+| Suite | Job limit | Warning at 80% |
+| --- | ---: | ---: |
+| E2E | 20 min | 16 min |
+| Visual | 15 min | 12 min |
+| Smoke | 10 min | 8 min |
+
+During a test command, a timer warns in the job log once the time since the first workflow
+step reaches 80% of the limit. The timer starts measuring after container initialization.
+The final report uses GitHub's full job timestamps and flags slow jobs even if setup failed
+before the tests started. Warnings leave test results and deployment decisions unchanged.
+
+The report covers the current run attempt only. A dash means timing data was unavailable
+or the step was skipped. Pull requests normally show `not run` for smoke because only
+successful deployments trigger production checks.
+
 ### Post-deployment smoke tests
 
 Each browser runs two independent scenarios against [gameweld.eu](https://gameweld.eu/).
