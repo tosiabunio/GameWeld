@@ -928,6 +928,13 @@ button.app-version:focus-visible {
   }
 }
 @media (max-width: 350px) {
+  /* Leave room for wider system fonts without shrinking the touch targets. */
+  .topbar {
+    padding-inline: 4px;
+  }
+  .topbar .brand {
+    font-size: 13px;
+  }
   .user {
     gap: 2px;
   }
