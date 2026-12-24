@@ -3,6 +3,25 @@ import { expect, test } from '@playwright/test';
 // A browser that asks for Polish gets the interface in Polish, without being told to.
 test.use({ locale: 'pl-PL' });
 
+test('a guest can override the browser language before signing in with a provider', async ({
+  page,
+}) => {
+  await page.route('**/api/auth/providers', (route) =>
+    route.fulfill({
+      json: { oidc: [{ id: 'google', label: 'Google' }], mock: { enabled: false, personas: [] } },
+    }),
+  );
+  await page.goto('/');
+  await expect(page.getByTestId('sign-in-google')).toHaveText('Zaloguj się przez: Google');
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByTestId('sign-in-google')).toHaveText('Sign in with Google');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.getByRole('button', { name: /Changelog/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Changelog' }).locator('h3').first()).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('the interface is in Polish for a Polish browser, and English again on request', async ({
   page,
 }) => {

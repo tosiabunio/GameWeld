@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrandLink, SOURCE_URL } from '../components/Brand.tsx';
-import { lang, LANGUAGES, setLang, t, type Lang } from '../i18n/index.ts';
+import { LanguageSwitcher } from '../components/LanguageSwitcher.tsx';
+import { lang, t, type Lang } from '../i18n/index.ts';
 
 const RichTextMarkdown = lazy(() => import('../components/RichTextMarkdown.tsx'));
 
@@ -36,19 +37,7 @@ export function MethodPage() {
     <div className="method-page">
       <header className="method-head">
         <BrandLink />
-        <nav className="method-langs" aria-label={t('Language')}>
-          {(Object.keys(LANGUAGES) as Lang[]).map((l) =>
-            l === lang ? (
-              <span key={l} aria-current="true">
-                {LANGUAGES[l]}
-              </span>
-            ) : (
-              <button key={l} type="button" className="link" lang={l} onClick={() => setLang(l)}>
-                {LANGUAGES[l]}
-              </button>
-            ),
-          )}
-        </nav>
+        <LanguageSwitcher />
       </header>
       <main className="method" lang={lang}>
         {text === null ? (
