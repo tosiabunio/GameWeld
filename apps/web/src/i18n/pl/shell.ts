@@ -125,8 +125,9 @@ export const texts: Record<string, string> = {
   'Upload a picture': 'Prześlij zdjęcie',
   'Change the circle': 'Zmień kadr',
   'Remove picture': 'Usuń zdjęcie',
-  'The language changes immediately. This browser remembers your choice.':
-    'Język zmienia się od razu. Ta przeglądarka zapamięta Twój wybór.',
+  'Automatic (browser language)': 'Automatycznie (język przeglądarki)',
+  'Choose Automatic to follow your browser again. This clears your saved language.':
+    'Wybierz „Automatycznie”, aby usunąć zapisany wybór i znów używać języka przeglądarki.',
 
   // API tokens, in the profile
   'API tokens': 'Tokeny API',

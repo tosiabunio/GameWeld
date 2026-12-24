@@ -2,6 +2,7 @@ import {
   createContext,
   createElement,
   Fragment,
+  useEffect,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
@@ -21,7 +22,7 @@ function isLanguage(code: string | null): code is Lang {
   return code !== null && Object.hasOwn(LANGUAGES, code);
 }
 
-function initial(): Lang {
+function initial(): Lang | 'auto' {
   try {
     const saved = localStorage.getItem(KEY);
     if (isLanguage(saved)) return saved;
@@ -29,6 +30,10 @@ function initial(): Lang {
     // Browser preferences still apply when storage is blocked.
   }
 
+  return 'auto';
+}
+
+function browserLanguage(): Lang {
   const preferences = navigator.languages?.length ? navigator.languages : [navigator.language];
   for (const tag of preferences) {
     try {
@@ -45,11 +50,19 @@ interface Locale {
   lang: Lang;
   t: typeof t;
   setLang: (next: Lang) => void;
+  // Only the app follows the browser. The changelog has its own temporary choice.
+  browser?: { active: boolean; select: () => void };
   pending?: Lang;
   error?: string;
 }
 
-let locale: Locale = { lang: 'en', t, setLang };
+function appLocale(lang: Lang, automatic: boolean): Locale {
+  return { lang, t, setLang, browser: { active: automatic, select: () => setLang('auto') } };
+}
+
+// Keep the last working language and mode while a new dictionary is loading.
+let applied = appLocale('en', true);
+let locale = applied;
 let polish: { texts: Record<string, string>; plurals: Record<string, PluralForms> } | undefined;
 const listeners = new Set<() => void>();
 
@@ -65,6 +78,14 @@ function subscribe(notify: () => void) {
  */
 export const LocaleContext = createContext<Locale>(locale);
 export function useAppLocale() {
+  useEffect(() => {
+    function followBrowser() {
+      // If the user just selected Auto during a download, finish clearing the override.
+      if (locale.browser?.active) void setLang('auto', applied.browser?.active === false);
+    }
+    window.addEventListener('languagechange', followBrowser);
+    return () => window.removeEventListener('languagechange', followBrowser);
+  }, []);
   return useSyncExternalStore(subscribe, () => locale);
 }
 
@@ -75,29 +96,34 @@ function publish(next: Locale) {
 }
 
 export function loadLanguage() {
-  // Follow browser preferences on each visit until the viewer makes a choice.
-  return setLang(initial(), false);
+  const choice = initial();
+  // Keep Auto available even if a saved dictionary fails to load on startup.
+  applied = appLocale('en', choice === 'auto');
+  return setLang(choice, false);
 }
 
-async function setLang(next: Lang, remember = true) {
+async function setLang(choice: Lang | 'auto', remember = true) {
+  const automatic = choice === 'auto';
+  const next = automatic ? browserLanguage() : choice;
   // Keep the current language until the dictionary is ready. A second choice
   // (even switching back to English) supersedes a slow download.
   if (next === 'pl' && !polish) {
-    const loading = { lang: locale.lang, pending: next, t, setLang };
+    const loading = { ...appLocale(applied.lang, automatic), pending: next };
     publish(loading);
     try {
       polish = await import('./pl/index.ts');
     } catch {
-      if (locale === loading)
-        publish({ lang: locale.lang, t, setLang, error: 'Could not load Polish.' });
+      if (locale === loading) publish({ ...applied, error: 'Could not load Polish.' });
       return;
     }
     if (locale !== loading) return;
   }
-  publish({ lang: next, t, setLang });
+  applied = appLocale(next, automatic);
+  publish(applied);
   if (!remember) return;
   try {
-    localStorage.setItem(KEY, next);
+    if (automatic) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, next);
   } catch {
     // The choice still works for the open page if storage is unavailable.
   }

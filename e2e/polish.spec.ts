@@ -132,7 +132,13 @@ test('the open page can change language even when browser storage is blocked', a
   const original = await page.evaluateHandle(() => document);
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in as' })).toBeVisible();
+  await page.getByRole('button', { name: 'Automatic (browser language)' }).click();
+  await expect(page.getByRole('heading', { name: 'Zaloguj się jako' })).toBeVisible();
   await page.getByRole('button', { name: 'Polski' }).click();
+  await expect(page.getByRole('button', { name: /^Auto/ })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
   await expect(page.getByRole('heading', { name: 'Zaloguj się jako' })).toBeVisible();
   expect(await original.evaluate((doc) => doc === document)).toBe(true);
 });

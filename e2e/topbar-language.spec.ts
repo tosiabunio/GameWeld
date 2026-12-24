@@ -34,6 +34,7 @@ test('the top bar switches the whole page in place and shares the profile prefer
   // The changelog's independent choice must not affect the top bar or the profile.
   await bar.getByRole('button', { name: /Historia zmian/ }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: /^Auto/ })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'English' }).click();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(polish).toHaveAttribute('aria-current', 'true');
@@ -52,6 +53,31 @@ test('the top bar switches the whole page in place and shares the profile prefer
   await expect(page.getByTestId('lane-done').locator('h3')).toContainText('Done');
 });
 
+test('restoring the browser language in the profile keeps the profile and draft open', async ({
+  page,
+}) => {
+  await signIn(page, 'director');
+  await page.getByRole('link', { name: 'Demo project' }).click();
+  const draft = page.getByTestId('lane-must').locator('.add-item input');
+  await draft.fill('Keep this draft');
+  const original = await draft.elementHandle();
+  const bar = page.getByRole('banner');
+  await bar.getByRole('button', { name: 'Polski' }).click();
+  await page.getByTestId('current-user').click();
+  const dialog = page.getByRole('dialog');
+  const language = dialog.getByRole('combobox', { name: /Język|Language/ });
+  await expect(language).toHaveValue('pl');
+  await language.selectOption({ label: 'Automatycznie (język przeglądarki)' });
+  await expect(language).toHaveValue('auto');
+  await expect(dialog).toHaveAccessibleName('Your profile');
+  await dialog.getByRole('button', { name: 'Close profile' }).click();
+  await expect(bar.getByRole('button', { name: /^Auto/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('gameweld:lang'))).toBeNull();
+  await expect(draft).toHaveValue('Keep this draft');
+  await expect(draft).toHaveAttribute('placeholder', 'New backlog item');
+  expect(await original.evaluate((el) => el.isConnected)).toBe(true);
+});
+
 test('the language controls fit beside the project and user controls on narrow screens', async ({
   page,
 }) => {
@@ -59,13 +85,16 @@ test('the language controls fit beside the project and user controls on narrow s
   await page.getByRole('link', { name: 'Demo project' }).click();
   await expect(page.getByTestId('backlog')).toBeVisible();
   const bar = page.getByRole('banner');
-  for (const width of [1440, 1280, 1121, 1024, 820, 561, 390, 320]) {
+  for (const width of [1440, 1280, 1121, 1024, 820, 561, 390, 375, 320]) {
     await page.setViewportSize({ width, height: 800 });
     const fits = await bar.evaluate((el) => {
       const buttons = el.querySelectorAll(
         '.brand a, .app-version, .user > button, .language-switch button',
       );
+      const brand = el.querySelector('.brand')!.getBoundingClientRect();
+      const languages = el.querySelector('.language-switch')!.getBoundingClientRect();
       return (
+        languages.top < brand.bottom &&
         el.scrollWidth <= window.innerWidth &&
         [...buttons].every((button) => {
           const { left, top, width, height, right } = button.getBoundingClientRect();
