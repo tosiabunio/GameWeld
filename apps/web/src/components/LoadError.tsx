@@ -1,4 +1,5 @@
-import { t } from '../i18n/index.ts';
+import { useContext } from 'react';
+import { LocaleContext } from '../i18n/index.ts';
 
 /**
  * What stands where data should be when it could not be loaded: what failed, and a way to try
@@ -13,6 +14,7 @@ export function LoadError({
   retry: () => void;
   small?: boolean;
 }) {
+  const { t } = useContext(LocaleContext);
   return (
     <p className={small ? 'error small' : 'error'} role="alert">
       {message}{' '}

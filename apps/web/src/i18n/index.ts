@@ -1,4 +1,4 @@
-import { createElement, Fragment, type ReactNode } from 'react';
+import { createContext, createElement, Fragment, type ReactNode } from 'react';
 
 /**
  * The interface's language. English is the source: every text in the code is English, and is
@@ -66,6 +66,9 @@ export function t(text: string, vars?: Record<string, string | number>, context?
   const own = context ? dictionary[`${text} [${context}]`] : undefined;
   return fill(own ?? dictionary[text] ?? text, vars);
 }
+
+/** Components inside the changelog can use its language without changing the page. */
+export const LocaleContext = createContext({ lang, t, setLang });
 
 /**
  * A text with elements inside it. The parts to wrap are numbered in the text,

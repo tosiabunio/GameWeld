@@ -240,7 +240,11 @@ can become `latest`. For a local build, pull the version commit before rebuildin
 Choose English or Polski next to the version on the sign-in page, then click the version
 to read the public changelog. The browser remembers the choice for the Method page and
 the signed-in app too. The version in the header opens the same changelog.
-The browser loads the history bundled with that version when the dialog opens.
+
+The changelog opens in the interface language. Use the language switch in the dialog
+header to change the notes, dates and controls in place. This choice lasts until you
+close the dialog and leaves your saved language alone. Both languages are available
+once the history has loaded.
 
 Write the PR title and the `## Changes` section for users. Markdown lists and links work.
 The job also recognises `## Changelog`, `## Release notes`, `## Zmiany` and `## Historia zmian`.
