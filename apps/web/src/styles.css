@@ -3739,7 +3739,7 @@ html.modal-open {
 @media (max-width: 360px) {
   /* Leave room for the full automatic language option in Polish. */
   .profile-modal > .panel {
-    padding-inline: 16px;
+    padding-inline: 12px;
   }
 }
 .user button.me {

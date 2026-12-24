@@ -1,4 +1,4 @@
-# Keep the Linux Chromium build and fonts identical for recording and comparison.
+# Keep the Linux browser builds and fonts identical for recording and comparison.
 FROM mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
 WORKDIR /app
 COPY package.json package-lock.json ./

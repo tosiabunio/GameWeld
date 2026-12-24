@@ -12,8 +12,8 @@ async function tableFits(table: Locator) {
     el.scrollLeft = el.scrollWidth;
     return { distance: el.scrollLeft, width: el.clientWidth, total: el.scrollWidth };
   });
-  expect(distance).toBe(total - width);
-  // Chromium rounds the scroll position to integer pixels.
+  // Firefox reports fractional scrollLeft even though the two widths are integers.
+  expect(Math.abs(distance - (total - width))).toBeLessThan(1);
   const right = (el: Locator) => el.evaluate((e) => e.getBoundingClientRect().right);
   const edge = await right(frame);
   expect(edge).toBeLessThanOrEqual(table.page().viewportSize()!.width);
