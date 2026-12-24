@@ -4,7 +4,30 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { versionMain } from './version-main.mjs';
+import { releaseNotes, versionMain as runVersion } from './version-main.mjs';
+
+const versionMain = (cwd, sha, pulls = []) => runVersion(cwd, sha, () => pulls);
+const pull = (sha, pr, body = 'Updated the board.') => ({
+  sha,
+  pr,
+  mergedAt: '2026-12-24T00:30:46Z',
+  title: `Change ${pr}`,
+  body,
+});
+
+test('publication extracts Markdown changes, ignores hidden notes and omits verification', () => {
+  assert.equal(
+    releaseNotes('Intro\r\n## Changes\r\n- **Fixed** a bug.\r\n\r\n## Verification\r\nTests'),
+    '- **Fixed** a bug.',
+  );
+  assert.equal(releaseNotes('## Zmiany\n<!-- internal -->\nOpis.\n## Testy\nOK'), 'Opis.');
+  assert.equal(
+    releaseNotes('Ordinary description\n\n## Test plan\nRun CI'),
+    'Ordinary description',
+  );
+  assert.equal(releaseNotes(null), '');
+  assert.equal(releaseNotes('<!-- hidden -->'), '');
+});
 
 // Each push goes to a private, local bare repository. Only GitHub's PR metadata is simulated.
 function fixture(t) {
@@ -25,6 +48,7 @@ function fixture(t) {
   const version = '1.0.123';
   write('package.json', { name: 'gameweld', version });
   write('package-lock.json', { version, packages: { '': { version }, web: { version: '0.0.0' } } });
+  write('changelog.json', [{ version, ...pull('previous', 13) }]);
   git('add', '.');
   git('commit', '-qm', 'Initial version');
 
@@ -45,24 +69,35 @@ function fixture(t) {
     assert.equal(lock.version, expected);
     assert.equal(lock.packages[''].version, expected);
     assert.equal(lock.packages.web.version, '0.0.0');
+    assert.equal(read('changelog.json')[0].version, expected);
   }
   return { cwd, git, merge, push, check, read, write };
 }
 
 test('one patch per merge, starting at 1.0.124, even when the workflow is rerun', (t) => {
-  const { cwd, git, merge, push, check } = fixture(t);
+  const { cwd, git, merge, push, check, read } = fixture(t);
   merge('first');
   const first = push();
-  const published = versionMain(cwd, first);
+  const pr = pull(first, 14, 'A list\n\n- `one`\n- "two"');
+  const published = versionMain(cwd, first, [pr]);
   check(published, '1.0.124');
   assert.equal(git('rev-parse', 'HEAD^'), first);
-  assert.equal(git('diff', '--name-only', first, published), 'package-lock.json\npackage.json');
+  assert.equal(
+    git('diff', '--name-only', first, published),
+    'changelog.json\npackage-lock.json\npackage.json',
+  );
+  assert.deepEqual(read('changelog.json')[0], { version: '1.0.124', ...pr });
   assert.equal(versionMain(cwd, published), published);
   git('switch', '-q', '--detach', first);
-  assert.equal(versionMain(cwd, first), published);
+  assert.equal(versionMain(cwd, first, [pull(first, 14, 'Edited later')]), published);
   git('switch', '-q', 'main');
   merge('second');
   check(versionMain(cwd, push()), '1.0.125');
+  const history = read('changelog.json');
+  assert.equal(history.length, 3);
+  assert.equal(history[0].pr, null);
+  assert.equal(history[0].title, 'Merge branch');
+  assert.deepEqual(history[1], { version: '1.0.124', ...pr });
 });
 
 test('direct pushes keep the version, a squash and a multi-commit rebase each count once', (t) => {
@@ -70,20 +105,19 @@ test('direct pushes keep the version, a squash and a multi-commit rebase each co
   write('package.json', { ...read('package.json'), description: 'Unrelated edit' });
   git('commit', '-qam', 'Direct push');
   const direct = push();
-  assert.equal(
-    versionMain(cwd, direct, () => new Set()),
-    direct,
-  );
+  assert.equal(versionMain(cwd, direct), direct);
   check(direct, '1.0.123');
   git('commit', '-qm', 'Squashed PR', '--allow-empty');
   const squash = git('rev-parse', 'HEAD');
   git('commit', '-qm', 'Rebased commit 1', '--allow-empty');
   git('commit', '-qm', 'Rebased commit 2', '--allow-empty');
   const rebase = push();
-  check(
-    versionMain(cwd, rebase, () => new Set([squash, rebase])),
-    '1.0.125',
-  );
+  const pulls = [pull(squash, 14), pull(rebase, 15, '')];
+  check(versionMain(cwd, rebase, pulls), '1.0.125');
+  assert.deepEqual(read('changelog.json').slice(0, 2), [
+    { version: '1.0.125', ...pulls[1] },
+    { version: '1.0.124', ...pulls[0] },
+  ]);
 });
 
 test('a newer push supersedes the old one and accounts for both pending merges', (t) => {
@@ -114,6 +148,6 @@ test('inconsistent version fields stop publication', (t) => {
   git('commit', '-qam', 'Outdated lockfile');
   merge('feature');
   const sha = push();
-  assert.throws(() => versionMain(cwd, sha, () => new Set()), /matching major.minor.patch/);
+  assert.throws(() => versionMain(cwd, sha), /matching major.minor.patch/);
   assert.equal(git('rev-parse', 'origin/main'), sha);
 });

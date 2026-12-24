@@ -1,0 +1,18 @@
+[
+  {
+    "version": "1.0.124",
+    "sha": "e3b78feb488994d466e14e8cf6c5eea5b02d11c9",
+    "mergedAt": "2026-12-24T00:30:46Z",
+    "pr": 14,
+    "title": "Increment the GameWeld patch version on each merge into main",
+    "body": "- Count merges on main since the last version change. Use merged PR metadata for squash and rebase.\n- Record the patch version in the root package.json and package-lock.json with a dedicated GitHub Actions job. The first merge should take 1.0.123 to 1.0.124.\n- Test, build, and deploy the same version commit. Reuse it on a retry and skip deployment if main has advanced."
+  },
+  {
+    "version": "1.0.123",
+    "sha": "c08c2a106cabf095cfc07f8bad609a76c7d66ec0",
+    "mergedAt": "2026-12-24T00:04:41Z",
+    "pr": 13,
+    "title": "Show GameWeld version 1.0.123 on sign-in and in the header",
+    "body": "- Show v1.0.123 on the sign-in page, in the signed-in header and on the public method page.\n- Read the version from the root package.json at build time and document how to bump it.\n- Allow the header controls to wrap on narrow screens so they stay clear of the version and project settings."
+  }
+]

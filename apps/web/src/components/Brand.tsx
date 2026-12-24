@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { t } from '../i18n/index.ts';
+import { ChangelogDialog } from './ChangelogDialog.tsx';
 
 /** Where GameWeld's source lives: it is open source (MIT). */
 export const SOURCE_URL = 'https://github.com/tosiabunio/GameWeld';
@@ -7,18 +9,46 @@ export const SOURCE_URL = 'https://github.com/tosiabunio/GameWeld';
 declare const __APP_VERSION__: string;
 
 export function AppVersion() {
-  return <small className="app-version">v{__APP_VERSION__}</small>;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="app-version"
+        title={t('Changelog')}
+        aria-label={`v${__APP_VERSION__} – ${t('Changelog')}`}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        v{__APP_VERSION__}
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2 2.5V6h3.5M2.3 6a6 6 0 1 1 0 4M8 4.5V8l2 1.5" />
+        </svg>
+      </button>
+      {open && <ChangelogDialog sourceUrl={SOURCE_URL} onClose={() => setOpen(false)} />}
+    </>
+  );
 }
 
 export function BrandLink() {
   return (
-    <Link to="/" className="brand-link">
-      <Logo size={28} />
-      <span>
+    <div className="brand-home">
+      <Link to="/" className="brand-link">
+        <Logo size={28} />
         GameWeld
-        <AppVersion />
-      </span>
-    </Link>
+      </Link>
+      <AppVersion />
+    </div>
   );
 }
 

@@ -229,10 +229,26 @@ rebase merges. A PR with several commits counts once. Direct commits, PR checks 
 do not increment the version. If two merges arrive before the first bump lands, the newer
 run accounts for both.
 
-The job needs permission to push the two root manifests to `main` with `GITHUB_TOKEN`.
+The job needs permission to read pull requests and push the two root manifests and
+`changelog.json` to `main` with `GITHUB_TOKEN`.
 The same workflow checks, builds and deploys that version commit. A failed build keeps its
 number, so rerunning it retries the same version. Only a build still at the tip of `main`
 can become `latest`. For a local build, pull the version commit before rebuilding.
+
+### Changelog
+
+Click the version on the sign-in page or in the header to read the changelog. It is public.
+The browser loads the history bundled with that version when the dialog opens.
+
+Write the PR title and the `## Changes` section for users. Markdown lists and links work.
+The job also recognises `## Changelog`, `## Release notes`, `## Zmiany` and `## Historia zmian`.
+Put testing details under a separate `## Verification` heading. Without a changes heading,
+the description before the verification section is public. HTML comments are omitted.
+An empty description leaves the title, date and PR link. A merge made outside GitHub uses
+the merge commit subject.
+
+Each release records the text in its original language, together with the version and merge
+date. A retry reuses this snapshot, so editing a PR later leaves published history intact.
 
 ## Continuous deployment
 
