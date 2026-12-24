@@ -33,11 +33,20 @@ Run `make up` again after any code change to see it live. Data you entered by ha
 
 Run `make visual` to reproduce the `visual` job that runs on pull requests and on `main` before deployment. Docker builds the app from the working tree and starts a temporary database with sample data. The tests use Chromium in the same Linux AMD64 image on every machine. The first run downloads that image. No local database or sign-in is needed.
 
-Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 850** in English and Polish, each in light and dark mode. It compares the overview, Workboard, task label picker, Trello import form and administration table. It also checks for overflow, unreachable columns and menus that close or shift as content loads. The release button keeps its space during capture, but its changing version is hidden.
+Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 850** in English and Polish, each in light and dark mode. Each of the 16 combinations has 21 reference images.
+
+| Area | Screenshots |
+|---|---|
+| Public pages | Sign-in, changelog and the opening section of the method |
+| Account and projects | Project list, new project form, profile, notifications and quick open results |
+| Planning and tasks | Backlog, Breakdown before and after selecting an item, task details, label picker, empty and populated My tasks, Workboard and overview |
+| Management | Project settings, Trello import, administration and the people table |
+
+The tests also check for clipped text, page overflow, unreachable columns and menus that move as content loads. The sign-in test verifies the real version before showing a fixed number for the screenshot. The rest of the site keeps the button's space but hides the number during capture. The public tests use a sample Google sign-in option, reset time and bilingual release notes. The populated My tasks view uses the demo Workboard cards in a browser-local response so the shared project stays unchanged.
 
 1. If a comparison fails, open `playwright-report/visual/index.html`. In GitHub Actions, download and extract the `visual-regression-report` artifact within seven days. The report includes the expected image, the actual image and the highlighted differences. For a failed layout assertion, inspect the screenshot and trace.
-2. Reproduce a single failure with `make visual VISUAL_ARGS="--project=320x640-pl-dark -g labels"`. Leave out the filter to check all combinations.
-3. If the change is intentional, use `make visual-update VISUAL_ARGS="--project=320x640-pl-dark -g labels"` to record just that case. Review the changed PNGs in `visual/baselines/`, run `make visual` again and include the reviewed files in the pull request. The comparison command mounts the baselines read-only and fails on missing images.
+2. Reproduce a single failure with `make visual VISUAL_ARGS="--project=320x640-pl-dark -g profile"`. To run all variants in a single file, use `make visual VISUAL_ARGS="views.spec.ts"` or `make visual VISUAL_ARGS="layout.spec.ts"`.
+3. If the change is intentional, use `make visual-update VISUAL_ARGS="--project=320x640-pl-dark -g profile"` to record just that case. Review the changed PNGs in `visual/baselines/`, run `make visual` again and include the reviewed files in the pull request. The comparison command mounts the baselines read-only and fails on missing images.
 
 When upgrading Playwright, keep the image tag and digest in `visual/Dockerfile` aligned with the version in `package-lock.json`. Use an unfiltered `make visual-update` only when you intend to review the whole set.
 

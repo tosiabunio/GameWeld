@@ -3736,6 +3736,12 @@ html.modal-open {
     padding: 10px 8px 10px 16px;
   }
 }
+@media (max-width: 360px) {
+  /* Leave room for the full automatic language option in Polish. */
+  .profile-modal > .panel {
+    padding-inline: 16px;
+  }
+}
 .user button.me {
   border: 0;
   background: transparent;

@@ -1,4 +1,4 @@
-/* Keep the release button's footprint, without comparing a new version on every merge. */
-.app-version {
+/* The sign-in test supplies a fixed release. Elsewhere keep only the button's footprint. */
+.brand-home .app-version {
   visibility: hidden !important;
 }
