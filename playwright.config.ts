@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import path from 'node:path';
 
+export const browsers = ['chromium', 'firefox', 'webkit'] as const;
 const port = 3100;
 const databaseUrl =
   process.env.TEST_DATABASE_URL ?? 'postgres://gameweld:gameweld@localhost:5433/gameweld_test';
@@ -9,12 +10,18 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: false,
   workers: 1,
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  reporter: process.env.CI
+    ? [['github'], ['html', { open: 'never', outputFolder: 'playwright-report/e2e' }]]
+    : 'list',
   use: {
     baseURL: `http://localhost:${port}`,
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: browsers.map((browserName) => ({
+    name: browserName,
+    outputDir: `test-results/e2e/${browserName}`,
+    use: { browserName },
+  })),
   webServer: {
     cwd: import.meta.dirname,
     command: 'npm run start -w apps/api',

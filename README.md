@@ -123,7 +123,7 @@ Dockerfile         Application image (API plus built client), with its entrypoin
 
 Bug reports and ideas are welcome as [GitHub issues](https://github.com/tosiabunio/GameWeld/issues). If you tried the demo, say which project and persona you used. Before a pull request larger than a fix, open an issue first. The rules GameWeld enforces come from the [specification](docs/gameweld-production-specification-v0.2.md), and a change to them belongs there too.
 
-`make test` runs the unit, integration, and browser tests. Every pull request also runs `npm run lint`, `npm run typecheck` and [visual regression tests](docs/running-locally.md#visual-regression-tests) (`make visual`).
+`make test` runs the unit and integration tests, then the same [end-to-end scenarios](docs/running-locally.md#end-to-end-tests) in Chromium, Firefox and WebKit. Every pull request also runs `npm run lint`, `npm run typecheck` and [visual regression tests](docs/running-locally.md#visual-regression-tests) (`make visual`).
 
 ## License
 
