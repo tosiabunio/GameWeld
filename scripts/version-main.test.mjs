@@ -4,9 +4,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { translateChangelog } from './translate-changelog.mjs';
 import { releaseNotes, versionMain as runVersion } from './version-main.mjs';
 
-const versionMain = (cwd, sha, pulls = []) => runVersion(cwd, sha, () => pulls);
+const versionMain = (cwd, sha, pulls = [], translate = () => []) =>
+  runVersion(cwd, sha, () => pulls, translate);
 const pull = (sha, pr, body = 'Updated the board.') => ({
   sha,
   pr,
@@ -27,6 +29,58 @@ test('publication extracts Markdown changes, ignores hidden notes and omits veri
   );
   assert.equal(releaseNotes(null), '');
   assert.equal(releaseNotes('<!-- hidden -->'), '');
+});
+
+test('translation batches English and Polish independently for titles and notes', async () => {
+  const entries = [
+    { title: 'Open your projects', body: '- Nowe zadania są widoczne na tablicy.' },
+    { title: 'Dodaj nowy projekt', body: '' },
+    { title: 'GameWeld', body: '- Choose a project.' },
+  ];
+  const calls = [];
+  const translated = await translateChangelog(entries, (from, texts) => {
+    calls.push([from, texts]);
+    return texts.map((text) => text.toUpperCase());
+  });
+  assert.deepEqual(calls, [
+    ['en', ['Open your projects', 'Choose a project.']],
+    ['pl', ['Nowe zadania są widoczne na tablicy.', 'Dodaj nowy projekt']],
+  ]);
+  assert.deepEqual(translated, [
+    { pl: { title: 'OPEN YOUR PROJECTS' }, en: { body: '- NOWE ZADANIA SĄ WIDOCZNE NA TABLICY.' } },
+    { en: { title: 'DODAJ NOWY PROJEKT' } },
+    { pl: { body: '- CHOOSE A PROJECT.' } },
+  ]);
+});
+
+test('translation preserves Markdown, code, literal URLs, brand names and version numbers', async () => {
+  const body =
+    '- See **changes** for [this release](https://gameweld.eu/path?q=15).\n- Run `npm ci` on main.\n- https://gameweld.eu/\n\n```js\nconst flag = true;\n```';
+  const [result] = await translateChangelog(
+    [{ title: 'Update GameWeld to v1.0.125 in #15 with `npm ci` at https://gameweld.eu/', body }],
+    (from, texts) => {
+      assert.equal(from, 'en');
+      assert.doesNotMatch(texts.join(' '), /GameWeld|main|1\.0\.125|#15|npm ci|https:|flag/);
+      return texts.map((text) => text.toUpperCase());
+    },
+  );
+  assert.equal(
+    result.pl.title,
+    'UPDATE GameWeld TO v1.0.125 IN #15 WITH `npm ci` AT https://gameweld.eu/',
+  );
+  assert.match(
+    result.pl.body,
+    /- SEE \*\*CHANGES\*\* FOR \[THIS RELEASE\]\(https:\/\/gameweld\.eu\/path\?q=15\)/,
+  );
+  assert.ok(result.pl.body.includes('- RUN `npm ci` ON main.'));
+  assert.ok(result.pl.body.includes('https://gameweld.eu/'));
+  assert.ok(result.pl.body.includes('```js\nconst flag = true;\n```'));
+});
+
+test('a missing or duplicated version placeholder never changes a release number', async () => {
+  const entry = { title: 'Update to 1.0.125', body: 'Use version 1.0.125.' };
+  const result = await translateChangelog([entry], () => ['Aktualizacja', 'GW1001 GW1001']);
+  assert.deepEqual(result, [{}]);
 });
 
 // Each push goes to a private, local bare repository. Only GitHub's PR metadata is simulated.
@@ -150,4 +204,48 @@ test('inconsistent version fields stop publication', (t) => {
   const sha = push();
   assert.throws(() => versionMain(cwd, sha), /matching major.minor.patch/);
   assert.equal(git('rev-parse', 'origin/main'), sha);
+});
+
+test('failed translation publishes originals and the next merge fills gaps exactly once', (t) => {
+  const warning = t.mock.method(console, 'warn', () => {});
+  const { cwd, git, merge, push, read, check } = fixture(t);
+  merge('first');
+  const first = push();
+  const firstPull = pull(first, 14);
+  const failed = versionMain(cwd, first, [firstPull], () => {
+    throw new Error('model unavailable');
+  });
+  check(failed, '1.0.124');
+  assert.equal(warning.mock.callCount(), 1);
+  assert.deepEqual(read('changelog.json')[0], { version: '1.0.124', ...firstPull });
+  const calls = [];
+  function translate(items) {
+    calls.push(items);
+    return items.map(({ title }) => ({ pl: { title: 'PL ' + title } }));
+  }
+  git('switch', '-q', '--detach', first);
+  assert.equal(versionMain(cwd, first, [], translate), failed);
+  assert.equal(calls.length, 0);
+  git('switch', '-q', 'main');
+  merge('second');
+  const second = push();
+  const published = versionMain(cwd, second, [pull(second, 15)], translate);
+  check(published, '1.0.125');
+  assert.deepEqual(calls, [
+    [15, 14, 13].map((pr) => ({ title: `Change ${pr}`, body: 'Updated the board.' })),
+  ]);
+  const history = read('changelog.json');
+  assert.deepEqual(
+    history.map((entry) => entry.translations.pl.title),
+    ['PL Change 15', 'PL Change 14', 'PL Change 13'],
+  );
+  git('switch', '-q', '--detach', second);
+  assert.equal(versionMain(cwd, second, [], translate), published);
+  assert.equal(calls.length, 1);
+  git('switch', '-q', 'main');
+  merge('third');
+  const third = push();
+  check(versionMain(cwd, third, [pull(third, 16)], translate), '1.0.126');
+  assert.deepEqual(calls[1], [{ title: 'Change 16', body: 'Updated the board.' }]);
+  assert.deepEqual(read('changelog.json').slice(1), history);
 });

@@ -13,6 +13,8 @@ export const texts: Record<string, string> = {
   Changelog: 'Historia zmian',
   'Could not load the changelog.': 'Nie udało się wczytać historii zmian.',
   'Show older versions': 'Pokaż starsze wersje',
+  'Show original': 'Pokaż oryginał',
+  'Show translation': 'Pokaż tłumaczenie',
   'How GameWeld works: the method': 'Jak działa GameWeld: metoda',
   'Source code on GitHub': 'Kod źródłowy na GitHubie',
   'GameWeld is open source.': 'GameWeld jest otwartym oprogramowaniem.',

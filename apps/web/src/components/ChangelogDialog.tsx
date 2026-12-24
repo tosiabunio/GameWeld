@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { lang, t } from '../i18n/index.ts';
+import { lang, t, type Lang } from '../i18n/index.ts';
 import { LoadError } from './LoadError.tsx';
+import type RichTextMarkdown from './RichTextMarkdown.tsx';
+
+type ReleaseText = { title: string; body: string };
+type Release = ReleaseText & {
+  version: string;
+  mergedAt: string;
+  pr: number | null;
+  translations?: Partial<Record<Lang, Partial<ReleaseText>>>;
+};
 
 // Keep the growing history and the Markdown parser off the initial load.
 async function loadChangelog() {
@@ -9,7 +18,30 @@ async function loadChangelog() {
     import('../../../../changelog.json'),
     import('./RichTextMarkdown.tsx'),
   ]);
-  return { entries: history.default, Markdown: renderer.default };
+  const entries: Release[] = history.default;
+  return { entries, Markdown: renderer.default };
+}
+
+function ReleaseNotes({ entry, Markdown }: { entry: Release; Markdown: typeof RichTextMarkdown }) {
+  const [original, setOriginal] = useState(false);
+  const translation = entry.translations?.[lang];
+  const title = (!original && translation?.title) || entry.title;
+  const body = (!original && translation?.body) || entry.body;
+  return (
+    <>
+      <h3>{title}</h3>
+      {body && <Markdown text={body} />}
+      {(translation?.title || translation?.body) && (
+        <button
+          type="button"
+          className="quiet release-language"
+          onClick={() => setOriginal(!original)}
+        >
+          {original ? t('Show translation') : t('Show original')}
+        </button>
+      )}
+    </>
+  );
 }
 
 const pageSize = 10;
@@ -91,8 +123,7 @@ export function ChangelogDialog({
                       </a>
                     )}
                   </div>
-                  <h3>{entry.title}</h3>
-                  {entry.body && <content.Markdown text={entry.body} />}
+                  <ReleaseNotes entry={entry} Markdown={content.Markdown} />
                 </li>
               ))}
             </ol>

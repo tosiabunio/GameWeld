@@ -86,8 +86,37 @@ function pendingMerges(git, getMergedPulls) {
   });
 }
 
+// Run the model in a short-lived process without the workflow token. It only
+// receives the public text. A failed download must not block a release.
+function translateNotes(entries) {
+  const script = join(import.meta.dirname, 'translate-changelog.mjs');
+  const output = execFileSync(process.execPath, [script], {
+    env: {},
+    input: JSON.stringify(entries),
+    encoding: 'utf8',
+    timeout: 90000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return JSON.parse(output);
+}
+
+function localize(entries, translate) {
+  const pending = entries.filter((entry) => !entry.translations);
+  if (!pending.length) return;
+  try {
+    const results = translate(pending.map(({ title, body }) => ({ title, body })));
+    pending.forEach((entry, i) => {
+      entry.translations = results[i];
+    });
+  } catch {
+    console.warn(
+      '::warning::Changelog translation failed. Publishing originals and retrying on the next merge.',
+    );
+  }
+}
+
 /** Run in a full, clean checkout of the push. Only a fast-forward may update main. */
-export function versionMain(cwd, pushed, getMergedPulls = mergedPulls) {
+export function versionMain(cwd, pushed, getMergedPulls = mergedPulls, translate = translateNotes) {
   const git = (...args) =>
     execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim();
   if (git('rev-parse', 'HEAD') !== pushed || git('status', '--porcelain')) {
@@ -99,6 +128,7 @@ export function versionMain(cwd, pushed, getMergedPulls = mergedPulls) {
 
   git('fetch', '--quiet', '--no-tags', 'origin', 'main');
   const tip = git('rev-parse', 'FETCH_HEAD');
+  let saved;
   if (tip !== pushed) {
     if (
       git('show', '-s', '--format=%P', tip) !== pushed ||
@@ -106,7 +136,10 @@ export function versionMain(cwd, pushed, getMergedPulls = mergedPulls) {
     )
       return null;
     // A retry must reproduce the published snapshot even if someone edited the PR later.
-    getMergedPulls = () => JSON.parse(git('show', `${tip}:changelog.json`));
+    const snapshot = JSON.parse(git('show', `${tip}:changelog.json`));
+    getMergedPulls = () => snapshot;
+    // Reuse even a failed translation exactly as published, including any backfills.
+    saved = new Map(snapshot.map((entry) => [entry.sha, entry.translations]));
   }
   const merges = pendingMerges(git, getMergedPulls);
   const count = merges.length;
@@ -132,9 +165,15 @@ export function versionMain(cwd, pushed, getMergedPulls = mergedPulls) {
     body,
   }));
   const next = entries[0].version;
+  const history = [...entries, ...changelog];
+  if (saved) {
+    for (const entry of history) entry.translations ??= saved.get(entry.sha);
+  } else {
+    localize(history, translate);
+  }
   manifest.version = lock.version = lock.packages[''].version = next;
   const files = {
-    'changelog.json': JSON.stringify([...entries, ...changelog], null, 2),
+    'changelog.json': JSON.stringify(history, null, 2),
     'package.json': JSON.stringify(manifest, null, 2),
     'package-lock.json': JSON.stringify(lock, null, 2),
   };

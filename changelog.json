@@ -5,7 +5,13 @@
     "mergedAt": "2026-12-24T00:54:34Z",
     "pr": 15,
     "title": "Open the GameWeld changelog from the version number",
-    "body": "- Click the version number on the sign-in page, in the app header or on the Method page to see what changed.\n- Browse releases from newest to oldest, with dates and links to the original pull requests.\n- Each merge into main adds a new entry using the pull request description."
+    "body": "- Click the version number on the sign-in page, in the app header or on the Method page to see what changed.\n- Browse releases from newest to oldest, with dates and links to the original pull requests.\n- Each merge into main adds a new entry using the pull request description.",
+    "translations": {
+      "pl": {
+        "title": "Historia zmian po kliknięciu numeru wersji",
+        "body": "- Kliknij numer wersji na ekranie logowania, w nagłówku aplikacji lub na stronie „Metoda”, aby zobaczyć, co się zmieniło.\n- Przeglądaj wydania od najnowszego do najstarszego. Przy każdym znajdziesz datę i odnośnik do PR.\n- Po każdym scaleniu z gałęzią `main` automatycznie powstaje wpis na podstawie opisu PR."
+      }
+    }
   },
   {
     "version": "1.0.124",
@@ -13,7 +19,13 @@
     "mergedAt": "2026-12-24T00:30:46Z",
     "pr": 14,
     "title": "Increment the GameWeld patch version on each merge into main",
-    "body": "- Count merges on main since the last version change. Use merged PR metadata for squash and rebase.\n- Record the patch version in the root package.json and package-lock.json with a dedicated GitHub Actions job. The first merge should take 1.0.123 to 1.0.124.\n- Test, build, and deploy the same version commit. Reuse it on a retry and skip deployment if main has advanced."
+    "body": "- Count merges on main since the last version change. Use merged PR metadata for squash and rebase.\n- Record the patch version in the root package.json and package-lock.json with a dedicated GitHub Actions job. The first merge should take 1.0.123 to 1.0.124.\n- Test, build, and deploy the same version commit. Reuse it on a retry and skip deployment if main has advanced.",
+    "translations": {
+      "pl": {
+        "title": "Automatyczne zwiększanie numeru wersji GameWeld po scaleniu z gałęzią main",
+        "body": "- Ostatni człon numeru wersji rośnie o liczbę scaleń od poprzedniego wydania. W przypadku metod squash i rebase aplikacja korzysta z danych scalonych PR-ów.\n- GitHub Actions zapisuje wersję w plikach `package.json` i `package-lock.json`. Pierwsze scalenie zmienia wersję z 1.0.123 na 1.0.124.\n- Testy, budowanie aplikacji i wdrożenie korzystają z tego samego commitu. Ponowienie procesu zachowuje numer wersji. Jeśli w gałęzi `main` są już nowsze zmiany, wdrożenie zostaje pominięte."
+      }
+    }
   },
   {
     "version": "1.0.123",
@@ -21,6 +33,12 @@
     "mergedAt": "2026-12-24T00:04:41Z",
     "pr": 13,
     "title": "Show GameWeld version 1.0.123 on sign-in and in the header",
-    "body": "- Show v1.0.123 on the sign-in page, in the signed-in header and on the public method page.\n- Read the version from the root package.json at build time and document how to bump it.\n- Allow the header controls to wrap on narrow screens so they stay clear of the version and project settings."
+    "body": "- Show v1.0.123 on the sign-in page, in the signed-in header and on the public method page.\n- Read the version from the root package.json at build time and document how to bump it.\n- Allow the header controls to wrap on narrow screens so they stay clear of the version and project settings.",
+    "translations": {
+      "pl": {
+        "title": "Numer wersji GameWeld 1.0.123 na ekranie logowania i w nagłówku",
+        "body": "- Numer v1.0.123 widać na ekranie logowania, w nagłówku po zalogowaniu i na publicznej stronie „Metoda”.\n- Podczas budowania aplikacji numer wersji jest odczytywany z pliku `package.json` w katalogu głównym. Dokumentacja opisuje, jak go zmienić.\n- Na wąskich ekranach przyciski w nagłówku przechodzą do kolejnego wiersza, dzięki czemu nie zasłaniają numeru wersji ani ustawień projektu."
+      }
+    }
   }
 ]

@@ -247,8 +247,22 @@ the description before the verification section is public. HTML comments are omi
 An empty description leaves the title, date and PR link. A merge made outside GitHub uses
 the merge commit subject.
 
-Each release records the text in its original language, together with the version and merge
-date. A retry reuses this snapshot, so editing a PR later leaves published history intact.
+Write the title and notes in English or Polish. The version job detects their languages
+separately and translates each into the other language. Readers see the language selected
+in GameWeld and can switch an individual entry back to its original wording. Use inline
+code for technical identifiers that should stay unchanged.
+
+The job runs Bergamot locally on the Actions runner. It downloads the needed Firefox
+translation model files from Mozilla and checks their SHA-256 digests against the pins
+in `scripts/bergamot.mjs`. No translation API key is required. Only the public title and
+notes enter the translation process. The browser receives the finished text with the
+changelog, without the model or any calls to a translation service.
+
+Each release keeps its original title and body, version and merge date. A `translations`
+object stores the changed fields under `pl` or `en`. You can correct these in
+`changelog.json`. Future releases keep existing translations. If the translation process
+fails, the job warns and publishes the originals. The next merge retries missing entries.
+Rerunning the same workflow reuses the recorded snapshot, including its translations.
 
 ## Continuous deployment
 

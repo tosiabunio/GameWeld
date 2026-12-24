@@ -26,6 +26,10 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+      - name: Install changelog translation tools
+        # A temporary outage must not prevent versioning or deployment.
+        continue-on-error: true
+        run: npm ci --workspaces=false --ignore-scripts --no-audit --no-fund
       - name: Update the version and changelog for merges into main
         id: version
         env:
