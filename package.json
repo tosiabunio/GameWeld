@@ -15,7 +15,7 @@
   "scripts": {
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.json",
     "build": "npm run build -w apps/web",
     "test:unit": "node --test scripts/version-main.test.mjs && vitest run --project domain --project web",
     "test:integration": "vitest run --project api",

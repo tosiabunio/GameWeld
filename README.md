@@ -73,7 +73,7 @@ cd GameWeld
 make up
 ```
 
-Builds and starts the application with a PostgreSQL database, seeds the Demo project, and prints the URL (http://localhost:8090). Sign-in uses the same personas as the demo. See [Running GameWeld locally](docs/running-locally.md) for the other commands, and `make test` to run the whole test suite.
+Builds and starts the application with a PostgreSQL database, seeds the Demo project, and prints the URL (http://localhost:8090). Sign-in uses the same personas as the demo. Run `make test` and `make visual` for the whole test suite. See [Running GameWeld locally](docs/running-locally.md) for the other commands.
 
 ### On a server
 
@@ -121,7 +121,9 @@ Dockerfile         Application image (API plus built client), with its entrypoin
 
 ## Feedback and contributing
 
-Bug reports and ideas are welcome as [GitHub issues](https://github.com/tosiabunio/GameWeld/issues). If you tried the demo, say which project and persona you used. Before a pull request larger than a fix, open an issue first: the rules GameWeld enforces come from the [specification](docs/gameweld-production-specification-v0.2.md), and a change to them belongs there too. `make test` runs the unit, integration, and browser tests; CI also runs `npm run lint` and `npm run typecheck`.
+Bug reports and ideas are welcome as [GitHub issues](https://github.com/tosiabunio/GameWeld/issues). If you tried the demo, say which project and persona you used. Before a pull request larger than a fix, open an issue first. The rules GameWeld enforces come from the [specification](docs/gameweld-production-specification-v0.2.md), and a change to them belongs there too.
+
+`make test` runs the unit, integration, and browser tests. Every pull request also runs `npm run lint`, `npm run typecheck` and [visual regression tests](docs/running-locally.md#visual-regression-tests) (`make visual`).
 
 ## License
 
