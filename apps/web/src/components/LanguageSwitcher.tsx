@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { LANGUAGES, LocaleContext, type Lang } from '../i18n/index.ts';
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const { lang, setLang, t, pending, error } = useContext(LocaleContext);
   const selected = pending ?? lang;
   return (
@@ -12,12 +12,14 @@ export function LanguageSwitcher() {
           type="button"
           className="link"
           lang={code}
+          aria-label={compact ? LANGUAGES[code] : undefined}
+          title={compact ? LANGUAGES[code] : undefined}
           aria-current={code === selected || undefined}
           aria-disabled={code === selected}
           tabIndex={code === selected ? -1 : 0}
           onClick={() => code !== selected && setLang(code)}
         >
-          {LANGUAGES[code]}
+          {compact ? code.toUpperCase() : LANGUAGES[code]}
         </button>
       ))}
       {error && (

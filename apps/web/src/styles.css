@@ -446,7 +446,8 @@ input[type='file']::file-selector-button:hover {
   z-index: 20;
   min-height: var(--topbar-h);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* Centre the tabs while there is room, then reserve space for all user controls. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 18px;
   padding: 0 26px;
@@ -558,6 +559,9 @@ button.app-version:focus-visible {
   font-size: 12px;
   font-weight: 500;
 }
+.user .leave svg {
+  display: none;
+}
 .user .me {
   display: inline-flex;
   align-items: center;
@@ -592,11 +596,6 @@ button.app-version:focus-visible {
   color: var(--muted);
   font: inherit;
   font-size: 11px;
-}
-@media (max-width: 900px) {
-  .palette-button kbd {
-    display: none;
-  }
 }
 .palette {
   width: min(560px, calc(100vw - 24px));
@@ -810,36 +809,71 @@ button.app-version:focus-visible {
   color: #fff;
   background: linear-gradient(135deg, var(--avatar), color-mix(in srgb, var(--avatar) 78%, #000));
 }
-/* Between tablet and desktop the centred tabs need the room the names take. */
-@media (max-width: 1000px) and (min-width: 761px) {
-  .crumb,
+@media (max-width: 1400px) {
+  .topbar {
+    gap: 14px;
+    padding-inline: 16px;
+  }
+  .tabs {
+    gap: 16px;
+  }
+  .user {
+    gap: 10px;
+  }
   .user .me > span:last-child {
+    max-width: 96px;
+  }
+}
+@media (max-width: 1250px) {
+  .palette-button kbd,
+  .user .leave span {
     display: none;
+  }
+  .user .leave svg {
+    display: block;
+  }
+  .user button.leave {
+    padding: 7px;
   }
   .user {
     gap: 8px;
   }
 }
 /* Narrow screens: brand and user share the first row, the tabs get their own. */
-@media (max-width: 760px) {
+@media (max-width: 1120px) {
+  /* The sticky Breakdown list uses the same offset as the two-row header. */
+  .app:has(.topbar .tabs) {
+    --topbar-h: 97px;
+  }
   .topbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 12px;
-    padding: 10px 16px 0;
+    gap: 4px 12px;
+    padding: 8px 16px 0;
   }
   .topbar:not(:has(.tabs)) {
-    padding-bottom: 10px;
+    padding-bottom: 8px;
   }
+  .topbar .brand {
+    flex: 1;
+  }
+  .tabs {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: safe center;
+    gap: 24px;
+    min-height: 42px;
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+}
+@media (max-width: 760px) {
   .topbar .brand {
     /* Let the controls wrap before they cover the name, version or settings. */
     flex: 1 0 auto;
   }
   .crumb {
     display: none;
-  }
-  .user {
-    gap: 8px;
   }
   .user .me > span:last-child {
     max-width: 85px;
@@ -849,29 +883,48 @@ button.app-version:focus-visible {
     font-size: 11px;
   }
   .tabs {
-    order: 3;
-    flex-basis: 100%;
-    justify-content: safe center;
-    gap: 32px;
-    min-height: 42px;
-    overflow-x: auto;
+    gap: 16px;
+  }
+}
+@media (max-width: 700px) {
+  .user .me > span:last-child {
+    display: none;
+  }
+  .user .me {
+    padding: 2px;
   }
 }
 @media (max-width: 560px) {
-  .user .me > span:last-child {
-    display: none;
+  .topbar {
+    padding-inline: 10px;
+    column-gap: 5px;
+  }
+  .topbar .brand {
+    gap: 6px;
+  }
+  .user {
+    gap: 6px;
+  }
+  .user .palette-button,
+  .user .bell {
+    margin-right: -5px;
   }
   .brand-home {
     padding-left: 34px;
   }
 }
-@media (max-width: 380px) {
+@media (max-width: 370px) {
+  .topbar .brand-home .logo {
+    display: none;
+  }
+  .topbar .brand-home {
+    padding-left: 0;
+  }
   .topbar {
-    padding-inline: 12px;
-    column-gap: 6px;
+    padding-inline: 6px;
   }
   .user {
-    gap: 4px;
+    gap: 5px;
   }
 }
 
@@ -979,7 +1032,7 @@ button.app-version:focus-visible {
   }
 }
 
-/* Public language selection */
+/* Language selection */
 .language-switch {
   display: flex;
   align-items: center;
@@ -1036,13 +1089,13 @@ button.app-version:focus-visible {
   gap: 4px 16px;
   margin-top: 10px;
 }
-:is(.auth-tools, .changelog) .language-switch {
+:is(.auth-tools, .changelog, .topbar) .language-switch {
   gap: 2px;
   padding: 3px;
   border-radius: var(--r-md);
   background: var(--sunken);
 }
-:is(.auth-tools, .changelog) .language-switch > button {
+:is(.auth-tools, .changelog, .topbar) .language-switch > button {
   padding: 6px 10px;
   font-size: inherit;
   line-height: 1.4;
@@ -1052,6 +1105,25 @@ button.app-version:focus-visible {
 :is(.auth-tools, .changelog) .language-switch button[aria-current] {
   background: var(--surface);
   box-shadow: var(--shadow-sm);
+}
+.topbar .language-switch {
+  display: grid;
+  grid-template-columns: repeat(2, 30px);
+  flex: none;
+  font-size: 12px;
+}
+.topbar .language-switch > button {
+  min-height: 30px;
+  padding: 4px 6px;
+  color: var(--muted);
+}
+.topbar .language-switch > button[aria-current] {
+  color: var(--on-accent);
+  background: var(--accent-solid);
+}
+.topbar .language-switch .error {
+  grid-column: 1 / -1;
+  text-align: center;
 }
 .auth-tools .app-version {
   min-height: 36px;
