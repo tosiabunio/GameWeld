@@ -8,19 +8,39 @@ const centre = async (card: Locator) => {
   return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
 };
 
-async function touch(
-  cdp: CDPSession,
-  type: 'touchStart' | 'touchMove' | 'touchEnd',
-  at?: { x: number; y: number },
-) {
-  await cdp.send('Input.dispatchTouchEvent', {
-    type,
-    touchPoints: at ? [{ x: at.x, y: at.y }] : [],
-  });
+type Point = { x: number; y: number };
+
+// Keep native input in Chromium. Playwright's cross-browser touchscreen only supports taps,
+// so send the full TouchEvent sequence to the original card in Firefox and WebKit.
+async function startTouch(card: Locator, from: Point, cdp: CDPSession | null) {
+  let position = from;
+  async function send(type: 'touchStart' | 'touchMove' | 'touchEnd') {
+    const ended = type === 'touchEnd';
+    if (cdp) {
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ended ? [] : [position] });
+      return;
+    }
+    const point = { identifier: 1, clientX: position.x, clientY: position.y };
+    const touches = ended ? [] : [point];
+    await card.dispatchEvent(type.toLowerCase(), {
+      touches,
+      targetTouches: touches,
+      changedTouches: [point],
+    });
+  }
+  await send('touchStart');
+  return {
+    move(to: Point) {
+      position = to;
+      return send('touchMove');
+    },
+    end: () => send('touchEnd'),
+  };
 }
 
 test('on a phone a swipe over cards is left to scrolling, a hold picks a card up, and a tap opens it', async ({
   page,
+  browserName,
 }) => {
   await signIn(page, 'director');
   // A project with enough of the viewer's tasks to fill more than a phone's screen.
@@ -42,7 +62,7 @@ test('on a phone a swipe over cards is left to scrolling, a hold picks a card up
   const cards = page.getByTestId('my-task-card');
   await expect(cards).toHaveCount(8);
   await expect(cards.first()).toHaveClass(/draggable/);
-  const cdp = await page.context().newCDPSession(page);
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
 
   // A finger moving over the cards scrolls the page: the browser decides that from the card's
   // touch-action, which used to be "none", so the cards swallowed every touch. (Whether a
@@ -53,10 +73,10 @@ test('on a phone a swipe over cards is left to scrolling, a hold picks a card up
   );
   // A quick swipe, shorter than the hold, picks nothing up and opens nothing.
   const swipeFrom = await centre(cards.nth(2));
-  await touch(cdp, 'touchStart', swipeFrom);
+  const swipe = await startTouch(cards.nth(2), swipeFrom, cdp);
   for (let step = 1; step <= 5; step++)
-    await touch(cdp, 'touchMove', { x: swipeFrom.x, y: swipeFrom.y - step * 30 });
-  await touch(cdp, 'touchEnd');
+    await swipe.move({ x: swipeFrom.x, y: swipeFrom.y - step * 30 });
+  await swipe.end();
   await expect(cards).toHaveText([/One/, /Two/, /Three/, /Four/, /Five/, /Six/, /Seven/, /Eight/]);
   await expect(taskModal(page)).toHaveCount(0);
   // The swipe can leave the page scrolling on its own momentum, which scrollTo does not stop,
@@ -84,10 +104,10 @@ test('on a phone a swipe over cards is left to scrolling, a hold picks a card up
     );
   const from = await centre(cards.nth(0));
   const to = await centre(cards.nth(2));
-  await touch(cdp, 'touchStart', from);
+  const drag = await startTouch(cards.first(), from, cdp);
   await expect(cards.first()).toHaveClass(/\bdragging\b/, { timeout: 15_000 });
   for (let step = 1; step <= 8; step++) {
-    await touch(cdp, 'touchMove', {
+    await drag.move({
       x: from.x,
       y: Math.round(from.y + ((to.y - from.y) * step) / 8),
     });
@@ -99,7 +119,7 @@ test('on a phone a swipe over cards is left to scrolling, a hold picks a card up
       { timeout: 15_000 },
     )
     .toBeLessThan(0);
-  await touch(cdp, 'touchEnd');
+  await drag.end();
   await expect(cards.first()).toContainText('Two');
   await expect(cards.filter({ hasText: 'One' })).toHaveCount(1);
   await expect(cards).toHaveCount(8);

@@ -29,6 +29,24 @@ Run `make up` again after any code change to see it live. Data you entered by ha
 | `make test` | Runs the unit, integration and functional browser tests against a throwaway database. |
 | `make visual` | Compares the interface with the reviewed screenshots in a separate Docker environment. |
 
+## End-to-end tests
+
+`make test` installs Chromium, Firefox and WebKit, builds the app and runs unit and integration tests followed by the same end-to-end scenarios in each browser. These scenarios edit the demo project. The `npm run test:e2e` command starts a fresh API on port 3100 for each browser and resets the test database between runs. Only point `TEST_DATABASE_URL` at a disposable database.
+
+To run a single scenario file in Firefox from a fresh checkout, use the following commands.
+
+```sh
+make setup
+npm run build
+docker compose --profile test up -d --wait db-test
+npm run test:e2e -- --project=firefox e2e/touch.spec.ts
+docker compose --profile test rm --stop --force db-test
+```
+
+Omit `--project=firefox` to check the file in all three engines. Omit the filename to run all scenarios. Failure traces are in `test-results/e2e/<browser>/`. In GitHub Actions, download the failing browser's HTML report, such as `playwright-report-firefox`, within seven days.
+
+The phone scenario uses Chromium's native touch input. In Firefox and WebKit it sends touch events for swipes, holds and drags and uses Playwright's `tap()` for taps. It verifies how the app handles gestures, including the saved card order. It does not measure native scrolling on a physical phone.
+
 ## Visual regression tests
 
 Run `make visual` to compare screenshots in Chromium, Firefox and WebKit. Docker builds the app from the working tree and starts a temporary database with sample data. The first run downloads the same Linux AMD64 Playwright image that CI uses. No local database or sign-in is needed. The WebKit tests use Playwright's Linux build of the engine. They do not run Safari on Apple devices.

@@ -1,8 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import path from 'node:path';
-import base from '../playwright.config.ts';
+import base, { browsers } from '../playwright.config.ts';
 
-const browsers = ['chromium', 'firefox', 'webkit'] as const;
 const screens = [
   { width: 320, height: 640 },
   { width: 390, height: 844 },

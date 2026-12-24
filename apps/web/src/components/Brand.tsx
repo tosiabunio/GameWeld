@@ -18,7 +18,11 @@ export function AppVersion() {
         title={t('Changelog')}
         aria-label={`v${__APP_VERSION__} – ${t('Changelog')}`}
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={(event) => {
+          // WebKit can leave a clicked button unfocused. Give the dialog a return target.
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(true);
+        }}
       >
         v{__APP_VERSION__}
         <svg

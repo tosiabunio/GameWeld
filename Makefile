@@ -34,9 +34,9 @@ status:
 	@curl -fsS $(URL)/api/health || echo "App is not responding at $(URL)"
 	@echo
 
-## Install JavaScript dependencies and the browser used by end-to-end tests.
+## Install JavaScript dependencies and the browsers used by end-to-end tests.
 setup: node_modules
-	@npx playwright install chromium
+	@npx playwright install chromium firefox webkit
 
 node_modules: package.json package-lock.json
 	@npm ci
