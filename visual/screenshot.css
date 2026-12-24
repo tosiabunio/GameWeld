@@ -1,0 +1,4 @@
+/* Keep the release button's footprint, without comparing a new version on every merge. */
+.app-version {
+  visibility: hidden !important;
+}

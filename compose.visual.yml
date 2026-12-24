@@ -1,0 +1,30 @@
+name: gameweld-visual
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: gameweld
+      POSTGRES_PASSWORD: gameweld
+      POSTGRES_DB: gameweld_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U gameweld -d gameweld_test']
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  visual:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: visual/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TEST_DATABASE_URL: postgres://gameweld:gameweld@db:5432/gameweld_test
+    volumes:
+      - ./visual/baselines:/app/visual/baselines:${BASELINE_MODE:-ro}
+      - ./playwright-report:/app/playwright-report

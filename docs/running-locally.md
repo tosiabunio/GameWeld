@@ -26,7 +26,20 @@ Run `make up` again after any code change to see it live. Data you entered by ha
 | `make reset` | Deletes all data and starts fresh with the demo project. |
 | `make logs` | Follows application logs. Press Ctrl-C to stop following. |
 | `make status` | Shows whether the stack is running and the migration version. |
-| `make test` | Runs all tests against a throwaway database. The running instance is untouched. |
+| `make test` | Runs the unit, integration and functional browser tests against a throwaway database. |
+| `make visual` | Compares the interface with the reviewed screenshots in a separate Docker environment. |
+
+## Visual regression tests
+
+Run `make visual` to reproduce the `visual` job that runs on pull requests and on `main` before deployment. Docker builds the app from the working tree and starts a temporary database with sample data. The tests use Chromium in the same Linux AMD64 image on every machine. The first run downloads that image. No local database or sign-in is needed.
+
+Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 850** in English and Polish, each in light and dark mode. It compares the overview, Workboard, task label picker, Trello import form and administration table. It also checks for overflow, unreachable columns and menus that close or shift as content loads. The release button keeps its space during capture, but its changing version is hidden.
+
+1. If a comparison fails, open `playwright-report/visual/index.html`. In GitHub Actions, download and extract the `visual-regression-report` artifact within seven days. The report includes the expected image, the actual image and the highlighted differences. For a failed layout assertion, inspect the screenshot and trace.
+2. Reproduce a single failure with `make visual VISUAL_ARGS="--project=320x640-pl-dark -g labels"`. Leave out the filter to check all combinations.
+3. If the change is intentional, use `make visual-update VISUAL_ARGS="--project=320x640-pl-dark -g labels"` to record just that case. Review the changed PNGs in `visual/baselines/`, run `make visual` again and include the reviewed files in the pull request. The comparison command mounts the baselines read-only and fails on missing images.
+
+When upgrading Playwright, keep the image tag and digest in `visual/Dockerfile` aligned with the version in `package-lock.json`. Use an unfiltered `make visual-update` only when you intend to review the whole set.
 
 ## Personas
 

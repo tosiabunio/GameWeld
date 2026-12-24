@@ -6,7 +6,7 @@ export APP_PORT
 URL := http://localhost:$(APP_PORT)
 TEST_DATABASE_URL ?= postgres://gameweld:gameweld@localhost:5433/gameweld_test
 
-.PHONY: up down reset logs status test setup lint typecheck
+.PHONY: up down reset logs status test setup lint typecheck visual visual-update
 
 ## Build from source, start the app and database, migrate, seed if empty, print the URL.
 up:
@@ -47,6 +47,14 @@ lint: node_modules
 
 typecheck: node_modules
 	@npm run typecheck
+
+## Compare against read-only visual baselines. Only visual-update can replace them.
+visual visual-update:
+	@set -e; \
+	  trap 'docker compose -f compose.visual.yml down' EXIT; \
+	  BASELINE_MODE=$(if $(filter visual-update,$@),rw,ro) \
+	    docker compose -f compose.visual.yml run --rm --build \
+	    visual $(if $(filter visual-update,$@),--update-snapshots) $(VISUAL_ARGS)
 
 ## Run unit, integration, and browser tests against a throwaway database.
 test: setup

@@ -76,6 +76,24 @@ jobs:
           path: playwright-report
           retention-days: 7
 
+  visual:
+    needs: version
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.sha || github.sha }}
+      - name: Compare Chromium screenshots and check responsive layouts
+        run: make visual
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: visual-regression-report
+          path: playwright-report/visual
+          retention-days: 7
+
   # Builds the image for every change; on main it is published under the commit's tag, which only
   # becomes `latest` once the checks pass.
   image:
@@ -109,7 +127,7 @@ jobs:
   # A green main becomes `latest`, and the server rolls it out (docs/deployment.md).
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [version, checks, image]
+    needs: [version, checks, visual, image]
     runs-on: ubuntu-latest
     concurrency:
       group: deploy

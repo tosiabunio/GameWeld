@@ -16,6 +16,7 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: {
+    cwd: import.meta.dirname,
     command: 'npm run start -w apps/api',
     url: `http://localhost:${port}/api/health`,
     reuseExistingServer: false,
