@@ -8,6 +8,7 @@ import { URL } from 'node:url';
 import { parse } from 'yaml';
 import { timingRuns } from './browser-history.mjs';
 import { browserTimings } from './browser-timings.mjs';
+import { trendHtml } from './browser-trends.mjs';
 
 function workflow(name) {
   return parse(readFileSync(new URL(`../.github/workflows/${name}.yml`, import.meta.url), 'utf8'));
@@ -194,9 +195,9 @@ test('failed, skipped, missing and invalid samples do not generate misleading co
 
 const runEnv = { GITHUB_REPOSITORY: 'owner/repo', GITHUB_RUN_ID: '88', GITHUB_RUN_ATTEMPT: '2' };
 
-test('history follows the original workflow and excludes newer runs and later retries', () => {
+test('history follows the original workflow and excludes newer runs and later retries', async () => {
   const calls = [];
-  const data = timingRuns(runEnv, (path, paginate) => {
+  const data = await timingRuns(runEnv, (path, paginate) => {
     calls.push(path);
     if (path.endsWith('/runs/88')) {
       return { workflow_id: 7, run_number: 14, created_at: '2026-12-24T11:00:00Z' };
@@ -218,7 +219,7 @@ test('history follows the original workflow and excludes newer runs and later re
   assert.match(calls[0], /runs\/88\/attempts\/2\/jobs/);
   assert.match(
     calls[2],
-    /workflows\/7\/runs\?branch=main&event=push&status=success&created=%3C2026-12-24T11%3A00%3A00Z&per_page=5/,
+    /workflows\/7\/runs\?branch=main&event=push&status=success&created=%3C2026-12-24T11%3A00%3A00Z&per_page=20/,
   );
   assert.deepEqual(
     data.history.map((run) => run.number),
@@ -228,19 +229,20 @@ test('history follows the original workflow and excludes newer runs and later re
   assert.equal(data.incomplete, false);
 });
 
-test('a history API failure keeps current durations and the existing timeout warnings', () => {
-  const { jobs, ...prior } = timingRuns(runEnv, (path) => {
+test('a history API failure keeps current durations and the existing timeout warnings', async () => {
+  const { jobs, ...prior } = await timingRuns(runEnv, (path) => {
     if (path.includes('/attempts/2/')) return [{ jobs: [job('visual', 'webkit', 720)] }];
     throw new Error('API unavailable');
   });
   const { summary, warnings } = browserTimings(jobs, limits, prior);
   assert.match(summary, /Some historical data could not be retrieved/);
+  assert.match(summary, /No main runs available for trends/);
   assert.match(summary, /12m 00s .*80%/);
   assert.equal(warnings.length, 1);
 });
 
-test('one unavailable prior attempt still lets the other runs expose a slowdown', () => {
-  const { jobs, ...prior } = timingRuns(runEnv, (path) => {
+test('one unavailable prior attempt still lets the other runs expose a slowdown', async () => {
+  const { jobs, ...prior } = await timingRuns(runEnv, (path) => {
     if (path.includes('/88/attempts/')) return [{ jobs: [timed('e2e', 'webkit', 135, 180)] }];
     if (path.endsWith('/runs/88')) {
       return { workflow_id: 7, run_number: 14, created_at: '2026-12-24T11:00:00Z' };
@@ -263,8 +265,124 @@ test('one unavailable prior attempt still lets the other runs expose a slowdown'
   assert.match(summary, /Some historical data could not be retrieved/);
   assert.match(summary, /\[#13\].*\[#11\].*\[#10\]/);
   assert.doesNotMatch(summary, /\[#12\]/);
+  assert.match(summary, /E2E \| WebKit \| 3 \| `▄▄·▄` 100s \| `▄▄·▄` 145s/);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /WebKit .*3 main runs .*35%/);
+});
+
+test('trends use 20 main runs in chronological order, adding the current attempt only on main', async () => {
+  for (const event of ['pull_request', 'push']) {
+    const calls = [];
+    const current = [timed('e2e', 'chromium', 130, 180)];
+    const { jobs, ...prior } = await timingRuns(runEnv, (path) => {
+      if (path.includes('/88/attempts/')) return [{ jobs: current }];
+      if (path.endsWith('/runs/88')) {
+        return {
+          event,
+          head_branch: 'main',
+          workflow_id: 7,
+          run_number: 100,
+          created_at: '2026-12-24T11:00:00Z',
+        };
+      }
+      if (path.includes('/workflows/')) {
+        return {
+          workflow_runs: Array.from({ length: 20 }, (_, i) => ({
+            id: 1000 + i,
+            run_number: 80 + i,
+            run_attempt: 1,
+            updated_at: '2026-12-23T12:00:00Z',
+          })),
+        };
+      }
+      const id = Number(path.match(/runs\/(\d+)\/attempts/)[1]);
+      calls.push(id);
+      // The older, much slower runs must never influence the five-run warning threshold.
+      const step = id >= 1015 ? 100 : 400;
+      return [
+        { jobs: [timed('e2e', 'chromium', step, step + 45), timed('smoke', 'webkit', 9, 40)] },
+      ];
+    });
+    const { trends, summary, warnings } = browserTimings(jobs, limits, prior);
+    const push = event === 'push';
+    assert.equal(calls.length, push ? 19 : 20);
+    assert.deepEqual(
+      trends.runs,
+      Array.from({ length: 20 }, (_, i) => (push ? 81 : 80) + i),
+    );
+    assert.equal(trends.suites[0].series[0].samples.at(-1).test, push ? 130 : 100);
+    assert.equal(trends.suites[2].series[2].samples.at(-1)?.test, push ? undefined : 9);
+    assert.match(summary, /E2E \| Chromium \| 5 \| 1m 40s \| ⚠️ \+30s/);
+    assert.equal(warnings.length, 1);
+    assert.match(summary, /20 main runs/);
+  }
+});
+
+test('all suites chart independent test and job series, with exact times in the offline report', () => {
+  const matrix = (offset) =>
+    Object.keys(limits).flatMap((suite, i) =>
+      ci.e2e.strategy.matrix.browser.map((browser, j) =>
+        timed(suite, browser, 10 * (i + 1) + j + offset, 90 + j - offset),
+      ),
+    );
+  const { trends, summary } = browserTimings([], limits, baseline(matrix(7), matrix(3), matrix(0)));
+  const chartRows = summary
+    .split('### Browser timing trends')[1]
+    .split('\n')
+    .filter((s) => s.includes('| 3 |'));
+  assert.equal(chartRows.length, 9);
+  assert.match(chartRows[0], /E2E \| Chromium \| 3 \| `▁▄█` 10–17s \| `█▅▁` 83–90s/);
+  assert.match(chartRows[4], /Visual \| Firefox \| 3 \| `▁▄█` 21–28s/);
+  assert.match(chartRows[8], /Smoke \| WebKit \| 3 \| `▁▄█` 32–39s/);
+  const html = trendHtml(trends);
+  assert.equal(html.match(/<figure>/g).length, 6);
+  assert.equal(html.match(/class="line"/g).length, 18);
+  assert.equal(html.match(/<details>/g).length, 3);
+  assert.match(html, /#8 · Chromium · 10s/);
+  assert.match(html, /#10 · WebKit · 85s/);
+  assert.match(html, /<td>39s \/ 85s<\/td>/);
+  assert.doesNotMatch(html, /<script|https?:|NaN|undefined|Infinity/);
+});
+
+test('trend lines break at invalid, failed or missing samples and tables keep all run numbers', () => {
+  const point = timed('visual', 'firefox', 40, 60);
+  const invalid = timed('visual', 'firefox', 90, 60);
+  const failed = { ...point, conclusion: 'failure' };
+  const prior = baseline([point], [point], [failed], [invalid], [], [point], []);
+  const { trends, summary } = browserTimings([], limits, prior);
+  assert.match(summary, /Visual \| Firefox \| 3 \| `·▄···▄▄` 40s \| `·▄···▄▄` 60s/);
+  const html = trendHtml(trends);
+  assert.match(html, /first measurement \(#5\)/);
+  assert.match(html, /<th scope="row">#4<\/th>/);
+  assert.match(html, /class="line" d="M[\d ]+M[\d ]+L[\d ]+"/);
+  assert.doesNotMatch(html, /#(?:6|7|8) · Firefox|NaN|undefined|Infinity/);
+  assert.match(html, /No measurements yet/);
+});
+
+test('a single measurement has a visible marker and no invented slope', () => {
+  const { trends, summary } = browserTimings(
+    [],
+    limits,
+    baseline([timed('smoke', 'webkit', 5, 25)]),
+  );
+  assert.match(summary, /1 main run\*\*/);
+  assert.match(summary, /Smoke \| WebKit \| 1 \| `▄` 5s \| `▄` 25s/);
+  const html = trendHtml(trends);
+  assert.match(html, /class="line" d="M260 \d+"/);
+  assert.match(html, /#10 · WebKit · 5s/);
+  assert.doesNotMatch(html, /NaN|Infinity|undefined/);
+});
+
+test('CI uploads the standalone charts once per attempt and links the resulting artifact', () => {
+  const upload = report.steps.find((s) => s.id === 'charts');
+  assert.equal(upload.uses, 'actions/upload-artifact@v7');
+  assert.equal(upload.with.path, env.BROWSER_TRENDS_PATH);
+  assert.match(upload.with.path, /github\.run_attempt.*\.html$/);
+  assert.equal(upload.with.archive, false);
+  assert.equal(upload.with['if-no-files-found'], 'ignore');
+  const link = report.steps.at(-1);
+  assert.equal(link.env.REPORT_URL, '${{ steps.charts.outputs.artifact-url }}');
+  assert.match(link.run, /\$REPORT_URL.*\$GITHUB_STEP_SUMMARY/);
 });
 
 test('the live timer warns during a slow test and preserves the test exit status', (t) => {

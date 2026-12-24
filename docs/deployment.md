@@ -356,6 +356,25 @@ For the short smoke test step the thresholds are **30% and 10 seconds**. The ful
 job still uses 30 seconds. A single warning identifies both increases when both qualify.
 If only the full job got slower, check the container and dependency setup first.
 
+#### Browser timing trends
+
+The **Browser timing trends** section shows the test step and full job for every suite
+and browser. Read each mini chart from left to right, oldest first. Each chart has its
+own scale, with the minimum and maximum in seconds next to it. A dot marks a missing
+or unsuccessful measurement. A dash means there are no measurements for that series.
+
+On pull requests, the charts use up to 20 earlier successful pushes to `main`, so they
+include smoke history even when the pull request has no deployment. On `main`, the last
+position belongs to the current attempt, following up to 19 earlier pushes. Only successful
+job and step pairs with valid times contribute points. The comparison and slowdown
+warnings still use the previous five runs, excluding the current attempt.
+
+Use **Download line charts and exact times (HTML)** in the summary to compare browsers
+on the same axes. Each suite has separate charts for the test step and the full job.
+Charts start at the first available measurement and leave gaps between samples when
+data is missing. Expand the table below each pair to see the entire window by run number.
+The report opens offline and remains available as a workflow artifact for 14 days.
+
 ### Post-deployment smoke tests
 
 Each browser runs two independent scenarios against [gameweld.eu](https://gameweld.eu/).
