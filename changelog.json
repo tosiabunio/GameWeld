@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.129",
+    "sha": "20e2c5ce30a2e20d3e37b018b9eebf4068d94516",
+    "mergedAt": "2026-12-24T13:46:17Z",
+    "pr": 19,
+    "title": "Change the language of the entire app without reloading the page",
+    "body": "- Switch between English and Polish on the sign-in screen, on the Method page or in your profile.\n- The interface, dates and messages update immediately. Your profile stays open and you keep unsaved edits.\n- Your browser remembers your choice. The language switch in the changelog still applies only to that window.",
+    "translations": {
+      "pl": {
+        "title": "Zmień język całej aplikacji bez przeładowywania strony",
+        "body": "- Przełączanie między językiem angielskim a polskim na ekranie logowania, na stronie Metoda lub w swoim profilu.\n- Interfejs, daty i wiadomości aktualizują się natychmiast. Twój profil pozostaje otwarty, a Ty zachowasz niezapisane zmiany.\n- Twoja przeglądarka pamięta Twój wybór. Przełącznik językowy w dzienniku zmian nadal dotyczy tylko tego okna."
+      }
+    }
+  },
+  {
     "version": "1.0.128",
     "sha": "ff604586652652e1c43e07fca387eea237859008",
     "mergedAt": "2026-12-24T13:20:46Z",
