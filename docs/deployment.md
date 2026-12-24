@@ -257,12 +257,20 @@ the merge commit subject.
 
 Write the title and notes in English or Polish. The version job detects their languages
 separately and translates each into the other language. Readers see the language selected
-in GameWeld and can switch an individual entry back to its original wording. Use inline
-code for technical identifiers that should stay unchanged.
+in GameWeld and can switch an individual entry back to its original wording.
+
+Write each change as a complete sentence. Put exact button names and other interface
+labels in bold or quotation marks so the translator can use GameWeld's own wording.
+Use inline code for commands and technical identifiers that should stay unchanged.
+The translator keeps each paragraph together across emphasis and links. If a translation
+loses a protected value or breaks the formatting, readers see the original title or
+description for that field.
 
 The job runs Bergamot locally on the Actions runner. It downloads the needed Firefox
 translation model files from Mozilla and checks their SHA-256 digests against the pins
-in `scripts/bergamot.mjs`. No translation API key is required. Only the public title and
+in `scripts/bergamot.mjs`. The model considers several alternative translations.
+`scripts/changelog-terminology.mjs` applies the interface dictionary and wording rules
+for both directions. No translation API key is required. Only the public title and
 notes enter the translation process. The browser receives the finished text with the
 changelog, without the model or any calls to a translation service.
 
