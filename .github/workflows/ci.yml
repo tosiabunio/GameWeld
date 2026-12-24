@@ -73,7 +73,7 @@ jobs:
     needs: version
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: &e2e-timeout 20
     # Use the browsers and system libraries already installed in the visual test image.
     container:
       image: &playwright-image mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
@@ -87,6 +87,9 @@ jobs:
       # Job containers reach services directly on the runner's Docker network.
       TEST_DATABASE_URL: postgres://gameweld:gameweld@postgres:5432/gameweld_test
     steps:
+      - &start-timer
+        name: Record start of browser job steps
+        run: echo "BROWSER_STEPS_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.sha || github.sha }}
@@ -97,9 +100,12 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test:e2e -- --project=${{ matrix.browser }}
+        shell: bash scripts/browser-step.sh {0}
         # Firefox requires HOME to belong to the browser user. Actions mounts /github/home as pwuser.
         env:
           HOME: /root
+          BROWSER_NAME: ${{ matrix.browser }}
+          TIMEOUT_MINUTES: *e2e-timeout
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -111,15 +117,20 @@ jobs:
     needs: version
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: &visual-timeout 15
     strategy:
       fail-fast: false
       matrix: *browser-matrix
     steps:
+      - *start-timer
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.sha || github.sha }}
       - name: Compare screenshots and check responsive layouts in ${{ matrix.browser }}
+        shell: bash scripts/browser-step.sh {0}
+        env:
+          BROWSER_NAME: ${{ matrix.browser }}
+          TIMEOUT_MINUTES: *visual-timeout
         run: make visual VISUAL_ARGS="--project='${{ matrix.browser }}-*'"
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -172,7 +183,34 @@ jobs:
     with:
       release_sha: ${{ needs.version.outputs.sha }}
       playwright_image: *playwright-image
+      smoke_timeout_minutes: &smoke-timeout 10
     secrets:
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+
+  # Read completed jobs so setup failures and timeouts are visible even when tests never start.
+  browser-timings:
+    needs: [e2e, visual, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Summarize browser test durations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          E2E_TIMEOUT_MINUTES: *e2e-timeout
+          VISUAL_TIMEOUT_MINUTES: *visual-timeout
+          SMOKE_TIMEOUT_MINUTES: *smoke-timeout
+        run: node scripts/browser-timings.mjs
