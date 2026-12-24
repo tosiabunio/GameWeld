@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.138",
+    "sha": "f12655281e33426ff15ad96eccd4697afb678fc6",
+    "mergedAt": "2026-12-24T18:41:35Z",
+    "pr": 28,
+    "title": "Testy działania aplikacji w Firefoksie i WebKit",
+    "body": "Przed każdym wydaniem sprawdzamy teraz działanie aplikacji w Chromium, Firefoksie i WebKit. W WebKit na macOS po zamknięciu historii zmian fokus wraca do przycisku z numerem wersji, dzięki czemu można dalej poruszać się po stronie za pomocą klawiatury.",
+    "translations": {
+      "en": {
+        "title": "Application Tests in Firefox and WebKit",
+        "body": "Before each release, we now check the operation of the application in Chromium, Firefox and WebKit. In WebKit on macOS, after closing the changelog, the focus returns to the button with the version number, so you can move further around the page using the keyboard."
+      }
+    }
+  },
+  {
     "version": "1.0.137",
     "sha": "29e52ea552d7fc703d5824f0ab7fa2849ccbe3cc",
     "mergedAt": "2026-12-24T17:35:22Z",
