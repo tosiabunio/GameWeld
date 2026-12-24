@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.131",
+    "sha": "5a60be04f1c7e358a55f13b624ecaa9560b17502",
+    "mergedAt": "2026-12-24T14:28:17Z",
+    "pr": 21,
+    "title": "Detect your preferred browser language on the first visit",
+    "body": "- On your first visit, GameWeld uses the first language it supports in your browser’s list. For example, if you prefer German, Polish and English in that order, GameWeld opens in Polish.\n- If neither Polish nor English is on your list, GameWeld opens in English.\n- When you choose a language yourself, GameWeld remembers it in this browser for future visits, even before you sign in.",
+    "translations": {
+      "pl": {
+        "title": "Wykryj preferowany język przeglądarki przy pierwszej wizycie",
+        "body": "- Podczas pierwszej wizyty GameWeld używa pierwszego języka, który obsługuje na liście przeglądarki. Na przykład, jeśli w tej kolejności preferujesz język niemiecki, polski i angielski, GameWeld otwiera się w języku polskim.\n- Jeśli ani polski, ani angielski nie znajduje się na Twojej liście, GameWeld otwiera się w języku angielskim.\n- Kiedy sam wybierasz język, GameWeld zapamięta go w tej przeglądarce na przyszłe wizyty, nawet zanim się zalogujesz."
+      }
+    }
+  },
+  {
     "version": "1.0.130",
     "sha": "2582bd5b7a8a62d5aa1b49cf398ef424ad3981d1",
     "mergedAt": "2026-12-24T14:09:12Z",
