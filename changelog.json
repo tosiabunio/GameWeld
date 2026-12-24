@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.134",
+    "sha": "658132f1b327e3c320459eab257c53d5f73fa37d",
+    "mergedAt": "2026-12-24T16:13:03Z",
+    "pr": 24,
+    "title": "Poprawki w menu etykiet i na małych ekranach",
+    "body": "- Menu etykiet pokazuje pełne nazwy i wszystkie osiem kolorów. Wczytanie opisu zadania nie zamyka już menu.\n- Na telefonie możesz przewijać szerokie tabele bez przesuwania całej strony.\n- Karty projektów i formularze dopasowują się do szerokości ekranu, także podczas importu z Trello i przenoszenia zadań.\n- Klawisz Esc zamyka potwierdzenie bez zmiany wysokości nagłówka tablicy.",
+    "translations": {
+      "en": {
+        "title": "Fixes in the label menu and on small screens",
+        "body": "- The label menu shows full names and all eight colors. Loading the task description no longer closes the menu.\n- On your phone, you can scroll through wide tables without moving the entire page.\n- Project cards and forms adapt to the width of the screen, also when importing from Trello and moving tasks.\n- The Esc key closes the confirmation without changing the height of the board header."
+      }
+    }
+  },
+  {
     "version": "1.0.133",
     "sha": "d72706be9603ee5fe0c986e53c8f6cae3ea955fa",
     "mergedAt": "2026-12-24T15:33:26Z",
