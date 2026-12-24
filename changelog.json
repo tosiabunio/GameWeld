@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.145",
+    "sha": "7dd6f20d1032ec78e4637adb1181b90851ef5482",
+    "mergedAt": "2026-12-24T23:54:53Z",
+    "pr": 35,
+    "title": "Wykresy czasu testów w przeglądarkach",
+    "body": "Nowe wykresy pokazują, jak zmieniał się czas testów w Chromium, Firefoksie i WebKit w ciągu ostatnich 20 przebiegów. Dzięki temu łatwiej zauważyć, kiedy testy zaczęły trwać dłużej. Raport HTML z wykresami i dokładnymi wynikami można pobrać i otworzyć bez dostępu do internetu.",
+    "translations": {
+      "en": {
+        "title": "Test time charts in browsers",
+        "body": "The new charts show how the test time in Chromium, Firefox and WebKit has changed over the past 20 runs. This makes it easier to see when the tests started to last longer. The HTML report with charts and accurate results can be downloaded and opened without access to the Internet."
+      }
+    }
+  },
+  {
     "version": "1.0.144",
     "sha": "ebaee354248f0e7e246b34d2e32e7df237f7777a",
     "mergedAt": "2026-12-24T23:10:13Z",
