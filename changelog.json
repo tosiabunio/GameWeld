@@ -8,8 +8,8 @@
     "body": "- Choose **Auto** on the sign-in screen, on the Method page or in the top bar. In your profile, choose **Automatic (browser language)**.\n- This clears your saved language and immediately applies the first supported language in your browser’s list. Your page stays open and you keep unsaved edits.\n- GameWeld follows changes to your browser’s language preferences until you choose English or Polish again.",
     "translations": {
       "pl": {
-        "title": "Powrót do automatycznego wykrywania języka przeglądarki",
-        "body": "- Wybierz **Auto** na ekranie logowania, na stronie Metoda lub na górnym pasku. W swoim profilu wybierz **Automatyczny (język przeglądarki)**.\n- To usuwa zapisany język i natychmiast stosuje pierwszy obsługiwany język na liście przeglądarki. Twoja strona pozostaje otwarta, a Ty zachowasz niezapisane zmiany.\n- GameWeld jest następcą zmian preferencji językowych przeglądarki do czasu ponownego wyboru języka angielskiego lub polskiego."
+        "title": "Powrót do języka przeglądarki",
+        "body": "- Wybierz **Auto** na ekranie logowania, na stronie „Metoda” lub na górnym pasku. W profilu ta opcja nosi nazwę **Automatycznie (język przeglądarki)**.\n- GameWeld usunie zapisany wybór i od razu przełączy się na pierwszy obsługiwany język z listy w przeglądarce. Strona pozostanie otwarta, a niezapisane zmiany nie znikną.\n- Jeśli zmienisz kolejność języków w przeglądarce, GameWeld dostosuje się do niej. Możesz w każdej chwili wrócić do ręcznego wyboru polskiego lub angielskiego."
       }
     }
   },
@@ -22,8 +22,8 @@
     "body": "- On your first visit, GameWeld uses the first language it supports in your browser’s list. For example, if you prefer German, Polish and English in that order, GameWeld opens in Polish.\n- If neither Polish nor English is on your list, GameWeld opens in English.\n- When you choose a language yourself, GameWeld remembers it in this browser for future visits, even before you sign in.",
     "translations": {
       "pl": {
-        "title": "Wykryj preferowany język przeglądarki przy pierwszej wizycie",
-        "body": "- Podczas pierwszej wizyty GameWeld używa pierwszego języka, który obsługuje na liście przeglądarki. Na przykład, jeśli w tej kolejności preferujesz język niemiecki, polski i angielski, GameWeld otwiera się w języku polskim.\n- Jeśli ani polski, ani angielski nie znajduje się na Twojej liście, GameWeld otwiera się w języku angielskim.\n- Kiedy sam wybierasz język, GameWeld zapamięta go w tej przeglądarce na przyszłe wizyty, nawet zanim się zalogujesz."
+        "title": "Automatyczny wybór języka przy pierwszej wizycie",
+        "body": "- Przy pierwszej wizycie GameWeld wybiera pierwszy obsługiwany język z listy w przeglądarce. Jeśli na liście są kolejno niemiecki, polski i angielski, aplikacja otworzy się po polsku.\n- Jeśli na liście nie ma ani polskiego, ani angielskiego, aplikacja otworzy się po angielsku.\n- Gdy wybierzesz język ręcznie, GameWeld zapamięta go w tej przeglądarce i użyje przy kolejnych wizytach, jeszcze przed zalogowaniem."
       }
     }
   },
@@ -36,8 +36,8 @@
     "body": "- After signing in, select EN or PL in the top bar to switch between English and Polish without opening your profile.\n- The active language is highlighted. The page stays open, your drafts stay in place and your profile shows the same choice.\n- On narrower screens, an icon replaces the sign-out label to keep the controls within reach.",
     "translations": {
       "pl": {
-        "title": "Zmień język bezpośrednio z górnego paska",
-        "body": "- Po zalogowaniu się wybierz EN lub PL w górnym pasku, aby przełączać się między językiem angielskim a polskim bez otwierania profilu.\n- Podkreślony jest aktywny język. Strona pozostaje otwarta, Twoje projekty pozostają na swoim miejscu, a Twój profil pokazuje ten sam wybór.\n- Na węższych ekranach ikona zastępuje etykietę wylogowania, aby utrzymać elementy sterujące w zasięgu ręki."
+        "title": "Zmiana języka na górnym pasku",
+        "body": "- Po zalogowaniu możesz wybrać EN lub PL na górnym pasku bez otwierania profilu.\n- Aktywny język jest wyróżniony. Po zmianie języka strona pozostaje otwarta, szkice zostają zachowane, a w profilu widać ten sam wybór.\n- Na wąskich ekranach zamiast napisu „Wyloguj się” pojawia się ikona, dzięki czemu na pasku mieści się więcej przycisków."
       }
     }
   },
@@ -50,8 +50,8 @@
     "body": "- Switch between English and Polish on the sign-in screen, on the Method page or in your profile.\n- The interface, dates and messages update immediately. Your profile stays open and you keep unsaved edits.\n- Your browser remembers your choice. The language switch in the changelog still applies only to that window.",
     "translations": {
       "pl": {
-        "title": "Zmień język całej aplikacji bez przeładowywania strony",
-        "body": "- Przełączanie między językiem angielskim a polskim na ekranie logowania, na stronie Metoda lub w swoim profilu.\n- Interfejs, daty i wiadomości aktualizują się natychmiast. Twój profil pozostaje otwarty, a Ty zachowasz niezapisane zmiany.\n- Twoja przeglądarka pamięta Twój wybór. Przełącznik językowy w dzienniku zmian nadal dotyczy tylko tego okna."
+        "title": "Zmiana języka całej aplikacji bez przeładowywania strony",
+        "body": "- Język możesz zmienić na ekranie logowania, na stronie „Metoda” lub w profilu.\n- Napisy, daty i komunikaty od razu pojawią się w wybranym języku. Okno profilu pozostanie otwarte, a niezapisane zmiany nie znikną.\n- Przeglądarka zapamięta Twój wybór. Zmiana języka w oknie historii zmian nadal dotyczy tylko tego okna."
       }
     }
   },
@@ -64,8 +64,8 @@
     "body": "- Choose Polish or English at the top of the changelog without closing the window or reloading the page.\n- Titles, descriptions and dates update immediately.\n- This choice applies only to the open window. Your saved language stays the same.",
     "translations": {
       "pl": {
-        "title": "Zmień język w dzienniku zmian",
-        "body": "- Wybierz polski lub angielski u góry dziennika zmian bez zamykania okna lub przeładowania strony.\n- Tytuły, opisy i daty aktualizują się natychmiast.\n- Wybór ten dotyczy tylko otwartego okna. Twój zapisany język pozostaje taki sam."
+        "title": "Zmiana języka w oknie historii zmian",
+        "body": "- U góry okna historii zmian możesz wybrać polski lub angielski bez zamykania okna i przeładowywania strony.\n- Tytuły, opisy i daty od razu pojawią się w wybranym języku.\n- Wybór obowiązuje tylko do zamknięcia okna. Język aplikacji pozostanie bez zmian."
       }
     }
   },
@@ -78,8 +78,8 @@
     "body": "- Choose Polish or English on the sign-in screen.\n- Click the version number to read the changelog without signing in.\n- Your browser remembers your language preference.",
     "translations": {
       "pl": {
-        "title": "Zmień język na stronie logowania",
-        "body": "- Wybierz polski lub angielski na ekranie logowania.\n- Kliknij numer wersji, aby przeczytać dziennik zmian bez logowania.\n- Twoja przeglądarka pamięta preferencje językowe."
+        "title": "Wybór języka na ekranie logowania",
+        "body": "- Na ekranie logowania możesz wybrać polski lub angielski.\n- Kliknij numer wersji, aby przeczytać historię zmian bez logowania.\n- Przeglądarka zapamięta Twój wybór."
       }
     }
   },
@@ -92,8 +92,8 @@
     "body": "- GameWeld displays the release history in Polish or English, depending on your language settings.\n- New entries are translated automatically.\n- Select “Show original” to read the original text of any translated entry.",
     "translations": {
       "pl": {
-        "title": "Przeczytaj dziennik zmian w swoim języku",
-        "body": "- GameWeld wyświetla historię wydań w języku polskim lub angielskim, w zależności od ustawień językowych.\n- Nowe wpisy tłumaczone są automatycznie.\n- Wybierz „Pokaż oryginał”, aby przeczytać oryginalny tekst dowolnego przetłumaczonego wpisu."
+        "title": "Historia zmian w Twoim języku",
+        "body": "- W zależności od ustawień języka GameWeld wyświetla historię zmian po polsku lub angielsku.\n- Nowe wpisy są tłumaczone automatycznie.\n- Aby przeczytać wpis w języku autora, wybierz „Pokaż oryginał”."
       }
     }
   },

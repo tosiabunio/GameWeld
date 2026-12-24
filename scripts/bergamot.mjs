@@ -35,12 +35,13 @@ const files = {
   },
 };
 
-const config = `beam-size: 1
+// Compare several candidate translations before committing to a word sense.
+const config = `beam-size: 4
 normalize: 1.0
 word-penalty: 0
 cpu-threads: 0
 gemm-precision: int8shiftAlphaAll
-skip-cost: true
+skip-cost: false
 alignment: soft
 quiet: true
 quiet-translation: true
@@ -91,7 +92,9 @@ export async function translateBatch(from, texts) {
   try {
     for (const text of texts) {
       input.push_back(text);
-      options.push_back({ alignment: false, html: false, qualityScores: false });
+      // The changelog encoder supplies only its own inline tags. Bergamot aligns
+      // these with the translated words while translating the surrounding sentence.
+      options.push_back({ alignment: false, html: true, qualityScores: false });
     }
     result = service.translate(translator, input, options);
     return texts.map((_, i) => result.get(i).getTranslatedText());

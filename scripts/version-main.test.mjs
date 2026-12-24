@@ -83,6 +83,122 @@ test('a missing or duplicated version placeholder never changes a release number
   assert.deepEqual(result, [{}]);
 });
 
+test('a whole sentence gives the model context across emphasis, links and UI labels', async () => {
+  const entry = {
+    body: '- Click **Show original** to see the [full *description*](https://example.com/a).\n- In your profile, choose **Automatic (browser language)**.',
+  };
+  const [result] = await translateChangelog([entry], (from, texts) => {
+    assert.equal(from, 'en');
+    assert.deepEqual(texts, [
+      'Click GW1001 to see the <a>full <i>description</i></a>.',
+      'In your profile, choose GW1001.',
+    ]);
+    return ['Kliknij GW1001, aby zobaczyć <a>pełny <i>opis</i></a>.', 'W profilu wybierz GW1001.'];
+  });
+  assert.equal(
+    result.pl.body,
+    '- Kliknij **Pokaż oryginał**, aby zobaczyć [pełny *opis*](https://example.com/a).\n- W profilu wybierz **Automatycznie (język przeglądarki)**.',
+  );
+});
+
+test('release terminology distinguishes drafts from projects and keeps exact section names', async () => {
+  const entry = {
+    title: 'Save your drafts',
+    body: '- Your drafts are safe, even when you change projects.\n- Move a card from the **Backlog** to the **Workboard**.\n- GameWeld follows changes to your browser settings.',
+  };
+  const [result] = await translateChangelog([entry], (from, texts) => {
+    assert.equal(from, 'en');
+    assert.deepEqual(texts, [
+      'Save your <span>drafts</span>',
+      'Your <span>drafts</span> are safe, even when you change projects.',
+      'Move a card from the GW1001 to the GW1002.',
+      'GW1001 responds to changes in your browser settings.',
+    ]);
+    return [
+      'Zapisz swoje <span>przeciągi</span>',
+      'Twoje <span>projekty</span> są bezpieczne, nawet gdy zmieniasz projekty.',
+      'Przenieś kartę z GW1001 do GW1002.',
+      'GW1001 reaguje na zmiany ustawień przeglądarki.',
+    ];
+  });
+  assert.equal(result.pl.title, 'Zapisz swoje szkice');
+  assert.equal(
+    result.pl.body,
+    '- Twoje szkice są bezpieczne, nawet gdy zmieniasz projekty.\n- Przenieś kartę z sekcji **Backlog** do sekcji **Tablica**.\n- GameWeld reaguje na zmiany ustawień przeglądarki.',
+  );
+});
+
+test('Polish notes use natural English, including UI labels and both language names', async () => {
+  const entry = {
+    title: 'Otwórz Backlog',
+    body: '- Wybierz „Pokaż oryginał” w historii zmian.\n- Zachowaj szkic.\n- Dodano możliwość czytania opisów po polsku i angielsku bez logowania.',
+  };
+  const [result] = await translateChangelog([entry], (from, texts) => {
+    assert.equal(from, 'pl');
+    assert.deepEqual(texts, [
+      'Wybierz GW1001 w historii zmian.',
+      'Zachowaj <span>szkic</span>.',
+      'Dodano możliwość czytania opisów w języku polskim i angielskim bez logowania.',
+    ]);
+    return [
+      'Select GW1001 in the history of changes.',
+      'Keep the <span>sketch</span>.',
+      'Added the ability to read descriptions in Polish and English without logging in.',
+    ];
+  });
+  assert.equal(result.en.title, 'Open the Backlog');
+  assert.equal(
+    result.en.body,
+    '- Select “Show original” in the changelog.\n- Keep the draft.\n- You can now read descriptions in Polish and English without signing in.',
+  );
+});
+
+test('known labels translate in both directions without invoking the model', async () => {
+  const result = await translateChangelog(
+    [
+      { title: 'Show original', body: '**Pokaż tłumaczenie**' },
+      { title: 'Moje zadania', body: '**Save**' },
+    ],
+    () => assert.fail('Unexpected translation request'),
+  );
+  assert.deepEqual(result, [
+    { pl: { title: 'Pokaż oryginał' }, en: { body: '**Show translation**' } },
+    { en: { title: 'My tasks' }, pl: { body: '**Zapisz**' } },
+  ]);
+});
+
+test('corrupt formatting or protected text leaves the whole affected field in the original language', async () => {
+  for (const invalid of [
+    'Otwórz <b>opis</b>.',
+    'Otwórz <a>opis',
+    'Otwórz <a>opis</a> GW1234.',
+    '',
+  ]) {
+    const [result] = await translateChangelog(
+      [
+        {
+          title: 'Read the changelog',
+          body: 'Choose a language.\n\nRead [the full description](https://example.org).',
+        },
+      ],
+      () => ['Przeczytaj historię zmian', 'Wybierz język.', invalid],
+    );
+    assert.deepEqual(result, { pl: { title: 'Przeczytaj historię zmian' } });
+  }
+});
+
+test('terminology leaves inline code, HTML and links intact, even in tables with empty cells', async () => {
+  const body =
+    '| Task | Status |\n| --- | --- |\n| See `drafts` and [more](https://example.com/changelog) | |\n\n<span>Details</span>';
+  const [result] = await translateChangelog([{ body }], (from, texts) => {
+    assert.equal(from, 'en');
+    assert.doesNotMatch(texts.join(' '), /drafts|https|<span>/);
+    return texts.map((text) => text.toUpperCase());
+  });
+  assert.match(result.pl.body, /SEE `drafts` AND \[MORE\]\(https:\/\/example.com\/changelog\)/);
+  assert.match(result.pl.body, /<span>DETAILS<\/span>/);
+});
+
 // Each push goes to a private, local bare repository. Only GitHub's PR metadata is simulated.
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'gameweld-version-'));
