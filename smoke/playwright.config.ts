@@ -14,6 +14,8 @@ export default defineConfig({
   ],
   use: {
     baseURL: 'https://gameweld.eu/',
+    locale: 'en-US',
+    actionTimeout: 5_000,
     navigationTimeout: 15_000,
     extraHTTPHeaders: { 'Cache-Control': 'no-cache' },
     screenshot: 'only-on-failure',

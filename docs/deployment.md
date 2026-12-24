@@ -314,23 +314,34 @@ and no sudo.
 
 ### Post-deployment smoke tests
 
-Each browser opens [gameweld.eu](https://gameweld.eu/) in a new anonymous session. It checks for
-HTTP 200, the GameWeld heading, a visible version button in the viewport and a sign-in option
-loaded from the API. The button text must match `v` followed by the version in the deployed
-commit's root `package.json`. The tests never sign in or modify project data.
+Each browser runs two independent scenarios against [gameweld.eu](https://gameweld.eu/).
+Both start in a fresh anonymous session and check for HTTP 200, the GameWeld heading,
+a visible version button in the viewport and a sign-in option loaded from the API. The
+button text must match `v` followed by the version in the deployed commit's root `package.json`.
 
-Each browser clicks the version button, reads the latest PR in English and switches the open
+The public scenario clicks the version button, reads the latest PR in English and switches the open
 dialog to Polish. In both languages it checks the release version, the PR link, the title
 and the full visible description against the deployed commit's `changelog.json`. The comparison
 uses the text readers see after Markdown formatting. A missing description or the same text
 in both languages fails the check, even when the interface labels change correctly.
 
-Dokploy may briefly serve the previous image or return an error. Each browser retries the full
-navigation for up to two minutes. If a browser still fails, the workflow fails and the other
-browsers finish. Download its artifact, such as `smoke-report-webkit`, within seven days to
-inspect the HTML report, screenshot and trace. A failed check does not roll back the release.
+The demo scenario signs in as **Devin Developer** and opens **Demo project** from the project
+list. It follows the project tabs from Backlog to Breakdown, then Workboard and back to Backlog.
+It checks the active tab, the current project's URL and loaded data such as cards, backlog links
+and board columns. It never edits project data. After each attempt it signs out through the API,
+even if a page failed to load.
+
+Dokploy may briefly serve the previous image and the daily demo reset can interrupt a session.
+Each scenario retries for up to two minutes. Each demo attempt starts at the sign-in page and
+reads the project link again because a reset changes the project ID.
+
+If a browser still fails, the workflow fails and the other browsers finish. Download its artifact,
+such as `smoke-report-webkit`, within seven days to inspect the HTML report and screenshot.
+Only the public scenario records a trace, so session cookies stay out of trace files.
+A failed check does not roll back the release.
 
 To recheck production locally, check out the deployed version commit and run `make setup`
 followed by `npm run test:smoke`. To check one engine, use
-`npm run test:smoke -- --project=firefox`. Open `playwright-report/smoke/index.html` for the
+`npm run test:smoke -- --project=firefox`. Run only the signed-in flow with
+`npm run test:smoke -- demo.spec.ts`. Open `playwright-report/smoke/index.html` for the
 local report. These checks do not start a development server or database.
