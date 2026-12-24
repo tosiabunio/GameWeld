@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.133",
+    "sha": "d72706be9603ee5fe0c986e53c8f6cae3ea955fa",
+    "mergedAt": "2026-12-24T15:33:26Z",
+    "pr": 23,
+    "title": "Bardziej naturalne tłumaczenia w historii zmian",
+    "body": "- GameWeld tłumaczy teraz całe zdania, nawet jeśli zawierają linki lub pogrubiony tekst.\n- Nazwy przycisków w historii zmian są takie same jak w aplikacji. Wybierz **Pokaż oryginał**, aby porównać tłumaczenie z oryginałem.\n- Poprawiliśmy też polskie tłumaczenia siedmiu poprzednich wpisów.",
+    "translations": {
+      "en": {
+        "title": "More natural translations in the changelog",
+        "body": "- GameWeld now translates entire sentences, even if they contain links or bold text.\n- The button names in the changelog are the same as in the app. Choose **Show original** to compare the translation with the original.\n- We have also improved the Polish translations of seven previous entries."
+      }
+    }
+  },
+  {
     "version": "1.0.132",
     "sha": "d91c76c4168274e36d4772135f520dfd94269dd9",
     "mergedAt": "2026-12-24T15:07:02Z",
