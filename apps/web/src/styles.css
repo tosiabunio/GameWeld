@@ -986,7 +986,9 @@ button.app-version:focus-visible {
   gap: 14px;
   font-size: 0.9rem;
 }
-.language-switch [aria-current] {
+.language-switch button[aria-current] {
+  color: var(--fg);
+  cursor: default;
   font-weight: 600;
 }
 
@@ -1034,20 +1036,20 @@ button.app-version:focus-visible {
   gap: 4px 16px;
   margin-top: 10px;
 }
-.auth-tools .language-switch {
+:is(.auth-tools, .changelog) .language-switch {
   gap: 2px;
   padding: 3px;
   border-radius: var(--r-md);
   background: var(--sunken);
 }
-.auth-tools .language-switch > * {
+:is(.auth-tools, .changelog) .language-switch > button {
   padding: 6px 10px;
   font-size: inherit;
   line-height: 1.4;
   border: 0;
   border-radius: var(--r-sm);
 }
-.auth-tools .language-switch [aria-current] {
+:is(.auth-tools, .changelog) .language-switch button[aria-current] {
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
@@ -3184,11 +3186,16 @@ html.modal-open {
   width: min(660px, calc(100vw - 32px));
   margin: auto;
   background: var(--surface);
+  overflow-anchor: none;
 }
 .changelog .modal-head {
   margin: 0;
+  gap: 12px;
   padding: 14px 16px 14px 24px;
   background: var(--surface);
+}
+.changelog .modal-head h2 {
+  margin-right: auto;
 }
 .changelog-body {
   padding: 24px;
@@ -3285,7 +3292,11 @@ html.modal-open {
     padding: 10px 8px 10px 16px;
   }
   .changelog .modal-head {
+    gap: 6px;
     padding: 10px 8px 10px 16px;
+  }
+  .changelog .language-switch > button {
+    padding-inline: 7px;
   }
   .changelog-body {
     padding: 20px 16px;

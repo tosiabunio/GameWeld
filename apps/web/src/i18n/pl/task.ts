@@ -104,7 +104,6 @@ export const texts: Record<string, string> = {
   'Mention a member': 'Wspomnij osobę',
   'Markdown works here: **bold**, lists, links. Type @ to mention someone.':
     'Działa tu Markdown: **pogrubienie**, listy, linki. Wpisz @, aby o kimś wspomnieć.',
-  image: 'obraz',
 
   // Attachments
   'Upload failed': 'Nie udało się przesłać pliku',

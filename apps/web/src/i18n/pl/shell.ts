@@ -10,11 +10,6 @@ export const texts: Record<string, string> = {
   'Switch persona': 'Zmień personę',
   'Sign out': 'Wyloguj się',
   Method: 'Metoda',
-  Changelog: 'Historia zmian',
-  'Could not load the changelog.': 'Nie udało się wczytać historii zmian.',
-  'Show older versions': 'Pokaż starsze wersje',
-  'Show original': 'Pokaż oryginał',
-  'Show translation': 'Pokaż tłumaczenie',
   'How GameWeld works: the method': 'Jak działa GameWeld: metoda',
   'Source code on GitHub': 'Kod źródłowy na GitHubie',
   'GameWeld is open source.': 'GameWeld jest otwartym oprogramowaniem.',
@@ -129,7 +124,6 @@ export const texts: Record<string, string> = {
   'Upload a picture': 'Prześlij zdjęcie',
   'Change the circle': 'Zmień kadr',
   'Remove picture': 'Usuń zdjęcie',
-  Language: 'Język',
   'Kept in this browser. The page reloads in the new language.':
     'Zapamiętywany w tej przeglądarce. Strona wczyta się ponownie w nowym języku.',
 

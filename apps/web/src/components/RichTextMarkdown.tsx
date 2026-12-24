@@ -1,7 +1,8 @@
+import { useContext } from 'react';
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
-import { t } from '../i18n/index.ts';
+import { LocaleContext } from '../i18n/index.ts';
 import { MENTION_PREFIX } from './RichText.tsx';
 
 /**
@@ -18,6 +19,7 @@ export default function RichTextMarkdown({
   text: string;
   className?: string;
 }) {
+  const { t } = useContext(LocaleContext);
   return (
     <div className={`rich-text ${className}`.trim()}>
       <Markdown

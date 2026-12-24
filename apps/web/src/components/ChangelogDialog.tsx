@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { lang, t, type Lang } from '../i18n/index.ts';
+import { lang as pageLang, LocaleContext, type Lang } from '../i18n/index.ts';
+import { texts as polish } from '../i18n/pl/releaseLabels.ts';
+import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { LoadError } from './LoadError.tsx';
 import type RichTextMarkdown from './RichTextMarkdown.tsx';
 
@@ -23,6 +25,7 @@ async function loadChangelog() {
 }
 
 function ReleaseNotes({ entry, Markdown }: { entry: Release; Markdown: typeof RichTextMarkdown }) {
+  const { lang, t } = useContext(LocaleContext);
   const [original, setOriginal] = useState(false);
   const translation = entry.translations?.[lang];
   const title = (!original && translation?.title) || entry.title;
@@ -45,7 +48,6 @@ function ReleaseNotes({ entry, Markdown }: { entry: Release; Markdown: typeof Ri
 }
 
 const pageSize = 10;
-const date = new Intl.DateTimeFormat(lang, { dateStyle: 'long' });
 
 export function ChangelogDialog({
   sourceUrl,
@@ -55,8 +57,40 @@ export function ChangelogDialog({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const anchor = useRef<{ item: HTMLElement; offset: number } | null>(null);
+  const [lang, setLang] = useState(pageLang);
+  const date = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'long' }), [lang]);
+  const t = (text: string) => (lang === 'pl' ? (polish[text] ?? text) : text);
   const [content, setContent] = useState<Awaited<ReturnType<typeof loadChangelog>> | null>();
   const [limit, setLimit] = useState(pageSize);
+
+  // Text and dates can wrap differently. Keep the release being read just
+  // below the sticky header, even after loading several pages of older entries.
+  function changeLanguage(next: Lang) {
+    const element = dialog.current!;
+    if (element.scrollTop > 0) {
+      const edge = header.current!.getBoundingClientRect().bottom;
+      for (const item of element.querySelectorAll<HTMLElement>('.changelog-body > ol > li')) {
+        const { top, bottom } = item.getBoundingClientRect();
+        if (bottom > edge) {
+          anchor.current = { item, offset: top - edge };
+          break;
+        }
+      }
+    }
+    setLang(next);
+  }
+
+  useLayoutEffect(() => {
+    if (!anchor.current) return;
+    const { item, offset } = anchor.current;
+    const { top, height } = item.getBoundingClientRect();
+    const edge = header.current!.getBoundingClientRect().bottom;
+    // If the shorter translation would scroll out of sight, start at its heading.
+    dialog.current!.scrollTop += top - edge - (height + offset > 0 ? offset : 0);
+    anchor.current = null;
+  }, [lang]);
 
   function load() {
     setContent(undefined);
@@ -80,62 +114,71 @@ export function ChangelogDialog({
   }
 
   return createPortal(
-    <dialog
-      ref={dialog}
-      className="modal changelog"
-      aria-labelledby="changelog-title"
-      onCancel={close}
-      onClick={(event) => event.target === event.currentTarget && close()}
-    >
-      <header className="modal-head">
-        <h2 id="changelog-title">{t('Changelog')}</h2>
-        <button type="button" className="quiet modal-close" aria-label={t('Close')} onClick={close}>
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="m3.5 3.5 9 9m0-9-9 9"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-      </header>
-      <div className="changelog-body">
-        {content === undefined ? (
-          <p role="status">{t('Loading…')}</p>
-        ) : content === null ? (
-          <LoadError message={t('Could not load the changelog.')} retry={load} />
-        ) : (
-          <>
-            <ol>
-              {content.entries.slice(0, limit).map((entry) => (
-                <li key={entry.version}>
-                  <div className="release-meta">
-                    <strong>v{entry.version}</strong>
-                    <time dateTime={entry.mergedAt}>{date.format(new Date(entry.mergedAt))}</time>
-                    {entry.pr && (
-                      <a
-                        href={`${sourceUrl}/pull/${entry.pr}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        PR #{entry.pr}
-                      </a>
-                    )}
-                  </div>
-                  <ReleaseNotes entry={entry} Markdown={content.Markdown} />
-                </li>
-              ))}
-            </ol>
-            {limit < content.entries.length && (
-              <button type="button" onClick={() => setLimit(limit + pageSize)}>
-                {t('Show older versions')}
-              </button>
-            )}
-          </>
-        )}
-      </div>
-    </dialog>,
+    <LocaleContext.Provider value={{ lang, t, setLang: changeLanguage }}>
+      <dialog
+        ref={dialog}
+        lang={lang}
+        className="modal changelog"
+        aria-labelledby="changelog-title"
+        onCancel={close}
+        onClick={(event) => event.target === event.currentTarget && close()}
+      >
+        <header ref={header} className="modal-head">
+          <h2 id="changelog-title">{t('Changelog')}</h2>
+          <LanguageSwitcher />
+          <button
+            type="button"
+            className="quiet modal-close"
+            aria-label={t('Close')}
+            onClick={close}
+          >
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path
+                d="m3.5 3.5 9 9m0-9-9 9"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </header>
+        <div className="changelog-body">
+          {content === undefined ? (
+            <p role="status">{t('Loading…')}</p>
+          ) : content === null ? (
+            <LoadError message={t('Could not load the changelog.')} retry={load} />
+          ) : (
+            <>
+              <ol>
+                {content.entries.slice(0, limit).map((entry) => (
+                  <li key={entry.version}>
+                    <div className="release-meta">
+                      <strong>v{entry.version}</strong>
+                      <time dateTime={entry.mergedAt}>{date.format(new Date(entry.mergedAt))}</time>
+                      {entry.pr && (
+                        <a
+                          href={`${sourceUrl}/pull/${entry.pr}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          PR #{entry.pr}
+                        </a>
+                      )}
+                    </div>
+                    <ReleaseNotes key={lang} entry={entry} Markdown={content.Markdown} />
+                  </li>
+                ))}
+              </ol>
+              {limit < content.entries.length && (
+                <button type="button" onClick={() => setLimit(limit + pageSize)}>
+                  {t('Show older versions')}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </dialog>
+    </LocaleContext.Provider>,
     document.body,
   );
 }
