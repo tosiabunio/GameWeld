@@ -1,0 +1,93 @@
+name: Deploy GameWeld
+
+# The caller holds the deployment lock through the last browser check.
+on:
+  workflow_call:
+    inputs:
+      release_sha:
+        required: true
+        type: string
+    secrets:
+      DEPLOY_SSH_KEY:
+        required: false
+      DEPLOY_HOST:
+        required: false
+      DEPLOY_HOST_KEY:
+        required: false
+
+jobs:
+  rollout:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      deployed: ${{ steps.rollout.outputs.deployed }}
+    env:
+      RELEASE_SHA: ${{ inputs.release_sha }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      # The server's host key (`ssh-ed25519 AAAA…`), pinned so the key is only ever offered to it.
+      DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the tested image as latest if main still points to it
+        id: promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$tip" != "$RELEASE_SHA" ]]; then
+            echo "Skipping deployment of a superseded commit."
+            exit 0
+          fi
+          docker buildx imagetools create \
+            --tag ghcr.io/tosiabunio/gameweld:latest \
+            "ghcr.io/tosiabunio/gameweld:sha-$RELEASE_SHA"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      # The key may only run the server's deploy script, which asks Dokploy to pull `latest`.
+      - name: Roll out on gameweld.eu
+        id: rollout
+        if: steps.promote.outputs.published == 'true' && env.DEPLOY_SSH_KEY != ''
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s %s\n' "$DEPLOY_HOST" "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "deploy@$DEPLOY_HOST" "$RELEASE_SHA"
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: rollout
+    if: needs.rollout.outputs.deployed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.release_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspaces=false --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:smoke -- --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: smoke-report-${{ matrix.browser }}
+          path: playwright-report/smoke
+          retention-days: 7
