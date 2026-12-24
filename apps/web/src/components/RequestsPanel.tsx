@@ -9,8 +9,9 @@ import type {
 import { CATEGORY_LABELS, TASK_CATEGORIES, TASK_CATEGORY_LABELS } from '@gameweld/domain';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { api, ApiError } from '../api.ts';
-import { t, tj, tp } from '../i18n/index.ts';
+import { api } from '../api.ts';
+import { formatDate, t, tj, tp } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { LoadError } from './LoadError.tsx';
 import { useProject } from '../pages/ProjectPage.tsx';
 import { useCurrentUser } from '../session.tsx';
@@ -41,7 +42,7 @@ export function RequestsPanel({
     verb: 'approve' | 'reject';
     note: string;
   } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   const [loadFailed, setLoadFailed] = useState(false);
   const reload = useCallback(async () => {
@@ -65,7 +66,7 @@ export function RequestsPanel({
       await action();
     } catch (e) {
       ok = false;
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
     }
     setDeciding(null);
     await reload();
@@ -147,7 +148,7 @@ export function RequestsPanel({
                         {
                           item: r.item.title,
                           name: r.requester.displayName,
-                          date: new Date(r.createdAt).toLocaleDateString(),
+                          date: formatDate(r.createdAt),
                         },
                         {
                           1: (s) => (

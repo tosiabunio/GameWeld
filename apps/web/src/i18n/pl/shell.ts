@@ -11,6 +11,7 @@ export const texts: Record<string, string> = {
   'Sign out': 'Wyloguj się',
   Method: 'Metoda',
   'How GameWeld works: the method': 'Jak działa GameWeld: metoda',
+  'Could not load the method.': 'Nie udało się wczytać opisu metody.',
   'Source code on GitHub': 'Kod źródłowy na GitHubie',
   'GameWeld is open source.': 'GameWeld jest otwartym oprogramowaniem.',
 
@@ -124,8 +125,8 @@ export const texts: Record<string, string> = {
   'Upload a picture': 'Prześlij zdjęcie',
   'Change the circle': 'Zmień kadr',
   'Remove picture': 'Usuń zdjęcie',
-  'Kept in this browser. The page reloads in the new language.':
-    'Zapamiętywany w tej przeglądarce. Strona wczyta się ponownie w nowym języku.',
+  'The language changes immediately. This browser remembers your choice.':
+    'Język zmienia się od razu. Ta przeglądarka zapamięta Twój wybór.',
 
   // API tokens, in the profile
   'API tokens': 'Tokeny API',

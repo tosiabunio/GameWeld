@@ -12,7 +12,7 @@ import type { MyTask } from '@gameweld/domain';
 import { TASK_CATEGORY_LABELS } from '@gameweld/domain';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { ChecklistProgress } from '../components/Checklist.tsx';
 import { DisplayMenu } from '../components/DisplayMenu.tsx';
 import { LabelChips, TaskFlags } from '../components/TaskBadges.tsx';
@@ -20,6 +20,7 @@ import { TaskStatus } from '../components/TaskStatus.tsx';
 import { useCardSensors } from '../dragSensors.ts';
 import { dragAccessibility } from '../dragAnnouncements.ts';
 import { t, tp } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { isCardClick, useTaskLinks } from '../taskLinks.ts';
 import { useProject } from './ProjectPage.tsx';
 
@@ -32,14 +33,14 @@ export function MyTasksPage() {
   const { project, dataVersion } = useProject();
   const taskLinks = useTaskLinks(project.id);
   const [tasks, setTasks] = useState<MyTask[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     try {
       setTasks(await api.myTasks(project.id));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Could not load your tasks'));
+      setError('Could not load your tasks', e);
     }
   }, [project.id]);
 
@@ -116,7 +117,7 @@ export function MyTasksPage() {
         }),
       );
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
       await reload();
     }
   }

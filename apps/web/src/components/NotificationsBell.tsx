@@ -2,7 +2,7 @@ import type { Notification, NotificationSummary, WaitingEntry } from '@gameweld/
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api } from '../api.ts';
-import { t, tj } from '../i18n/index.ts';
+import { formatDate, t, tj } from '../i18n/index.ts';
 import { subscribeLive } from '../live.ts';
 import { ActionMenu } from './ActionMenu.tsx';
 import { Avatar } from './Brand.tsx';
@@ -265,5 +265,5 @@ function ago(iso: string): string {
   if (minutes < 1) return t('just now');
   if (minutes < 60) return t('{n} min ago', { n: minutes });
   if (minutes < 60 * 24) return t('{n} h ago', { n: Math.round(minutes / 60) });
-  return new Date(iso).toLocaleDateString();
+  return formatDate(iso);
 }

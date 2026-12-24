@@ -1,7 +1,7 @@
 import type { ActivityEntry, ActivityQuery } from '@gameweld/domain';
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
-import { t, tj } from '../i18n/index.ts';
+import { formatDateTime, t, tj } from '../i18n/index.ts';
 import { clientId, subscribeLive } from '../live.ts';
 import { useProject } from '../pages/ProjectPage.tsx';
 import { LoadError } from './LoadError.tsx';
@@ -208,7 +208,7 @@ export function History({
               const extra = detail(e);
               return (
                 <li key={e.id} data-testid="history-entry">
-                  <span className="muted small">{new Date(e.createdAt).toLocaleString()}</span>{' '}
+                  <span className="muted small">{formatDateTime(e.createdAt)}</span>{' '}
                   {tj(
                     '<1>{actor}</1> {action}',
                     {

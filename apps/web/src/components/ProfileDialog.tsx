@@ -1,8 +1,9 @@
 import type { AvatarCrop, MyAvatar } from '@gameweld/domain';
 import { PREVIEW_IMAGE_TYPES } from '@gameweld/domain';
-import { useEffect, useRef, useState } from 'react';
-import { api, ApiError } from '../api.ts';
-import { lang, LANGUAGES, setLang, t, type Lang } from '../i18n/index.ts';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { api } from '../api.ts';
+import { LANGUAGES, LocaleContext, t, type Lang } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useCurrentUser, useSession } from '../session.tsx';
 import { ApiTokens } from './ApiTokens.tsx';
 import { AvatarCropper } from './AvatarCropper.tsx';
@@ -18,11 +19,12 @@ type Editing = { src: string; file: File } | { src: string; initial: AvatarCrop 
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const user = useCurrentUser();
+  const { lang, setLang, pending, error: languageError } = useContext(LocaleContext);
   const { refresh } = useSession();
   const [avatar, setAvatar] = useState<MyAvatar | null | undefined>(undefined);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
     setStatus(null);
     if (!file) return;
     if (!PREVIEW_IMAGE_TYPES.has(file.type)) {
-      setError(t('Choose a PNG, JPEG, GIF, or WebP picture.'));
+      setError('Choose a PNG, JPEG, GIF, or WebP picture.');
       return;
     }
     setEditing({ src: URL.createObjectURL(file), file });
@@ -66,7 +68,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
       await refresh();
       setStatus(done);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
     } finally {
       setBusy(false);
     }
@@ -128,7 +130,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
         )}
         {status && !editing && (
           <p className="ok" role="status">
-            {status}
+            {t(status)}
           </p>
         )}
         {editing ? (
@@ -142,7 +144,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
               void run(
                 () =>
                   'file' in editing ? api.uploadAvatar(editing.file, crop) : api.cropAvatar(crop),
-                t('Picture saved.'),
+                'Picture saved.',
               )
             }
           />
@@ -182,7 +184,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
                     void run(async () => {
                       await api.deleteAvatar();
                       return null;
-                    }, t('Picture removed; your initials are shown instead.'))
+                    }, 'Picture removed; your initials are shown instead.')
                   }
                 >
                   {t('Remove picture')}
@@ -196,7 +198,8 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
         <h2 id="language-heading">{t('Language')}</h2>
         <select
           aria-label={t('Language')}
-          value={lang}
+          value={pending ?? lang}
+          aria-busy={!!pending}
           onChange={(e) => setLang(e.target.value as Lang)}
         >
           {Object.entries(LANGUAGES).map(([code, name]) => (
@@ -205,8 +208,13 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
             </option>
           ))}
         </select>
+        {languageError && (
+          <p role="alert" className="error small">
+            {languageError}
+          </p>
+        )}
         <p className="muted small">
-          {t('Kept in this browser. The page reloads in the new language.')}
+          {t('The language changes immediately. This browser remembers your choice.')}
         </p>
       </section>
       <ApiTokens />

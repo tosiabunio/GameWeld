@@ -98,8 +98,8 @@ test('Done shows what was accepted lately, and the rest by month behind "Show ol
   } finally {
     await db.end();
   }
-  const month = (daysAgo: number) =>
-    new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(
+  const month = (daysAgo: number, lang = 'en') =>
+    new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(
       new Date(now - daysAgo * 86_400_000),
     );
 
@@ -120,6 +120,17 @@ test('Done shows what was accepted lately, and the rest by month behind "Show ol
   await heading.click();
   await expect(heading).toHaveAttribute('aria-expanded', 'false');
   await expect(cards.filter({ hasText: 'Old 1' })).toHaveCount(0);
+  // The month has a new label but keeps its identity and its folded state.
+  await page.getByTestId('current-user').click();
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('pl');
+  await page.getByRole('button', { name: 'Zamknij profil' }).click();
+  const translated = done.getByRole('button', { name: new RegExp(`^${month(61, 'pl')}`, 'i') });
+  await expect(translated).toHaveAttribute('aria-expanded', 'false');
+  await expect(cards.filter({ hasText: 'Old 1' })).toHaveCount(0);
+  await page.getByTestId('current-user').click();
+  await page.getByRole('combobox', { name: 'Język' }).selectOption('en');
+  await page.getByRole('button', { name: 'Close profile' }).click();
+  await expect(heading).toHaveAttribute('aria-expanded', 'false');
   await heading.click();
   await expect(cards.filter({ hasText: 'Old 1' })).toHaveCount(1);
   await done.getByRole('button', { name: 'Show fewer' }).click();

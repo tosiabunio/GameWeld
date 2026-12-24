@@ -6,8 +6,9 @@ import {
   type UpdateTaskInput,
 } from '@gameweld/domain';
 import { useState } from 'react';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useProject } from '../pages/ProjectPage.tsx';
 import { ActionMenu } from './ActionMenu.tsx';
 import { DateInput } from './DateInput.tsx';
@@ -130,7 +131,7 @@ function LabelPicker({
     color: 'blue',
   });
   const [editing, setEditing] = useState<Label | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
   const mine = new Set(task.labels.map((l) => l.id));
 
   async function labels(action: () => Promise<Label[]>): Promise<Label[] | null> {
@@ -140,7 +141,7 @@ function LabelPicker({
       await reload();
       return all;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
       return null;
     }
   }

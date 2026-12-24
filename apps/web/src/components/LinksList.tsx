@@ -1,7 +1,7 @@
 import type { ItemLink } from '@gameweld/domain';
 import { useState, type SubmitEvent } from 'react';
-import { ApiError } from '../api.ts';
 import { t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 
 /** External links on an item or task. Adding and removing is wired by the parent. */
 export function LinksList({
@@ -17,7 +17,7 @@ export function LinksList({
 }) {
   const [url, setUrl] = useState('');
   const [label, setLabel] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
@@ -25,7 +25,7 @@ export function LinksList({
       await action();
       return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
       return false;
     }
   }

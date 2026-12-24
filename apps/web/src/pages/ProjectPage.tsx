@@ -36,20 +36,14 @@ export function ProjectPage({ openTask }: { openTask: OpenTask | null }) {
   const { projectId } = useParams<{ projectId: string }>();
   const location = useLocation();
   const [project, setProject] = useState<ProjectDetail | null>(null);
-  const [error, setError] = useState<{ text: string; gone: boolean } | null>(null);
+  const [error, setError] = useState<'gone' | 'unavailable' | null>(null);
 
   const reload = useCallback(async () => {
     try {
       setProject(await api.project(projectId!));
       setError(null);
     } catch (e) {
-      const gone = e instanceof ApiError && e.status === 404;
-      setError({
-        text: gone
-          ? t('Project not found, or you are not a member.')
-          : t('Could not load the project'),
-        gone,
-      });
+      setError(e instanceof ApiError && e.status === 404 ? 'gone' : 'unavailable');
     }
   }, [projectId]);
 
@@ -105,13 +99,13 @@ export function ProjectPage({ openTask }: { openTask: OpenTask | null }) {
   // does so only while there is nothing to show: once the project is on screen, a reload that
   // fails (the network, a restart of the server) leaves it there, with whatever is being
   // written in it, and the next reload tries again.
-  if (error && (error.gone || !project || project.id !== projectId)) {
+  if (error && (error === 'gone' || !project || project.id !== projectId)) {
     return (
       <Shell>
-        {error.gone ? (
-          <p className="error">{error.text}</p>
+        {error === 'gone' ? (
+          <p className="error">{t('Project not found, or you are not a member.')}</p>
         ) : (
-          <LoadError message={error.text} retry={() => void reload()} />
+          <LoadError message={t('Could not load the project')} retry={() => void reload()} />
         )}
       </Shell>
     );

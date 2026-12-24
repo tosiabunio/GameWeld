@@ -6,9 +6,17 @@ import {
   laneOf,
   MOSCOW_CATEGORIES,
 } from '@gameweld/domain';
-import { useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from 'react';
 import { Link, useNavigate } from 'react-router';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { backlogFiltersOn, matchesItem, useCardFilters } from '../cardFilters.ts';
 import { ActionMenu } from '../components/ActionMenu.tsx';
 import { CardFilterControls, CardFilterRow } from '../components/CardFilterBar.tsx';
@@ -16,9 +24,10 @@ import { CardLanes, type Lane } from '../components/CardLanes.tsx';
 import { coverImages, NOT_A_COVER_IMAGE } from '../components/coverDrop.ts';
 import { DisplayMenu } from '../components/DisplayMenu.tsx';
 import { useDisplayOptions } from '../displayOptions.ts';
-import { acceptedMonth, recentCount } from '../doneWindow.ts';
+import { acceptedMonth, acceptedMonthKey, recentCount } from '../doneWindow.ts';
 import { LoadError } from '../components/LoadError.tsx';
-import { lang, t, tj, tp } from '../i18n/index.ts';
+import { LocaleContext, t, tj, tp } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { LANE_PAGE } from '../lanePaging.ts';
 import { useDoneHistory } from '../useDoneHistory.ts';
 import { useProject } from './ProjectPage.tsx';
@@ -27,6 +36,7 @@ const isCategory = (lane: string): lane is MoscowCategory =>
   (MOSCOW_CATEGORIES as readonly string[]).includes(lane);
 
 export function BacklogPage() {
+  const { lang } = useContext(LocaleContext);
   const { project, backlogVersion } = useProject();
   const [filters] = useCardFilters(project.id);
   const [revision, setRevision] = useState(0);
@@ -38,7 +48,7 @@ export function BacklogPage() {
   const navigate = useNavigate();
   const canManage = project.permissions['backlog.manage'];
   const [items, setItems] = useState<BacklogItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   const canSelectScope = project.permissions['board.select_scope'];
   const [board, setBoard] = useState<ScopeSummary | null>(null);
@@ -85,7 +95,7 @@ export function BacklogPage() {
     try {
       await action();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
     }
     setRevision((v) => v + 1);
     await reload();
@@ -145,7 +155,8 @@ export function BacklogPage() {
               total: done?.total ?? 0,
               matched: done?.matched ?? 0,
               onLimitChange: setLimit,
-              groupOf: (item: BacklogItem) => acceptedMonth(item, lang),
+              groupOf: acceptedMonthKey,
+              groupTitle: (item: BacklogItem) => acceptedMonth(item, lang),
               ...(filtering
                 ? {}
                 : { limit: recentCount(grouped.get('done')!, doneWindow, new Date(), LANE_PAGE) }),
@@ -164,7 +175,7 @@ export function BacklogPage() {
             }
           : {}),
       })),
-    [grouped, canManage, project.id, filtering, filters, doneWindow, done, setLimit],
+    [grouped, canManage, project.id, filtering, filters, doneWindow, done, setLimit, lang],
   );
 
   const retry = (

@@ -1,5 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/** Hold an asset request until the test has exercised the UI during loading. */
+export function pauseDownload() {
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  return { pending, resume };
+}
+
 /**
  * The picker signs in through a background request, so every path into a session waits for the
  * signed-in shell before the test navigates. Going straight to a URL after the click races the

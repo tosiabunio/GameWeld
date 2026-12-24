@@ -1,7 +1,8 @@
 import type { BacklogItemDetail } from '@gameweld/domain';
 import { useState, type SubmitEvent } from 'react';
-import { api, ApiError } from '../api.ts';
-import { t, tj } from '../i18n/index.ts';
+import { api } from '../api.ts';
+import { formatDateTime, t, tj } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { Comments } from './Comments.tsx';
 import { useProject } from '../pages/ProjectPage.tsx';
 
@@ -22,7 +23,7 @@ export function ReviewPanel({
   const canComment = project.permissions['task.work'];
   const [mode, setMode] = useState<'idle' | 'accept' | 'reject'>('idle');
   const [note, setNote] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
@@ -33,13 +34,12 @@ export function ReviewPanel({
       setNote('');
       return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
       await onChanged();
       return false;
     }
   }
 
-  const fmt = (iso: string) => new Date(iso).toLocaleString();
   const showPanel =
     item.state !== 'open' ||
     item.acceptanceHistory.length > 0 ||
@@ -142,7 +142,7 @@ export function ReviewPanel({
             '<1>Accepted</1> by {name} on {date}',
             {
               name: item.acceptance.acceptedBy.displayName,
-              date: fmt(item.acceptance.acceptedAt),
+              date: formatDateTime(item.acceptance.acceptedAt),
             },
             { 1: (s) => <strong>{s}</strong> },
           )}
@@ -161,13 +161,13 @@ export function ReviewPanel({
                     a.invalidatedAt
                       ? 'Accepted by {name} on {date}'
                       : 'Current acceptance by {name} on {date}',
-                    { name: a.acceptedBy.displayName, date: fmt(a.acceptedAt) },
+                    { name: a.acceptedBy.displayName, date: formatDateTime(a.acceptedAt) },
                   )}
                   {a.note && <> · {t('“{note}”', { note: a.note })}</>}
                 </span>
                 {a.invalidatedAt && (
                   <span className="muted">
-                    {t('superseded {date}', { date: fmt(a.invalidatedAt) })}
+                    {t('superseded {date}', { date: formatDateTime(a.invalidatedAt) })}
                     {a.invalidatedReason && ` (${a.invalidatedReason})`}
                   </span>
                 )}

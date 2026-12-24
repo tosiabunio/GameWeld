@@ -17,6 +17,7 @@ import { History } from '../components/History.tsx';
 import { LinksList } from '../components/LinksList.tsx';
 import { WritingPrompt } from '../components/WritingPrompt.tsx';
 import { t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useProject } from './ProjectPage.tsx';
 
 export function ItemBreakdown({
@@ -30,14 +31,14 @@ export function ItemBreakdown({
   const navigate = useNavigate();
   const canManage = project.permissions['backlog.manage'];
   const [item, setItem] = useState<BacklogItemDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   const reload = useCallback(async () => {
     try {
       setItem(await api.item(project.id, itemId));
       setError(null);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Could not load the item'));
+      setError('Could not load the item', e);
     }
   }, [project.id, itemId]);
 
@@ -60,7 +61,7 @@ export function ItemBreakdown({
       return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) await reload();
-      setError(e instanceof ApiError ? e.message : t('Something went wrong'));
+      setError('Something went wrong', e);
       return false;
     }
   }

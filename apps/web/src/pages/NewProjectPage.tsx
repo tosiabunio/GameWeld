@@ -1,7 +1,8 @@
 import { useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { t } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useSession } from '../session.tsx';
 import { Shell } from './Shell.tsx';
 
@@ -12,13 +13,13 @@ export function NewProjectPage() {
   const [scopeLimit, setScopeLimit] = useState(5);
   const [doneRestricted, setDoneRestricted] = useState(false);
   const [directorEmail, setDirectorEmail] = useState('');
-  const [created, setCreated] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ project: string; email: string } | null>(null);
   const { session } = useSession();
   const user = session.state === 'signed-in' ? session.user : null;
   const persona = user?.provider === 'mock';
   // An admin may start a project for its Game Director, without joining it.
   const forSomeoneElse = !!user?.isAdmin && !persona;
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
   const [busy, setBusy] = useState(false);
 
   async function submit(e: SubmitEvent) {
@@ -36,18 +37,13 @@ export function NewProjectPage() {
         ...(director ? { directorEmail: director } : {}),
       });
       if (!director) return navigate(`/projects/${project.id}/settings`);
-      setCreated(
-        t('{project} is created, with {email} as its Game Director.', {
-          project: project.name,
-          email: director,
-        }),
-      );
+      setCreated({ project: project.name, email: director });
       setName('');
       setDescription('');
       setDirectorEmail('');
       setBusy(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('Could not create the project'));
+      setError('Could not create the project', err);
       setBusy(false);
     }
   }
@@ -122,7 +118,7 @@ export function NewProjectPage() {
         {error && <p className="error">{error}</p>}
         {created && (
           <p role="status" data-testid="project-created">
-            {created}
+            {t('{project} is created, with {email} as its Game Director.', created)}
           </p>
         )}
         <div className="row">

@@ -2,8 +2,9 @@ import type { Task, TaskCategory } from '@gameweld/domain';
 import { TASK_CATEGORIES, TASK_CATEGORY_LABELS } from '@gameweld/domain';
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { t, tp } from '../i18n/index.ts';
+import { useErrorMessage } from '../useErrorMessage.ts';
 import { useProject } from '../pages/ProjectPage.tsx';
 import { useCurrentUser } from '../session.tsx';
 import { isCardClick, useTaskLinks } from '../taskLinks.ts';
@@ -41,7 +42,7 @@ export function Breakdown({
   const [collapsed, toggleLane] = useCollapsedLanes(`breakdown:${projectId}:${itemId}`);
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [showArchived, setShowArchived] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorMessage();
 
   const [loadFailed, setLoadFailed] = useState(false);
   const reload = useCallback(async () => {
@@ -83,7 +84,7 @@ export function Breakdown({
       await onChanged();
       return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : failure);
+      setError(failure, e);
       return false;
     }
   }
@@ -96,7 +97,7 @@ export function Breakdown({
       await reload();
       await onChanged();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Could not place the task'));
+      setError('Could not place the task', e);
     }
   }
 
@@ -107,7 +108,7 @@ export function Breakdown({
       await reload();
       await onChanged();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('Could not add the task'));
+      setError('Could not add the task', e);
     }
   }
 
@@ -219,7 +220,7 @@ export function Breakdown({
                                             version: task.version,
                                             assigneeId,
                                           }),
-                                        t('Could not assign the task'),
+                                        'Could not assign the task',
                                       )
                                   : undefined
                               }
@@ -241,7 +242,7 @@ export function Breakdown({
                                   onClick={() =>
                                     void act(
                                       () => api.completeTask(projectId, task.id),
-                                      t('Could not complete the task'),
+                                      'Could not complete the task',
                                     )
                                   }
                                   aria-label={t('Mark {title} complete', { title: task.title })}
@@ -286,7 +287,7 @@ export function Breakdown({
                                                   boardId,
                                                   task.pendingRequest!.id,
                                                 ),
-                                              t('Could not withdraw the request'),
+                                              'Could not withdraw the request',
                                             )
                                           }
                                           aria-label={t('Withdraw request for {title}', {
@@ -325,7 +326,7 @@ export function Breakdown({
                                         taskId: task.id,
                                         reason: requesting.reason.trim(),
                                       }),
-                                    t('Could not send the request'),
+                                    'Could not send the request',
                                   ).then((ok) => ok && setRequesting(null));
                                 }}
                               >
