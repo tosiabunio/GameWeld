@@ -8,6 +8,7 @@ import {
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import { Navigate } from 'react-router';
 import { api } from '../api.ts';
+import { ScrollableTable } from '../components/ScrollableTable.tsx';
 import { t } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
 import { useSession } from '../session.tsx';
@@ -150,7 +151,7 @@ export function AdminPage() {
       ) : (
         <>
           <h3>{t('People')}</h3>
-          <table className="table" data-testid="instance-people">
+          <ScrollableTable label={t('People')} data-testid="instance-people">
             <thead>
               <tr>
                 <th>{t('Person')}</th>
@@ -215,12 +216,15 @@ export function AdminPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </ScrollableTable>
 
           {data.projectInvitations.length > 0 && (
             <>
               <h3>{t('Invited to projects, not signed in yet')}</h3>
-              <table className="table" data-testid="project-invitations">
+              <ScrollableTable
+                label={t('Invited to projects, not signed in yet')}
+                data-testid="project-invitations"
+              >
                 <tbody>
                   {data.projectInvitations.map((i) => (
                     <tr key={i.id}>
@@ -244,14 +248,17 @@ export function AdminPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </ScrollableTable>
             </>
           )}
 
           {data.invitations.length > 0 && (
             <>
               <h3>{t('Invited, not signed in yet')}</h3>
-              <table className="table" data-testid="instance-invitations">
+              <ScrollableTable
+                label={t('Invited, not signed in yet')}
+                data-testid="instance-invitations"
+              >
                 <tbody>
                   {data.invitations.map((i) => (
                     <tr key={i.id}>
@@ -269,7 +276,7 @@ export function AdminPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </ScrollableTable>
             </>
           )}
         </>

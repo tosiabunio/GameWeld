@@ -12,6 +12,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.ts';
+import { ScrollableTable } from '../components/ScrollableTable.tsx';
 import { t, tp } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
 import { bandedTreemap, type Rect } from '../treemap.ts';
@@ -432,7 +433,7 @@ function ProjectMap({ items }: { items: OverviewItem[] }) {
 
       <details className="map-table">
         <summary>{t('Show the map as a table')}</summary>
-        <table className="table">
+        <ScrollableTable label={t('Project map')}>
           <thead>
             <tr>
               <th>{t('Item')}</th>
@@ -461,7 +462,7 @@ function ProjectMap({ items }: { items: OverviewItem[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </ScrollableTable>
       </details>
     </section>
   );

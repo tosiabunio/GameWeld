@@ -1,6 +1,14 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { notADrag } from '../dragSensors.ts';
 
+function positionMenu(button: HTMLButtonElement, panel: HTMLDivElement, align: 'start' | 'end') {
+  const rect = button.getBoundingClientRect();
+  const left = align === 'start' ? rect.left : rect.right - panel.offsetWidth;
+  const top = Math.min(rect.bottom + 6, innerHeight - panel.offsetHeight - 8);
+  panel.style.left = `${Math.max(8, Math.min(left, innerWidth - panel.offsetWidth - 8))}px`;
+  panel.style.top = `${Math.max(8, top)}px`;
+}
+
 /** Native popovers escape scrolling lanes and supply outside-click and Escape dismissal. */
 export function ActionMenu({
   label,
@@ -10,6 +18,7 @@ export function ActionMenu({
   popoverClassName,
   align = 'end',
   onOpen,
+  onClose,
 }: {
   label: string;
   children: ReactNode;
@@ -22,6 +31,8 @@ export function ActionMenu({
   align?: 'start' | 'end';
   /** For a menu whose contents may have gone stale while it was shut. */
   onOpen?: () => void;
+  /** Clear transient choices on native dismissal as well as a click on the trigger. */
+  onClose?: () => void;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -29,19 +40,31 @@ export function ActionMenu({
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    const panel = popover.current;
+    const button = trigger.current;
+    if (!open || !panel || !button) return;
+    const anchor = button.getBoundingClientRect();
+    // An inline editor can make an already open menu taller than the space below it.
+    const observer = new ResizeObserver(() => positionMenu(button, panel, align));
+    observer.observe(panel);
     const dismiss = (event: Event) => {
-      if (!(event.target instanceof Node) || !popover.current?.contains(event.target)) {
-        popover.current?.hidePopover();
+      if (event.target instanceof Node && panel.contains(event.target)) return;
+      if (event.type === 'scroll') {
+        // Loading formatted text can adjust scrollTop without moving the trigger.
+        // Scroll anchoring rounds to pixels, so allow a subpixel difference.
+        const rect = button.getBoundingClientRect();
+        if (Math.abs(rect.top - anchor.top) < 1 && Math.abs(rect.left - anchor.left) < 1) return;
       }
+      panel.hidePopover();
     };
     window.addEventListener('scroll', dismiss, true);
     window.addEventListener('resize', dismiss);
     return () => {
+      observer.disconnect();
       window.removeEventListener('scroll', dismiss, true);
       window.removeEventListener('resize', dismiss);
     };
-  }, [open]);
+  }, [open, align]);
 
   function toggle() {
     const panel = popover.current;
@@ -56,10 +79,7 @@ export function ActionMenu({
     onOpen?.();
     // `toggle` is queued by the browser; subscribe before an immediate scroll or resize.
     setOpen(true);
-    const rect = button.getBoundingClientRect();
-    const left = align === 'start' ? rect.left : rect.right - panel.offsetWidth;
-    panel.style.left = `${Math.max(8, Math.min(left, innerWidth - panel.offsetWidth - 8))}px`;
-    panel.style.top = `${Math.max(8, Math.min(rect.bottom + 6, innerHeight - panel.offsetHeight - 8))}px`;
+    positionMenu(button, panel, align);
     panel.querySelector<HTMLElement>(':is(button, select, input):enabled, a[href]')?.focus();
   }
 
@@ -90,7 +110,10 @@ export function ActionMenu({
         className={`action-popover${popoverClassName ? ` ${popoverClassName}` : ''}`}
         role="group"
         aria-label={label}
-        onToggle={(event) => setOpen(event.newState === 'open')}
+        onToggle={(event) => {
+          setOpen(event.newState === 'open');
+          if (event.newState === 'closed') onClose?.();
+        }}
         {...notADrag}
         onKeyDown={(event) => event.stopPropagation()}
         onClick={(event) => {

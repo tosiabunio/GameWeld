@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { expectScrollableTable } from './helpers.ts';
 
 const databaseUrl =
   process.env.TEST_DATABASE_URL ?? 'postgres://gameweld:gameweld@localhost:5433/gameweld_test';
@@ -33,6 +34,16 @@ async function teamMember(
     await db.end();
   }
 }
+
+test('a narrow administration page keeps the people table inside the screen', async ({
+  page,
+  context,
+}) => {
+  await teamMember(`layout-${randomUUID()}@example.com`, { admin: true, context });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/admin');
+  await expectScrollableTable(page.getByTestId('instance-people'));
+});
 
 // Personas are never admins, so the Administration page is reached as someone of a team.
 test('an admin makes teachers Observers of a group’s project, and takes it back', async ({

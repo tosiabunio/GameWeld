@@ -50,6 +50,23 @@ export async function activateFromBacklog(page: Page, title: string) {
  */
 export const taskModal = (page: Page) => page.getByTestId('task-modal');
 
+/** A wide table scrolls on its own. The last column must remain reachable. */
+export async function expectScrollableTable(table: Locator) {
+  await expect(table).toBeVisible();
+  const frame = table.locator('..');
+  await expect(frame).toHaveCSS('overflow-x', 'auto');
+  await expect(frame).toHaveAttribute('tabindex', '0');
+  const last = table.locator('thead th').last();
+  await frame.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  expect(await frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  expect(await last.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
+    table.page().viewportSize()!.width,
+  );
+  expect(
+    await table.page().evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+}
+
 export async function closeTask(page: Page) {
   await taskModal(page).getByRole('button', { name: 'Close task' }).click();
   await expect(taskModal(page)).toHaveCount(0);
