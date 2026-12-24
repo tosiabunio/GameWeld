@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.130",
+    "sha": "2582bd5b7a8a62d5aa1b49cf398ef424ad3981d1",
+    "mergedAt": "2026-12-24T14:09:12Z",
+    "pr": 20,
+    "title": "Change the language directly from the top bar",
+    "body": "- After signing in, select EN or PL in the top bar to switch between English and Polish without opening your profile.\n- The active language is highlighted. The page stays open, your drafts stay in place and your profile shows the same choice.\n- On narrower screens, an icon replaces the sign-out label to keep the controls within reach.",
+    "translations": {
+      "pl": {
+        "title": "Zmień język bezpośrednio z górnego paska",
+        "body": "- Po zalogowaniu się wybierz EN lub PL w górnym pasku, aby przełączać się między językiem angielskim a polskim bez otwierania profilu.\n- Podkreślony jest aktywny język. Strona pozostaje otwarta, Twoje projekty pozostają na swoim miejscu, a Twój profil pokazuje ten sam wybór.\n- Na węższych ekranach ikona zastępuje etykietę wylogowania, aby utrzymać elementy sterujące w zasięgu ręki."
+      }
+    }
+  },
+  {
     "version": "1.0.129",
     "sha": "20e2c5ce30a2e20d3e37b018b9eebf4068d94516",
     "mergedAt": "2026-12-24T13:46:17Z",
