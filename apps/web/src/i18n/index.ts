@@ -10,21 +10,35 @@ import {
  * The interface's language. English is the source: every text in the code is English, and is
  * its own key. Another language is a dictionary from those texts to its own; a text it lacks
  * shows in English, so a new screen works before it is translated. The language is the
- * viewer's, kept in this browser, and defaults to the browser's own.
+ * viewer's, kept in this browser, and defaults to its first supported language.
  */
 export const LANGUAGES = { en: 'English', pl: 'Polski' } as const;
 export type Lang = keyof typeof LANGUAGES;
 
 const KEY = 'gameweld:lang';
 
+function isLanguage(code: string | null): code is Lang {
+  return code !== null && Object.hasOwn(LANGUAGES, code);
+}
+
 function initial(): Lang {
   try {
     const saved = localStorage.getItem(KEY);
-    if (saved === 'en' || saved === 'pl') return saved;
+    if (isLanguage(saved)) return saved;
   } catch {
-    // Storage may be missing or refuse; the browser's language still applies.
+    // Browser preferences still apply when storage is blocked.
   }
-  return navigator.language.toLowerCase().startsWith('pl') ? 'pl' : 'en';
+
+  const preferences = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const tag of preferences) {
+    try {
+      const code = new Intl.Locale(tag).language;
+      if (isLanguage(code)) return code;
+    } catch {
+      // Skip a malformed tag and try the next preference.
+    }
+  }
+  return 'en';
 }
 
 interface Locale {
@@ -61,6 +75,7 @@ function publish(next: Locale) {
 }
 
 export function loadLanguage() {
+  // Follow browser preferences on each visit until the viewer makes a choice.
   return setLang(initial(), false);
 }
 
