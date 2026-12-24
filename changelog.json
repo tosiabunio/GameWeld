@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.128",
+    "sha": "ff604586652652e1c43e07fca387eea237859008",
+    "mergedAt": "2026-12-24T13:20:46Z",
+    "pr": 18,
+    "title": "Change the language in the changelog",
+    "body": "- Choose Polish or English at the top of the changelog without closing the window or reloading the page.\n- Titles, descriptions and dates update immediately.\n- This choice applies only to the open window. Your saved language stays the same.",
+    "translations": {
+      "pl": {
+        "title": "Zmień język w dzienniku zmian",
+        "body": "- Wybierz polski lub angielski u góry dziennika zmian bez zamykania okna lub przeładowania strony.\n- Tytuły, opisy i daty aktualizują się natychmiast.\n- Wybór ten dotyczy tylko otwartego okna. Twój zapisany język pozostaje taki sam."
+      }
+    }
+  },
+  {
     "version": "1.0.127",
     "sha": "8f1d75f734cabfbbc3fc73151d42d08cf11eebdc",
     "mergedAt": "2026-12-24T12:31:48Z",
