@@ -81,16 +81,20 @@ jobs:
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.sha || github.sha }}
-      - name: Compare Chromium screenshots and check responsive layouts
-        run: make visual
+      - name: Compare screenshots and check responsive layouts in ${{ matrix.browser }}
+        run: make visual VISUAL_ARGS="--project='${{ matrix.browser }}-*'"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: visual-regression-report
+          name: visual-regression-report-${{ matrix.browser }}
           path: playwright-report/visual
           retention-days: 7
 

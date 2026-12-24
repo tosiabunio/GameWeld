@@ -286,7 +286,9 @@ Rerunning the same workflow reuses the recorded snapshot, including its translat
 
 1. `image` builds the Docker image for every change. On `main` it pushes
    `ghcr.io/tosiabunio/gameweld:sha-<commit>` using the commit selected by `version`.
-2. `deploy` runs on `main` after `checks` and `image` pass. It tags that image as `latest` and
+2. `visual` compares the interface with separate reference images for Chromium, Firefox and WebKit.
+   The three browsers run in parallel on pull requests and on `main`.
+3. `deploy` runs on `main` after `checks`, `image` and all three `visual` jobs pass. It tags that image as `latest` and
    connects over SSH to the server, which asks Dokploy to deploy the application.
 
 The job takes three repository secrets; without `DEPLOY_SSH_KEY` it only tags the image:

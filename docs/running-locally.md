@@ -31,9 +31,9 @@ Run `make up` again after any code change to see it live. Data you entered by ha
 
 ## Visual regression tests
 
-Run `make visual` to reproduce the `visual` job that runs on pull requests and on `main` before deployment. Docker builds the app from the working tree and starts a temporary database with sample data. The tests use Chromium in the same Linux AMD64 image on every machine. The first run downloads that image. No local database or sign-in is needed.
+Run `make visual` to compare screenshots in Chromium, Firefox and WebKit. Docker builds the app from the working tree and starts a temporary database with sample data. The first run downloads the same Linux AMD64 Playwright image that CI uses. No local database or sign-in is needed. The WebKit tests use Playwright's Linux build of the engine. They do not run Safari on Apple devices.
 
-Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 850** in English and Polish, each in light and dark mode. Each of the 16 combinations has 21 reference images.
+Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 850** in English and Polish, each in light and dark mode. Each engine has 16 combinations with 21 reference images each. The full suite runs 720 tests and compares 1,008 images. Each browser uses its own references so differences in native controls and text rendering are expected.
 
 | Area | Screenshots |
 |---|---|
@@ -44,9 +44,11 @@ Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 
 
 The tests also check for clipped text, page overflow, unreachable columns and menus that move as content loads. The sign-in test verifies the real version before showing a fixed number for the screenshot. The rest of the site keeps the button's space but hides the number during capture. The public tests use a sample Google sign-in option, reset time and bilingual release notes. The populated My tasks view uses the demo Workboard cards in a browser-local response so the shared project stays unchanged.
 
-1. If a comparison fails, open `playwright-report/visual/index.html`. In GitHub Actions, download and extract the `visual-regression-report` artifact within seven days. The report includes the expected image, the actual image and the highlighted differences. For a failed layout assertion, inspect the screenshot and trace.
-2. Reproduce a single failure with `make visual VISUAL_ARGS="--project=320x640-pl-dark -g profile"`. To run all variants in a single file, use `make visual VISUAL_ARGS="views.spec.ts"` or `make visual VISUAL_ARGS="layout.spec.ts"`.
-3. If the change is intentional, use `make visual-update VISUAL_ARGS="--project=320x640-pl-dark -g profile"` to record just that case. Review the changed PNGs in `visual/baselines/`, run `make visual` again and include the reviewed files in the pull request. The comparison command mounts the baselines read-only and fails on missing images.
+On pull requests and on `main`, CI runs a separate `visual` job for each engine. If one fails, the others finish and report their own results. Deployment requires all three to pass.
+
+1. If a comparison fails, open `playwright-report/visual/index.html`. In GitHub Actions, download the failing browser's artifact, such as `visual-regression-report-firefox`, within seven days. The report includes the expected image, the actual image and the highlighted differences. For a failed layout assertion, inspect the screenshot and trace.
+2. Reproduce one failure with `make visual VISUAL_ARGS="--project=firefox-320x640-pl-dark -g profile"`. Run all tests in one browser with `make visual VISUAL_ARGS="--project='webkit-*'"`, or use `make visual VISUAL_ARGS="views.spec.ts"` to check one file across all browsers.
+3. If the change is intentional, use `make visual-update VISUAL_ARGS="--project=firefox-320x640-pl-dark -g profile"` to record just that case. Chromium keeps its original directories under `visual/baselines/`. Firefox and WebKit have their own `firefox/` and `webkit/` subdirectories there. Review the changed PNGs, run `make visual` again and include the reviewed files in the pull request. The comparison command mounts the baselines read-only and fails on missing images.
 
 When upgrading Playwright, keep the image tag and digest in `visual/Dockerfile` aligned with the version in `package-lock.json`. Use an unfiltered `make visual-update` only when you intend to review the whole set.
 
