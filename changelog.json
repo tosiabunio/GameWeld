@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.146",
+    "sha": "fd9d462355de329e31b73ea6f2d47713164851d0",
+    "mergedAt": "2026-12-25T00:33:25Z",
+    "pr": 36,
+    "title": "Pobieranie raportów czasu testów przez GitHub CLI",
+    "body": "Raporty z wykresami czasu testów można teraz pobrać przez GitHub CLI bez błędu rozpakowywania. W podsumowaniu każdego przebiegu znajduje się link do archiwum ZIP z raportem HTML oraz gotowe polecenie do pobrania pliku.",
+    "translations": {
+      "en": {
+        "title": "Download test time reports by GitHub CLI",
+        "body": "Reports with test time charts can now be downloaded by GitHub CLI without unpacking error. In the summary of each mileage there is a link to the ZIP archive with an HTML report and a ready command to download the file."
+      }
+    }
+  },
+  {
     "version": "1.0.145",
     "sha": "7dd6f20d1032ec78e4637adb1181b90851ef5482",
     "mergedAt": "2026-12-24T23:54:53Z",
