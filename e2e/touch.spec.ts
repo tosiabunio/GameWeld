@@ -1,5 +1,5 @@
 import { expect, test, type CDPSession, type Locator } from '@playwright/test';
-import { signIn, taskModal } from './helpers.ts';
+import { saveMove, signIn, taskModal } from './helpers.ts';
 
 test.use({ hasTouch: true });
 
@@ -79,19 +79,11 @@ test('on a phone a swipe over cards is left to scrolling, a hold picks a card up
   await swipe.end();
   await expect(cards).toHaveText([/One/, /Two/, /Three/, /Four/, /Five/, /Six/, /Seven/, /Eight/]);
   await expect(taskModal(page)).toHaveCount(0);
-  // The swipe can leave the page scrolling on its own momentum, which scrollTo does not stop,
-  // and a slow machine has more of it left. The cards are measured only once the page has come
-  // to rest at the top; measured while it moves, the finger lands on another card.
-  await expect
-    .poll(
-      async () => {
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await page.waitForTimeout(250);
-        return page.evaluate(() => window.scrollY);
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(0);
+  // Start the hold in a fresh document so native swipe momentum cannot move its target.
+  await page.goto(`/projects/${project.id}/my-tasks`);
+  await expect(cards).toHaveCount(8);
+  await expect(cards.first()).toBeInViewport({ ratio: 1 });
+  await expect(cards.nth(2)).toBeInViewport({ ratio: 1 });
 
   // A short hold picks the card up; carried down over the cards below, it leaves the first
   // place. The test waits for the page, not the clock: the finger moves only once the card is
@@ -119,7 +111,7 @@ test('on a phone a swipe over cards is left to scrolling, a hold picks a card up
       { timeout: 15_000 },
     )
     .toBeLessThan(0);
-  await drag.end();
+  await saveMove(page, drag.end);
   await expect(cards.first()).toContainText('Two');
   await expect(cards.filter({ hasText: 'One' })).toHaveCount(1);
   await expect(cards).toHaveCount(8);

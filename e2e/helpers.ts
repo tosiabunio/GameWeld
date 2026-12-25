@@ -114,16 +114,46 @@ export async function expectCoverFrame(card: Locator) {
   expect(coverBox!.width / coverBox!.height).toBeCloseTo(16 / 9, 1);
 }
 
-/**
- * Presses a key and lets two frames pass, so dnd-kit can measure and apply a keyboard drag step
- * before the next key arrives. A key in the very frame a card is picked up has nothing measured
- * to move to yet.
- */
-export async function pressAndSettle(page: Page, key: string) {
-  await page.keyboard.press(key);
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+// A card moves optimistically. Wait for the write before the next gesture or reload.
+export async function saveMove(page: Page, drop: () => Promise<void>) {
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/move'), {
+      timeout: 5000,
+    }),
+    drop(),
+  ]);
+  expect(response.ok(), response.url()).toBe(true);
+  await response.body();
+}
+
+// Follow dnd-kit's live announcements so the next key cannot outrun the previous step.
+export async function moveByKeyboard(page: Page, ...keys: string[]) {
+  const live = page.locator('[id^="DndLiveRegion"]');
+  await page.keyboard.press('Space');
+  await expect(live).toContainText('Picked up:');
+  // The keyboard sensor attaches after pickup. Let the overlay paint and dnd-kit
+  // measure its targets before sending the first arrow.
+  const overlay = page.locator('.card.overlay');
+  await expect(overlay).toBeVisible();
+  await overlay.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
+  for (const key of keys) {
+    if (key === 'Space') {
+      await saveMove(page, () => page.keyboard.press(key));
+    } else {
+      const previous = await live.textContent();
+      await page.keyboard.press(key);
+      await expect(live).not.toHaveText(previous!);
+      await expect(live).toContainText(key === 'Escape' ? 'Moving cancelled.' : 'is now at:');
+    }
+  }
+}
+
+export async function openLivePage(page: Page, path: string) {
+  const [stream] = await Promise.all([page.waitForResponse('**/api/events'), page.goto(path)]);
+  expect(stream.ok()).toBe(true);
+  expect(stream.headers()['content-type']).toContain('text/event-stream');
 }
 
 /**

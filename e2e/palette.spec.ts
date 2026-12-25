@@ -36,13 +36,23 @@ test('quick open finds tasks, items, sections, and projects from the keyboard', 
   await results.filter({ hasText: 'Flying enemy' }).click();
   await expect(page.getByRole('heading', { name: 'Flying enemy', exact: true })).toBeVisible();
 
-  await page.keyboard.press('ControlOrMeta+k');
-  await field.fill('b');
-  // "Backlog", "Breakdown", "Workboard" all have a b; the third is two steps down.
-  await expect(results.filter({ hasText: 'Workboard' })).toBeVisible();
-  const at = await results.allTextContents();
-  for (let i = 0; i < at.findIndex((t) => t.includes('Workboard')); i++)
-    await page.keyboard.press('ArrowDown');
+  // Wait for the async matches that appear before navigation shortcuts and reset selection.
+  const [projects] = await Promise.all([
+    page.waitForResponse('**/api/projects'),
+    page.keyboard.press('ControlOrMeta+k'),
+  ]);
+  expect(projects.ok()).toBe(true);
+  await projects.body();
+  const [search] = await Promise.all([
+    page.waitForResponse('**/api/projects/*/search?q=b'),
+    field.fill('b'),
+  ]);
+  expect(search.ok()).toBe(true);
+  const { tasks, items } = await search.json();
+  const index = tasks.length + items.length + 2; // Backlog and Breakdown precede Workboard.
+  await expect(results.nth(index)).toHaveText('Workboard');
+  for (let i = 0; i < index; i++) await page.keyboard.press('ArrowDown');
+  await expect(results.nth(index)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/board$/);
 

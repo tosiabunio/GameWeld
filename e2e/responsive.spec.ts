@@ -132,10 +132,10 @@ test('Escape clears the scope confirmation and preserves the Workboard header la
   const remove = page.getByRole('button', { name: 'Remove Ranged enemy from scope' });
   await remove.click();
   await expect(page.getByTestId('scope').getByRole('button', { name: 'Cancel' })).toBeVisible();
-  expect.soft(await header.boundingBox()).toEqual(initial);
+  await expect.poll(() => header.boundingBox()).toEqual(initial);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('scope')).toBeHidden();
-  expect.soft(await header.boundingBox()).toEqual(initial);
+  await expect.poll(() => header.boundingBox()).toEqual(initial);
   await pill.click();
   await expect(remove).toBeVisible();
 });

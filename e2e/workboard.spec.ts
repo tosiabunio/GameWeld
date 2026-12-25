@@ -5,7 +5,8 @@ import {
   createWorkboard,
   dropFile,
   expectCoverFrame,
-  pressAndSettle,
+  moveByKeyboard,
+  saveMove,
   signIn,
   switchPersona,
   taskModal,
@@ -239,7 +240,7 @@ test('dragging a card into Done completes its task and the item becomes Ready fo
     await page.mouse.down();
     await page.mouse.move(from.x + from.width / 2 + 10, from.y + 20, { steps: 4 });
     await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 12 });
-    await page.mouse.up();
+    await saveMove(page, () => page.mouse.up());
     await expect(done.getByTestId('item-card').filter({ hasText: title })).toBeVisible();
     // The press that carried the card was a drag, not a click: no task window opens.
     await expect(taskModal(page)).toHaveCount(0);
@@ -401,7 +402,7 @@ test('a card moves across the board by keyboard, skipping columns it cannot ente
   // and reaches Done even while it is collapsed.
   await done.getByRole('button', { name: 'Collapse Done' }).click();
   await code.getByTestId('item-card').filter({ hasText: 'Targeting' }).focus();
-  for (const key of ['Space', 'ArrowRight', 'Space']) await pressAndSettle(page, key);
+  await moveByKeyboard(page, 'ArrowRight', 'Space');
   await expect(done.getByRole('button', { name: 'Expand Done, 1 card' })).toBeVisible();
   await expect(code.getByTestId('item-card')).toHaveCount(0);
   await done.getByRole('button', { name: 'Expand Done, 1 card' }).click();
@@ -409,7 +410,7 @@ test('a card moves across the board by keyboard, skipping columns it cannot ente
 
   // And one Left brings it back to its own To Do column.
   await done.getByTestId('item-card').filter({ hasText: 'Targeting' }).focus();
-  for (const key of ['Space', 'ArrowLeft', 'Space']) await pressAndSettle(page, key);
+  await moveByKeyboard(page, 'ArrowLeft', 'Space');
   await expect(code.getByTestId('item-card')).toHaveText([/Targeting/]);
   await page.reload();
   await expect(

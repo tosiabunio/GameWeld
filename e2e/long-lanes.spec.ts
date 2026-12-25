@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
-import { signIn } from './helpers.ts';
+import { openLivePage, saveMove, signIn } from './helpers.ts';
 
 test.use({ timezoneId: 'Europe/Warsaw' });
 // 61 days earlier is Jan 1 in Warsaw but still Dec 31 in UTC.
@@ -65,7 +65,7 @@ test('a long lane shows fifty cards, keeps its head and form in sight, and shows
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2 - 10, {
     steps: 12,
   });
-  await page.mouse.up();
+  await saveMove(page, () => page.mouse.up());
   await expect(page.getByTestId('lane-should').getByTestId('item-card')).toHaveCount(0);
   await expect(cards.nth(48)).toContainText('Side quest');
   await expect(cards.nth(49)).toContainText('Level 49');
@@ -239,14 +239,20 @@ test('a developer skips board reads and foreign comments do not reload the Backl
       )
         reads.push(path);
     });
-    const connected = other.waitForResponse((res) => res.url().endsWith('/api/events'));
-    await other.goto(p + '/backlog');
-    await connected;
+    await Promise.all([
+      other.waitForResponse('**/api/notifications'),
+      openLivePage(other, p + '/backlog'),
+    ]);
     await expect(other.getByTestId('lane-must').getByTestId('item-card')).toHaveCount(1);
     expect(reads.some((path) => path.includes('/board'))).toBe(false);
     const count = reads.length;
-    await post(p + '/tasks/' + task.id + '/comments', { body: 'Comment only' });
-    await other.waitForTimeout(500);
+    // The bell refreshes after the project's debounced update for this same live event.
+    const [refresh] = await Promise.all([
+      other.waitForResponse('**/api/notifications'),
+      post(p + '/tasks/' + task.id + '/comments', { body: 'Comment only' }),
+    ]);
+    expect(refresh.ok()).toBe(true);
+    await refresh.body();
     expect(reads).toHaveLength(count);
     await post(p + '/backlog', { title: 'Visible change', category: 'must' });
     await expect(other.getByTestId('lane-must').getByTestId('item-card')).toHaveCount(2);

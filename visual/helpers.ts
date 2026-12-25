@@ -35,9 +35,19 @@ export async function projects(page: Page) {
   return (await link.getAttribute('href'))!;
 }
 
+// Response headers alone arrive before the browser has the data to render.
+export async function loadedJson(page: Page, url: string) {
+  const response = await page.waitForResponse(url);
+  expect(response.ok(), url).toBe(true);
+  return response.json();
+}
+
 // Also guard against clipping outside the screenshot and overflowing a scrollable parent.
 export async function fits(element: Locator) {
   await expect(element).toBeVisible();
+  await element.page().evaluate(async () => {
+    await document.fonts.ready;
+  });
   const box = await element.evaluate((el) => {
     const { left, right } = el.getBoundingClientRect();
     return { left, right, excess: el.scrollWidth - el.clientWidth };

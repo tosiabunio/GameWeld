@@ -33,7 +33,6 @@ export default defineConfig({
   use: {
     ...base.use,
     deviceScaleFactor: 1,
-    reducedMotion: 'reduce',
     screenshot: 'only-on-failure',
     storageState: 'test-results/director.json',
   },

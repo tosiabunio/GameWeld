@@ -47,6 +47,7 @@ test('production views use the window width and only collapse columns on request
 
   // Lanes, and so their cards, keep to a range of widths: on a very wide window they stop
   // growing, stay on the left, and leave the rest of the row empty.
+  await expect(lanes).toHaveCount(6);
   const laneWidths = () =>
     lanes.evaluateAll((all) => all.map((lane) => lane.getBoundingClientRect().width));
   for (const width of await laneWidths()) expect(width).toBeGreaterThan(248);

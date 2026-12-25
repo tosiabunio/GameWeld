@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { activateFromBacklog, createWorkboard, signIn, taskModal } from './helpers.ts';
+import {
+  activateFromBacklog,
+  createWorkboard,
+  openLivePage,
+  signIn,
+  taskModal,
+} from './helpers.ts';
 
 test('what one member does shows up for another without a reload', async ({ browser }) => {
   const directorContext = await browser.newContext();
@@ -31,7 +37,7 @@ test('what one member does shows up for another without a reload', async ({ brow
 
     // The Developer opens the same board and then only watches.
     await signIn(developer, 'developer');
-    await developer.goto(board);
+    await openLivePage(developer, board);
     const theirCards = developer.getByTestId('workboard').getByTestId('item-card');
     await expect(theirCards).toHaveText([/Phase one/]);
     const watching = await developer.evaluate(() => performance.timeOrigin);
@@ -63,7 +69,12 @@ test('what one member does shows up for another without a reload', async ({ brow
     // A task given to the Developer rings their bell at once. Earlier tests may have left this
     // persona notifications of their own, so the count is compared with what it was.
     const count = developer.getByTestId('notification-count');
-    const before = (await count.count()) === 0 ? 0 : Number(await count.textContent());
+    const summary = await developer.request.get('/api/notifications');
+    await expect(summary).toBeOK();
+    const { waiting, unread } = await summary.json();
+    const before = waiting.length + unread;
+    if (before) await expect(count).toHaveText(String(before));
+    else await expect(count).toHaveCount(0);
     await taskModal(director).getByLabel('Assignee').selectOption({ label: 'Devin Developer' });
     await expect(count).toHaveText(String(before + 1));
     await taskModal(developer).getByRole('button', { name: 'Close task' }).click();
