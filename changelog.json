@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.154",
+    "sha": "790ab8b6dd1872a44c1eee5cf2c0579ddafabcc6",
+    "mergedAt": "2026-12-25T19:19:46Z",
+    "pr": 44,
+    "title": "Automatyczne zapisywanie szkiców i stan synchronizacji",
+    "body": "GameWeld automatycznie zapisuje szkice w tej przeglądarce przez 7 dni od ostatniej zmiany. Po odświeżeniu strony możesz wrócić do edycji zadań, komentarzy i projektów. Zmiany trafiają na serwer dopiero po zatwierdzeniu. Wskaźnik obok numeru wersji pokazuje stan połączenia, a aplikacja informuje o jego utracie i przywróceniu.",
+    "translations": {
+      "en": {
+        "title": "Automatic recording of drafts and synchronization status",
+        "body": "GameWeld automatically saves the drafts in this browser for 7 days after the last change. After refreshing the page, you can return to editing tasks, comments and projects. Changes go to the server only after approval. The indicator next to the version number shows the status of the call, and the application informs about its loss and restore."
+      }
+    }
+  },
+  {
     "version": "1.0.153",
     "sha": "18b7ab8d86112b6757f5d332fa74be3b8ab7e26e",
     "mergedAt": "2026-12-25T18:33:50Z",
