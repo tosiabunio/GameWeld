@@ -32,7 +32,6 @@ export default defineConfig({
   updateSnapshots: 'none',
   use: {
     ...base.use,
-    timezoneId: 'UTC',
     deviceScaleFactor: 1,
     reducedMotion: 'reduce',
     screenshot: 'only-on-failure',

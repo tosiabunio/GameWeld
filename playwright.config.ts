@@ -15,6 +15,7 @@ export default defineConfig({
     : 'list',
   use: {
     baseURL: `http://localhost:${port}`,
+    timezoneId: 'UTC',
     trace: 'retain-on-failure',
   },
   projects: browsers.map((browserName) => ({
@@ -29,6 +30,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 60_000,
     env: {
+      TZ: 'UTC',
       APP_ENV: 'test',
       AUTH_MOCK: 'true',
       SEED_DEMO: 'true',

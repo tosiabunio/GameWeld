@@ -8,11 +8,7 @@ import {
   taskModal,
 } from './helpers.ts';
 
-const day = (offset: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+test.use({ timezoneId: 'America/Los_Angeles' });
 
 test('the label picker keeps names readable and all eight colours visible', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -63,6 +59,8 @@ test('the label picker keeps names readable and all eight colours visible', asyn
 test('a card carries labels, a date, and a blocked flag; the Workboard has an end date', async ({
   page,
 }) => {
+  // March 7 at 23:59:59 in Los Angeles. UTC is already March 8, the day DST starts.
+  await page.clock.setFixedTime(new Date('2026-03-08T07:59:59Z'));
   await page.setViewportSize({ width: 1600, height: 900 });
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
@@ -106,8 +104,10 @@ test('a card carries labels, a date, and a blocked flag; the Workboard has an en
   await page.keyboard.press('Escape');
   await expect(task.locator('.label-field > .label-chip')).toHaveText(['Bug']);
 
-  // A date in the past reads as overdue; the block carries its reason.
-  await task.getByLabel('Due date').fill(day(-1));
+  // Today is still due soon even though it is yesterday in UTC.
+  await task.getByLabel('Due date').fill('2026-03-07');
+  await expect(task.locator('.due-date')).toHaveClass(/soon/);
+  await task.getByLabel('Due date').fill('2026-03-06');
   await expect(task.locator('.due-date')).toHaveClass(/overdue/);
   await task.getByRole('button', { name: 'Flag as blocked…' }).click();
   await task.getByLabel('Why the task is blocked').fill('Waiting for the rig');
@@ -169,7 +169,8 @@ test('a card carries labels, a date, and a blocked flag; the Workboard has an en
   const end = page.getByTestId('board-end');
   await expect(end).toHaveText('Set an end date');
   await end.click();
-  await page.getByLabel('The Workboard ends on').fill(day(10));
+  // Ten calendar days span only 239 hours across the spring clock change.
+  await page.getByLabel('The Workboard ends on').fill('2026-03-17');
   await page.keyboard.press('Escape');
   await expect(end).toContainText('10 days left');
   // Someone who does not manage the board sees the date, not a control.
