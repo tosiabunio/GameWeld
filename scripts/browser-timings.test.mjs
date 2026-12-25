@@ -373,16 +373,60 @@ test('a single measurement has a visible marker and no invented slope', () => {
   assert.doesNotMatch(html, /NaN|Infinity|undefined/);
 });
 
-test('CI uploads the standalone charts once per attempt and links the resulting artifact', () => {
+test('CI archives just the HTML report under a distinct artifact name for each attempt', () => {
   const upload = report.steps.find((s) => s.id === 'charts');
   assert.equal(upload.uses, 'actions/upload-artifact@v7');
+  assert.equal(upload.with.name, 'browser-trends-${{ github.run_attempt }}');
   assert.equal(upload.with.path, env.BROWSER_TRENDS_PATH);
-  assert.match(upload.with.path, /github\.run_attempt.*\.html$/);
-  assert.equal(upload.with.archive, false);
+  assert.ok(upload.with.path.endsWith(`/${upload.with.name}.html`));
+  assert.equal(upload.with.archive, true);
   assert.equal(upload.with['if-no-files-found'], 'ignore');
+  assert.equal(upload.with['retention-days'], 14);
   const link = report.steps.at(-1);
+  assert.equal(link.if, "steps.charts.outputs.artifact-url != ''");
   assert.equal(link.env.REPORT_URL, '${{ steps.charts.outputs.artifact-url }}');
-  assert.match(link.run, /\$REPORT_URL.*\$GITHUB_STEP_SUMMARY/);
+  assert.equal(link.env.REPORT_NAME, upload.with.name);
+  assert.equal(link.env.BROWSER_TRENDS_PATH, upload.with.path);
+});
+
+test('the summary command selects the current attempt and CI rejects a mismatched download', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gameweld-charts-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const summary = join(dir, 'summary.md');
+  const original = join(dir, 'browser-trends-2.html');
+  writeFileSync(original, '<html>report</html>');
+  const url = 'https://github.com/owner/repo/actions/runs/123/artifacts/456';
+  const command = 'gh run download 123 --repo owner/repo --name browser-trends-2';
+  // Stand in for gh locally. The workflow itself exercises the published ZIP with the real CLI.
+  const script = `
+    gh() {
+      [[ "gh \${*:1:7}" == "$EXPECTED" && "$8" == --dir ]] || return 2
+      printf '%s' "$DOWNLOADED" > "$9/browser-trends-2.html"
+    }
+    ${report.steps.at(-1).run}
+  `;
+  const run = (html) =>
+    spawnSync('bash', ['-e', '-c', script], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        RUNNER_TEMP: dir,
+        GITHUB_STEP_SUMMARY: summary,
+        GITHUB_RUN_ID: '123',
+        GITHUB_REPOSITORY: 'owner/repo',
+        REPORT_NAME: 'browser-trends-2',
+        REPORT_URL: url,
+        BROWSER_TRENDS_PATH: original,
+        EXPECTED: command,
+        DOWNLOADED: html,
+      },
+    });
+  const ok = run('<html>report</html>');
+  assert.equal(ok.status, 0, ok.stderr);
+  const markdown = readFileSync(summary, 'utf8');
+  assert.ok(markdown.includes(`(ZIP)](${url})`));
+  assert.ok(markdown.includes(`\`${command}\``));
+  assert.equal(run('<html>different</html>').status, 1);
 });
 
 test('the live timer warns during a slow test and preserves the test exit status', (t) => {
