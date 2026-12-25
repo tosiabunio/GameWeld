@@ -184,7 +184,7 @@ jobs:
       - name: Collect browser samples
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'stability-data-*' --dir "$RUNNER_TEMP/samples"
+        run: node scripts/download-stability.mjs "$RUNNER_TEMP/samples"
       - name: Compare repeated tests
         if: ${{ !cancelled() }}
         run: node scripts/browser-stability.mjs "$RUNNER_TEMP/samples" "$RUNNER_TEMP/browser-stability.json"

@@ -4,6 +4,10 @@ import { join } from 'node:path';
 const samples = [1, 2, 3];
 const browsers = ['chromium', 'firefox', 'webkit'];
 const suites = ['e2e', 'visual'];
+const artifactName = (suite, browser, n) => `stability-data-${suite}-${browser}-${n}`;
+export const artifacts = suites.flatMap((suite) =>
+  browsers.flatMap((browser) => samples.map((n) => artifactName(suite, browser, n))),
+);
 
 function classify(runs, expected) {
   const attempts = runs.flat();
@@ -111,7 +115,7 @@ export function summary(groups) {
 }
 
 function loadSample(root, suite, browser, n) {
-  const file = join(root, `stability-data-${suite}-${browser}-${n}`, 'results.json');
+  const file = join(root, artifactName(suite, browser, n), 'results.json');
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch {
