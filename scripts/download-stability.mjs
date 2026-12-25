@@ -4,6 +4,9 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { artifacts } from './browser-stability.mjs';
 
+const unavailable =
+  /HTTP 404\b|no matching artifacts found|no artifact matches any of the names or patterns provided/i;
+
 export async function downloadSamples(root, env, run = spawnSync, wait = sleep) {
   mkdirSync(root, { recursive: true });
   let missing = artifacts;
@@ -34,7 +37,7 @@ export async function downloadSamples(root, env, run = spawnSync, wait = sleep) 
     });
     if (status === 0 && !missing.length) return;
     if (status !== 0) {
-      if (!missing.length || !/HTTP 404\b|no matching artifacts found/i.test(stderr)) {
+      if (!missing.length || !unavailable.test(stderr)) {
         throw new Error(stderr || 'GitHub CLI download failed');
       }
       console.error(stderr.trim());

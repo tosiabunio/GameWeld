@@ -108,6 +108,8 @@ test('drafts stay scoped to the viewer and the record, including comment edits',
     .getByRole('form', { name: 'Edit comment' })
     .getByRole('button', { name: 'Save' })
     .click();
+  // The editor already contains the new text. Wait for save and refresh to close it.
+  await expect(edit).toHaveCount(0);
   await expect(modal.getByTestId('comments')).toContainText('Edited locally');
   await page.reload();
   await expect(modal.getByTestId('comments')).toContainText('Edited locally');

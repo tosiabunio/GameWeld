@@ -66,6 +66,18 @@ test('retry only missing samples after a 404 and a successful but incomplete lis
   check(artifacts);
 });
 
+test('retry unmatched patterns and then only the last unmatched artifact name', async (t) => {
+  const stderr = 'no artifact matches any of the names or patterns provided';
+  const { calls, delays, run, check } = fixture(
+    t,
+    (n) => [{ count: 0, stderr }, { count: 17 }, { count: 0, stderr }, {}][n - 1],
+  );
+  await run();
+  assert.deepEqual(calls, [artifacts, artifacts, artifacts.slice(17), artifacts.slice(17)]);
+  assert.deepEqual(delays, [2000, 4000, 8000]);
+  check(artifacts);
+});
+
 test('persistent missing sample fails after five attempts and retains partial results', async (t) => {
   const { calls, delays, run, check } = fixture(t, (n) =>
     n === 1 ? { count: 17 } : { count: 0, stderr: 'HTTP 404' },
