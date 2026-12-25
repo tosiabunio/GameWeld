@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDraftSlot, useLocalSave } from '../localDraft.ts';
 import { t } from '../i18n/index.ts';
 
 interface Conflict {
@@ -14,11 +15,29 @@ interface Conflict {
  * Key the owning form by record id so a draft cannot travel to another record.
  */
 export function useDraft<T extends Record<string, string | number | boolean>>(
+  scope: string,
+  readOnly: boolean,
   current: T,
   labels: Record<keyof T, string>,
 ) {
   type Edits = { [K in keyof T]?: { base: T[K]; value: T[K] } };
-  const [edits, setEdits] = useState<Edits>({});
+  const slot = useDraftSlot(scope, !readOnly);
+  const [edits, setEdits] = useState<Edits>(() => {
+    const data = slot.initial;
+    if (!data || typeof data !== 'object') return {};
+    const restored: Edits = {};
+    for (const key of Object.keys(current) as (keyof T)[]) {
+      const field = (data as Edits)[key];
+      if (
+        field &&
+        typeof field.base === typeof current[key] &&
+        typeof field.value === typeof current[key]
+      ) {
+        restored[key] = field;
+      }
+    }
+    return restored;
+  });
   const values = { ...current };
   const patch: Partial<T> = {};
   const conflicts: Conflict[] = [];
@@ -51,7 +70,8 @@ export function useDraft<T extends Record<string, string | number | boolean>>(
   }
   if (matched) setEdits(matched);
   const dirty = Object.keys(patch).length > 0;
-  return { values, change, patch, dirty, conflicts, reset: () => setEdits({}) };
+  const local = useLocalSave(slot, dirty && !readOnly ? edits : null);
+  return { values, change, patch, dirty, conflicts, local, reset: () => setEdits({}) };
 }
 
 export function DraftConflicts({ conflicts }: { conflicts: Conflict[] }) {

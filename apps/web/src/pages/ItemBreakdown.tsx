@@ -8,6 +8,7 @@ import { api, ApiError } from '../api.ts';
 import { assignable } from '../assignees.ts';
 import { Breakdown } from '../components/Breakdown.tsx';
 import { EditableText, EditableTitle } from '../components/ClickToEdit.tsx';
+import { DraftStatus } from '../components/DraftStatus.tsx';
 import { DraftConflicts, useDraft } from '../components/Draft.tsx';
 import { MentionTextarea } from '../components/MentionTextarea.tsx';
 import { RichText } from '../components/RichText.tsx';
@@ -224,16 +225,19 @@ function ItemForm({
     patch,
     change,
     conflicts,
+    local,
     reset,
   } = useDraft(
+    'item:' + item.id,
+    readOnly,
     { title: item.title, description: item.description },
     { title: t('Title'), description: t('Description') },
   );
-  useDraftGuard(dirty);
+  useDraftGuard(dirty, local.discard);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   // Which field the edit began in, and so which one gets the caret.
-  const [editing, setEditing] = useState<false | 'title' | 'description'>(false);
+  const [editing, setEditing] = useState<false | 'title' | 'description'>(dirty ? 'title' : false);
   const startEditing = (field: 'title' | 'description') => {
     setSaved(false);
     setEditing(field);
@@ -335,6 +339,7 @@ function ItemForm({
           }
         />
       </label>
+      {dirty && !readOnly && <DraftStatus draft={local} />}
       <DraftConflicts conflicts={conflicts} />
       {!readOnly && (
         <div className="row">

@@ -4,7 +4,7 @@ import { t } from './i18n/index.ts';
 import type { TaskLinkState } from './taskLinks.ts';
 
 /** Only guard navigation that would actually unmount the edited page. */
-export function useDraftGuard(dirty: boolean) {
+export function useDraftGuard(dirty: boolean, discard: () => void) {
   const { pathname } = useLocation();
   const { projectId } = useParams();
   const blocker = useBlocker(({ nextLocation }) => {
@@ -16,10 +16,11 @@ export function useDraftGuard(dirty: boolean) {
 
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    if (!dirty || window.confirm(t('Discard unsaved changes and leave this page?')))
+    if (!dirty || window.confirm(t('Discard unsaved changes and leave this page?'))) {
+      if (dirty) discard();
       blocker.proceed();
-    else blocker.reset();
-  }, [blocker, dirty]);
+    } else blocker.reset();
+  }, [blocker, dirty, discard]);
 
   useEffect(() => {
     if (!dirty) return;

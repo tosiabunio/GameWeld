@@ -19,6 +19,9 @@ import { RichText } from './RichText.tsx';
 import { Attachments } from './Attachments.tsx';
 import { Checklist } from './Checklist.tsx';
 import { EditableText, EditableTitle } from './ClickToEdit.tsx';
+import { ConnectionStatus } from './ConnectionStatus.tsx';
+import { DraftStatus } from './DraftStatus.tsx';
+import type { DraftHandle } from '../localDraft.ts';
 import { DraftConflicts, useDraft } from './Draft.tsx';
 import { Comments } from './Comments.tsx';
 import { History } from './History.tsx';
@@ -76,8 +79,8 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
   const navigate = useNavigate();
   const dialog = useRef<HTMLDialogElement>(null);
   const changed = useRef(false);
-  const [taskDirty, setTaskDirty] = useState(false);
-  const [commentDirty, setCommentDirty] = useState(false);
+  const [taskDirty, setTaskDirty] = useState<DraftHandle | null>(null);
+  const [commentDirty, setCommentDirty] = useState<DraftHandle | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const canWork = project.permissions['task.work'];
   const canDirect = project.permissions['backlog.manage'];
@@ -398,10 +401,23 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
             </svg>
           </button>
         </header>
+        <ConnectionStatus inDialog />
         {discarding && (
           <div className="confirm small" role="group" aria-label={t('Unsaved changes')}>
-            <p>{t('Closing will discard your unsaved changes.')}</p>
-            <button type="button" className="primary" onClick={close}>
+            <p>{t('Unsaved changes')}</p>
+            {taskDirty?.saved !== false && commentDirty?.saved !== false && (
+              <button type="button" className="primary" onClick={close}>
+                {t('Keep draft and close')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                taskDirty?.discard();
+                commentDirty?.discard();
+                close();
+              }}
+            >
               {t('Discard and close')}
             </button>
             <button type="button" onClick={() => setDiscarding(false)}>
@@ -436,7 +452,7 @@ function TaskForm({
   /** Assignment applies on its own, the moment a person is picked. */
   onAssign: (assigneeId: string | null) => Promise<boolean>;
   /** Whether the title, description, or category differ from what is saved. */
-  onDirty: (dirty: boolean) => void;
+  onDirty: (draft: DraftHandle | null) => void;
 }) {
   const {
     values: { title, description, category },
@@ -444,15 +460,18 @@ function TaskForm({
     dirty,
     change,
     conflicts,
+    local,
     reset,
   } = useDraft(
+    'task:' + task.id,
+    readOnly,
     { title: task.title, description: task.description, category: task.category },
     { title: t('Title'), description: t('Description'), category: t('Category') },
   );
   const [assigneeId, setAssigneeId] = useState<string | null>(task.assignee?.id ?? null);
   const [saved, setSaved] = useState(false);
   // Which field the edit began in, and so which one gets the caret.
-  const [editing, setEditing] = useState<false | 'title' | 'description'>(false);
+  const [editing, setEditing] = useState<false | 'title' | 'description'>(dirty ? 'title' : false);
   const startEditing = (field: 'title' | 'description') => {
     setSaved(false);
     setEditing(field);
@@ -463,7 +482,7 @@ function TaskForm({
 
   useEffect(() => setAssigneeId(task.assignee?.id ?? null), [task.assignee?.id]);
 
-  useLayoutEffect(() => onDirty(dirty), [dirty, onDirty]);
+  useLayoutEffect(() => onDirty(dirty ? local : null), [dirty, local, onDirty]);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -570,6 +589,7 @@ function TaskForm({
             )}
           </>
         )}
+        {dirty && !readOnly && <DraftStatus draft={local} />}
         <DraftConflicts conflicts={conflicts} />
         {!readOnly && (editing || dirty) && (
           <div className="row editor-actions">

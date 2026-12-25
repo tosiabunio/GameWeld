@@ -16,6 +16,18 @@ export const texts: Record<string, string> = {
   '{field} changed while you were editing.': 'Podczas edycji zmieniła się wartość pola „{field}”.',
   'Discard unsaved changes and leave this page?':
     'Odrzucić niezapisane zmiany i opuścić tę stronę?',
+  'Draft not saved on this device. Keep this page open.':
+    'Nie zapisano szkicu na tym urządzeniu. Nie zamykaj strony.',
+  'Draft restored from this browser. Changes have not been sent to the server.':
+    'Przywrócono szkic z przeglądarki. Zmiany nie trafiły jeszcze na serwer.',
+  'Draft saved in this browser for 7 days.': 'Szkic zapisany w tej przeglądarce na 7 dni.',
+  'Discard draft': 'Odrzuć szkic',
+  'Keep draft and close': 'Zachowaj szkic i zamknij',
+  'Connecting to live updates…': 'Łączenie z serwerem…',
+  'Live updates connected': 'Aktualizacje na żywo są włączone',
+  'Live updates restored': 'Przywrócono aktualizacje na żywo',
+  'Reconnecting… Data may be out of date.': 'Przywracanie połączenia… Dane mogą być nieaktualne.',
+  'Offline. Data may be out of date.': 'Brak połączenia. Dane mogą być nieaktualne.',
   'Saved version': 'Zapisana wersja',
   '(empty)': '(puste)',
   'Keep my draft': 'Zachowaj mój szkic',

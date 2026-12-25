@@ -4,6 +4,7 @@ import { PROJECT_ROLES, ROLE_LABELS, toggleRole } from '@gameweld/domain';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, ApiError } from '../api.ts';
+import { DraftStatus } from '../components/DraftStatus.tsx';
 import { DraftConflicts, useDraft } from '../components/Draft.tsx';
 import { ScrollableTable } from '../components/ScrollableTable.tsx';
 import { TransferPanel } from '../components/TransferPanel.tsx';
@@ -44,8 +45,11 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
     dirty,
     change,
     conflicts,
+    local,
     reset,
   } = useDraft(
+    'settings:' + project.id,
+    readOnly,
     {
       name: project.name,
       description: project.description,
@@ -59,7 +63,7 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
       doneRestricted: t('Restrict moving tasks into Done to Testers'),
     },
   );
-  useDraftGuard(dirty);
+  useDraftGuard(dirty, local.discard);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useErrorMessage();
   const [saving, setSaving] = useState(false);
@@ -129,6 +133,7 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
         />
         {t('Restrict moving tasks into Done to Testers')}
       </label>
+      {dirty && !readOnly && <DraftStatus draft={local} />}
       <DraftConflicts conflicts={conflicts} />
       {error && <p className="error">{error}</p>}
       {saved && !dirty && <p className="ok">{t('Settings saved.')}</p>}
@@ -141,6 +146,11 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
           >
             {t('Save settings')}
           </button>
+          {dirty && (
+            <button type="button" disabled={saving} onClick={reset}>
+              {t('Discard draft')}
+            </button>
+          )}
         </div>
       )}
     </form>

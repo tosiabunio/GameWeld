@@ -1,6 +1,7 @@
+import { QuickAdd } from './QuickAdd.tsx';
 import type { Task, TaskCategory } from '@gameweld/domain';
 import { TASK_CATEGORIES, TASK_CATEGORY_LABELS } from '@gameweld/domain';
-import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.ts';
 import { t, tp } from '../i18n/index.ts';
@@ -107,8 +108,10 @@ export function Breakdown({
       await api.createTask(projectId, itemId, { category, title });
       await reload();
       await onChanged();
+      return true;
     } catch (e) {
       setError('Could not add the task', e);
+      return false;
     }
   }
 
@@ -358,7 +361,19 @@ export function Breakdown({
                     </ul>
                   )}
                   {canWork && !itemArchived && (
-                    <AddTaskForm category={category} onAdd={(title) => add(category, title)} />
+                    <QuickAdd
+                      scope={'new-task:' + itemId + ':' + category}
+                      label={t('Add {category} task', {
+                        category: t(TASK_CATEGORY_LABELS[category]),
+                      })}
+                      field={t('New {category} task', {
+                        category: t(TASK_CATEGORY_LABELS[category]),
+                      })}
+                      placeholder={t('New {category} task', {
+                        category: t(TASK_CATEGORY_LABELS[category]).toLowerCase(),
+                      })}
+                      onAdd={(title) => add(category, title)}
+                    />
                   )}
                 </>
               )}
@@ -377,41 +392,5 @@ export function Breakdown({
         </button>
       )}
     </div>
-  );
-}
-
-function AddTaskForm({
-  category,
-  onAdd,
-}: {
-  category: TaskCategory;
-  onAdd: (title: string) => Promise<void>;
-}) {
-  const [title, setTitle] = useState('');
-  async function submit(e: SubmitEvent) {
-    e.preventDefault();
-    const value = title.trim();
-    if (!value) return;
-    setTitle('');
-    await onAdd(value);
-  }
-  const label = t(TASK_CATEGORY_LABELS[category]);
-  return (
-    <form
-      className="add-item"
-      onSubmit={submit}
-      aria-label={t('Add {category} task', { category: label })}
-    >
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder={t('New {category} task', { category: label.toLowerCase() })}
-        aria-label={t('New {category} task', { category: label })}
-        maxLength={500}
-      />
-      <button type="submit" disabled={title.trim() === ''}>
-        {t('Add')}
-      </button>
-    </form>
   );
 }

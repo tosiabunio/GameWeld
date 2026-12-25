@@ -8,7 +8,7 @@ export const SOURCE_URL = 'https://github.com/tosiabunio/GameWeld';
 
 declare const __APP_VERSION__: string;
 
-export function AppVersion() {
+export function AppVersion({ live = false }: { live?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -17,6 +17,7 @@ export function AppVersion() {
         className="app-version"
         title={t('Changelog')}
         aria-label={`v${__APP_VERSION__} – ${t('Changelog')}`}
+        aria-describedby={live ? 'live-status' : undefined}
         aria-haspopup="dialog"
         onClick={(event) => {
           // WebKit can leave a clicked button unfocused. Give the dialog a return target.
@@ -44,14 +45,14 @@ export function AppVersion() {
   );
 }
 
-export function BrandLink() {
+export function BrandLink({ live = false }: { live?: boolean }) {
   return (
     <div className="brand-home">
       <Link to="/" className="brand-link">
         <Logo size={28} />
         GameWeld
       </Link>
-      <AppVersion />
+      <AppVersion live={live} />
     </div>
   );
 }

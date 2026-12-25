@@ -3,18 +3,21 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { LocalDayProvider } from './localDay.tsx';
+import { pruneDrafts } from './localDraft.ts';
 import { App } from './App.tsx';
 import { loadLanguage, LocaleContext, useAppLocale } from './i18n/index.ts';
-import { SessionProvider } from './session.tsx';
+import { SessionProvider, useSession } from './session.tsx';
 import './styles.css';
 
+pruneDrafts();
 await loadLanguage();
 
 function LocalizedApp() {
   const locale = useAppLocale();
+  const { session } = useSession();
   return (
     <LocaleContext.Provider value={locale}>
-      <App />
+      <App key={session.state === 'signed-in' ? session.user.id : 'guest'} />
     </LocaleContext.Provider>
   );
 }
