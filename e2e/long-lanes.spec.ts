@@ -2,6 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { signIn } from './helpers.ts';
 
+test.use({ timezoneId: 'Europe/Warsaw' });
+// 61 days earlier is Jan 1 in Warsaw but still Dec 31 in UTC.
+const referenceTime = Date.parse('2026-03-02T23:30:00Z');
+
 /** The browser tests share the server's database, where acceptances can be moved back in time. */
 const databaseUrl =
   process.env.TEST_DATABASE_URL ?? 'postgres://gameweld:gameweld@localhost:5433/gameweld_test';
@@ -76,10 +80,10 @@ test('a long lane shows fifty cards, keeps its head and form in sight, and shows
 test('Done shows what was accepted lately, and the rest by month behind "Show older"', async ({
   page,
 }) => {
+  await page.clock.setFixedTime(referenceTime);
   const { project, post } = await newProject(page, 'Long done');
   const db = new pg.Client({ connectionString: databaseUrl });
   await db.connect();
-  const now = Date.now();
   const accepted = async (title: string, daysAgo: number) => {
     const item = (await post(`/projects/${project}/backlog`, { title, category: 'must' })).id;
     const task = (
@@ -89,7 +93,7 @@ test('Done shows what was accepted lately, and the rest by month behind "Show ol
     await post(`/projects/${project}/backlog/${item}/accept`);
     await db.query('UPDATE acceptances SET accepted_at = $2 WHERE item_id = $1', [
       item,
-      new Date(now - daysAgo * 86_400_000),
+      new Date(referenceTime - daysAgo * 86_400_000),
     ]);
   };
   try {
@@ -98,10 +102,6 @@ test('Done shows what was accepted lately, and the rest by month behind "Show ol
   } finally {
     await db.end();
   }
-  const month = (daysAgo: number, lang = 'en') =>
-    new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(
-      new Date(now - daysAgo * 86_400_000),
-    );
 
   await page.goto(`/projects/${project}/backlog`);
   const done = page.getByTestId('lane-done');
@@ -115,16 +115,18 @@ test('Done shows what was accepted lately, and the rest by month behind "Show ol
   // The older ones come by month, and a month folds away.
   await done.getByRole('button', { name: 'Show 8 older' }).click();
   await expect(cards).toHaveCount(20);
-  const heading = done.getByRole('button', { name: new RegExp(`^${month(61)}`, 'i') });
+  const heading = done.getByRole('button', { name: /^January 2026/i });
+  await expect(done.getByRole('button', { name: /^December 2025/i })).toBeVisible();
   await expect(heading).toBeVisible();
   await heading.click();
   await expect(heading).toHaveAttribute('aria-expanded', 'false');
   await expect(cards.filter({ hasText: 'Old 1' })).toHaveCount(0);
+  await expect(cards.filter({ hasText: 'Old 2' })).toHaveCount(1);
   // The month has a new label but keeps its identity and its folded state.
   await page.getByTestId('current-user').click();
   await page.getByRole('combobox', { name: 'Language' }).selectOption('pl');
   await page.getByRole('button', { name: 'Zamknij profil' }).click();
-  const translated = done.getByRole('button', { name: new RegExp(`^${month(61, 'pl')}`, 'i') });
+  const translated = done.getByRole('button', { name: /^Styczeń 2026/i });
   await expect(translated).toHaveAttribute('aria-expanded', 'false');
   await expect(cards.filter({ hasText: 'Old 1' })).toHaveCount(0);
   await page.getByTestId('current-user').click();
@@ -163,6 +165,7 @@ test('Done shows what was accepted lately, and the rest by month behind "Show ol
 test('Backlog loads Done incrementally and a title search reaches the oldest page', async ({
   page,
 }) => {
+  await page.clock.setFixedTime(referenceTime);
   const { project, post } = await newProject(page, 'History window');
   const db = new pg.Client({ connectionString: databaseUrl });
   await db.connect();
@@ -173,9 +176,9 @@ test('Backlog loads Done incrementally and a title search reaches the oldest pag
       SELECT $1,'Level '||i,'must','done','a0' FROM generate_series(1,110) i RETURNING id,title
     )
     INSERT INTO acceptances(item_id,accepted_by,accepted_at)
-    SELECT added.id,m.user_id,now()-split_part(title,' ',2)::int*interval '1 minute'
+    SELECT added.id,m.user_id,$2::timestamptz-split_part(title,' ',2)::int*interval '1 minute'
     FROM added JOIN project_memberships m ON m.project_id=$1`,
-      [project],
+      [project, new Date(referenceTime)],
     );
   } finally {
     await db.end();

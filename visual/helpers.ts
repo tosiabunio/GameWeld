@@ -1,4 +1,23 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
+
+const taskDate = '2030-01-15';
+
+export const test = base.extend({
+  page: async ({ page, browserName }, use) => {
+    // Keep calendar formatting and urgency stable while leaving timers and animations running.
+    await page.clock.setFixedTime(new Date('2026-01-15T12:00:00Z'));
+    if (browserName === 'webkit') {
+      // WebKit's native empty input shows the OS date even with a fixed JS clock.
+      // Supply the same date in both the details and label picker screenshots.
+      await page.route('**/api/projects/*/tasks/*', async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), dueDate: taskDate } });
+      });
+    }
+    await use(page);
+  },
+});
 
 export async function openPage(page: Page, path: string) {
   const { locale, colorScheme } = test.info().project.use;
@@ -29,6 +48,12 @@ export async function fits(element: Locator) {
 }
 
 export async function snapshot(page: Page, name: string, options: { fullPage?: boolean } = {}) {
+  if (name === 'task' || name === 'labels') {
+    const webkit = test.info().project.use.browserName === 'webkit';
+    await expect(page.getByTestId('task-modal').locator('input[type=date]')).toHaveValue(
+      webkit ? taskDate : '',
+    );
+  }
   await page.mouse.move(0, 0);
   await fits(page.locator('html'));
   await expect(page.locator('.app-version')).toBeVisible();

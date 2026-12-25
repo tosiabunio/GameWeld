@@ -1,6 +1,6 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { pauseDownload, taskModal } from '../e2e/helpers.ts';
-import { fits, openPage, projects, snapshot } from './helpers.ts';
+import { fits, openPage, projects, snapshot, test } from './helpers.ts';
 
 async function tableFits(table: Locator) {
   const frame = table.locator('..');

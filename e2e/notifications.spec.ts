@@ -70,3 +70,46 @@ test('the bell tells a member what concerns them and shows a Director what waits
   await bell.click();
   await expect(waiting.getByRole('link').filter({ hasText: 'Bell project' })).toHaveCount(0);
 });
+
+test.describe('notification timestamps', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  test('elapsed time spans the repeated hour and older dates use local time', async ({ page }) => {
+    const now = '2026-11-01T06:30:00Z';
+    await page.clock.setFixedTime(new Date(now));
+    const timestamps = [
+      now,
+      '2026-11-01T06:25:00Z',
+      '2026-11-01T05:30:00Z', // Both 05:30 and 06:30 UTC are 01:30 in New York.
+      '2026-10-31T02:00:00Z', // Still October 30 locally.
+    ];
+    await page.route('**/api/notifications', (route) =>
+      route.fulfill({
+        json: {
+          unread: 0,
+          waiting: [],
+          notifications: timestamps.map((createdAt, i) => ({
+            id: String(i),
+            kind: 'task.assigned',
+            project: { id: 'calendar', name: 'Calendar' },
+            actor: null,
+            via: null,
+            task: { id: String(i), title: 'Review' },
+            item: null,
+            detail: '',
+            createdAt,
+            read: true,
+          })),
+        },
+      }),
+    );
+    await signIn(page, 'director');
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await expect(page.getByTestId('notifications').locator('.notification-meta')).toHaveText([
+      'Calendar · just now',
+      'Calendar · 5 min ago',
+      'Calendar · 1 h ago',
+      'Calendar · 10/30/2026',
+    ]);
+  });
+});

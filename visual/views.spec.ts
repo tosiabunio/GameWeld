@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { BoardView } from '@gameweld/domain';
 import manifest from '../package.json' with { type: 'json' };
 import { taskModal } from '../e2e/helpers.ts';
-import { fits, openPage, projects, snapshot } from './helpers.ts';
+import { fits, openPage, projects, snapshot, test } from './helpers.ts';
 
 // Keep both translation directions and Markdown in the dialog as new releases are published.
 const releases = [
@@ -159,7 +159,7 @@ test('Backlog lanes and quick open results', async ({ page }) => {
   await snapshot(page, 'quick-open');
 });
 
-test('Breakdown navigation, selected item and task details', async ({ page, browserName }) => {
+test('Breakdown navigation, selected item and task details', async ({ page }) => {
   await openPage(page, (await projects(page)) + '/breakdown');
   const nav = page.getByTestId('item-nav');
   await expect(nav.getByRole('link')).toHaveCount(4);
@@ -175,24 +175,8 @@ test('Breakdown navigation, selected item and task details', async ({ page, brow
   await fits(page.locator('.breakdown-tasks'));
   await snapshot(page, 'breakdown', { fullPage: true });
 
-  // WebKit shows today's date in empty native date inputs. Keep the date deterministic
-  // in this dialog without writing to the shared project or masking the field.
-  if (browserName === 'webkit') {
-    // The due-date badge also depends on the current year and proximity to the deadline.
-    await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'));
-    await page.route('**/api/projects/*/tasks/*', async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        json: { ...(await response.json()), dueDate: '2030-01-15' },
-      });
-    });
-  }
   await page.getByTestId('tasks-code').getByRole('link', { name: 'Targeting' }).click();
   const dialog = taskModal(page);
-  await expect(dialog.locator('input[type=date]')).toHaveValue(
-    browserName === 'webkit' ? '2030-01-15' : '',
-  );
   await expect(dialog.locator('.description-text li')).toHaveCount(2);
   await expect(dialog.locator('.form.inline select option')).toHaveCount(4);
   await fits(dialog);
