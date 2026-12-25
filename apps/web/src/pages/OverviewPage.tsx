@@ -1,3 +1,4 @@
+import { useLocalDay } from '../localDay.tsx';
 import {
   CATEGORY_LABELS,
   MOSCOW_CATEGORIES,
@@ -45,19 +46,27 @@ const percent = (part: number, whole: number) => (whole ? Math.round((part / who
  */
 export function OverviewPage() {
   const { project, dataVersion } = useProject();
+  const today = useLocalDay();
   const [overview, setOverview] = useState<ProjectOverview | null>(null);
   const [error, setError] = useErrorMessage();
 
   // Like every page, it follows what happens, by whoever's hand.
   useEffect(() => {
-    api.overview(project.id).then(
+    let active = true;
+    api.overview(project.id, today).then(
       (o) => {
+        if (!active) return;
         setOverview(o);
         setError(null);
       },
-      (e: unknown) => setError('Something went wrong', e),
+      (e: unknown) => {
+        if (active) setError('Something went wrong', e);
+      },
     );
-  }, [project.id, dataVersion]);
+    return () => {
+      active = false;
+    };
+  }, [project.id, dataVersion, today, setError]);
 
   if (!overview)
     return error ? <p className="error">{error}</p> : <p className="muted">{t('Loading…')}</p>;

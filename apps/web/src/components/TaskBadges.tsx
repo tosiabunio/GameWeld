@@ -1,3 +1,4 @@
+import { useLocalDay } from '../localDay.tsx';
 import type { Label, Task } from '@gameweld/domain';
 import { formatDate, t } from '../i18n/index.ts';
 
@@ -8,10 +9,9 @@ export function parseDay(day: string): Date {
 }
 
 /** Whole days from today to the day; negative once it has passed. */
-export function daysUntil(day: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((parseDay(day).getTime() - today.getTime()) / 86_400_000);
+export function daysUntil(day: string, today: string): number {
+  // Date-only ISO values use UTC here to count calendar days even across DST.
+  return (Date.parse(day) - Date.parse(today)) / 86_400_000;
 }
 
 export const formatDay = (day: string) =>
@@ -43,7 +43,8 @@ export function TaskFlags({
 }: {
   task: Pick<Task, 'blocked' | 'blockedReason' | 'dueDate' | 'completed'>;
 }) {
-  const left = task.dueDate ? daysUntil(task.dueDate) : null;
+  const today = useLocalDay();
+  const left = task.dueDate ? daysUntil(task.dueDate, today) : null;
   // A date says something about work still to do; on finished work it is only a date.
   const urgency =
     left === null || task.completed ? '' : left < 0 ? ' overdue' : left <= 1 ? ' soon' : '';

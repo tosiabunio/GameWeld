@@ -176,7 +176,8 @@ export const api = {
   createProject: (input: CreateProjectInput) =>
     request<ProjectSummary>('/api/projects', json('POST', input)),
   project: (id: string) => request<ProjectDetail>(`/api/projects/${id}`),
-  overview: (id: string) => request<ProjectOverview>(`/api/projects/${id}/overview`),
+  overview: (id: string, today: string) =>
+    request<ProjectOverview>(`/api/projects/${id}/overview?today=${today}`),
   updateProject: (id: string, input: UpdateProjectInput) =>
     request<ProjectSummary>(`/api/projects/${id}`, json('PATCH', input)),
 

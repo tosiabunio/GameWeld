@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { LocalDayProvider } from './localDay.tsx';
 import { App } from './App.tsx';
 import { loadLanguage, LocaleContext, useAppLocale } from './i18n/index.ts';
 import { SessionProvider } from './session.tsx';
@@ -17,12 +19,23 @@ function LocalizedApp() {
   );
 }
 
+// A data router handles blocked Back/Forward navigations as well as links.
+// App still chooses the background routes when a task opens over a page.
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: (
+      <SessionProvider>
+        <LocalDayProvider>
+          <LocalizedApp />
+        </LocalDayProvider>
+      </SessionProvider>
+    ),
+  },
+]);
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <SessionProvider>
-        <LocalizedApp />
-      </SessionProvider>
-    </BrowserRouter>
+    <RouterProvider router={router} />
   </StrictMode>,
 );
