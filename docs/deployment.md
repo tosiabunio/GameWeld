@@ -304,6 +304,12 @@ three browsers and their system libraries, so the jobs can start WebKit without 
 Ubuntu packages. CI pins the image by digest and passes it to the deployment workflow for
 `smoke`. Only the browser checks run in that image. The SSH rollout runs on its own runner.
 
+The WebKit E2E job runs two groups of specs in parallel. Each group runs serially with its
+own API (ports 3100 and 3101), disposable PostgreSQL database and attachment directory.
+Playwright reports both groups together under `webkit`. New files run on port 3100 by default.
+Use individual test durations in the job log to rebalance `secondarySpecs` in
+`playwright.config.ts`. Keep tests that access the primary database or port directly on 3100.
+
 Only `rollout` uses the following repository secrets. Without `DEPLOY_SSH_KEY` it only tags the image.
 
 | Secret | Holds |
@@ -420,6 +426,8 @@ In each view it checks local storage, reloads to verify the text and recovery me
 clears or cancels the draft and reloads to confirm removal. On the Workboard it also verifies
 the selected parent item, preferring a different item from the default when available.
 
+Each smoke job runs up to three scenarios concurrently. Each scenario gets its own browser
+context, so cookies, draft storage and simulated connection loss stay isolated.
 All three demo scenarios block project writes and fail if the browser attempts one. They restore
 network access and sign out through the API after each attempt, even if a check fails.
 If a rate limit or demo reset interrupts sign-out, the test retries it once after the

@@ -17,9 +17,11 @@ test('quick open finds tasks, items, sections, and projects from the keyboard', 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/backlog$/);
   await expect(palette).toHaveCount(0);
+  await expect(page.getByTestId('backlog')).toBeVisible();
 
   // Inside one, a few letters of a title find the task, and it opens over the page in view.
   await page.keyboard.press('ControlOrMeta+k');
+  await expect(field).toHaveValue('');
   await field.fill('TARGET');
   await expect(results.first()).toContainText('Targeting');
   await expect(results.first()).toContainText('Ranged enemy');
@@ -31,6 +33,7 @@ test('quick open finds tasks, items, sections, and projects from the keyboard', 
 
   // An item goes to its Breakdown; a section is reached by its name; arrows choose.
   await page.getByRole('button', { name: /^Quick open/ }).click();
+  await expect(field).toHaveValue('');
   await field.fill('enemy');
   await expect(palette.getByText('Backlog items')).toBeVisible();
   await results.filter({ hasText: 'Flying enemy' }).click();
@@ -43,6 +46,7 @@ test('quick open finds tasks, items, sections, and projects from the keyboard', 
   ]);
   expect(projects.ok()).toBe(true);
   await projects.body();
+  await expect(field).toHaveValue('');
   const [search] = await Promise.all([
     page.waitForResponse('**/api/projects/*/search?q=b'),
     field.fill('b'),
@@ -55,10 +59,19 @@ test('quick open finds tasks, items, sections, and projects from the keyboard', 
   await expect(results.nth(index)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/board$/);
+  await expect(page.getByTestId('workboard').getByTestId('board-counts')).toBeVisible();
 
-  // What matches nothing says so, and Escape puts the palette away.
+  // Reopening clears the previous query. Wait for that reset before typing, and
+  // check the empty state after the debounced search actually returns.
   await page.keyboard.press('ControlOrMeta+k');
-  await field.fill('zzzz-nothing');
+  await expect(field).toHaveValue('');
+  const [empty] = await Promise.all([
+    page.waitForResponse('**/api/projects/*/search?q=zzzz-nothing'),
+    field.fill('zzzz-nothing'),
+  ]);
+  expect(empty.ok()).toBe(true);
+  expect(await empty.json()).toMatchObject({ tasks: [], items: [] });
+  await expect(field).toHaveValue('zzzz-nothing');
   await expect(palette).toContainText('Nothing found.');
   await page.keyboard.press('Escape');
   await expect(palette).toHaveCount(0);
