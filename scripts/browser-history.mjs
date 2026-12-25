@@ -5,7 +5,7 @@ const exec = promisify(execFile);
 export const trendSize = 20;
 const batchSize = 4;
 
-async function github(path, paginate = false) {
+export async function github(path, paginate = false) {
   const args = paginate ? ['--paginate', '--slurp'] : [];
   const { stdout } = await exec('gh', ['api', ...args, path], {
     timeout: 12_000,

@@ -76,6 +76,16 @@ If GitHub returns HTTP 404, lists no matching artifacts or returns only some of 
 
 Open **Browser test stability** in the Actions summary. Mixed expected and unexpected results indicate a flaky test. Consistent failures, skipped tests and incomplete results are reported separately. Timeouts count as failures. A missing report fails the stability check. Visual tests are compared within the same engine, viewport, language and theme. The summary shows up to 50 problems. Download `browser-stability-<run attempt>` for all results in JSON for 14 days. The failed job's Playwright report is available for seven days, with `-repeat-2` or `-repeat-3` appended for subsequent samples.
 
+### Stability trends
+
+Use the **Stability trends** link in the PR workflow summary to download a self-contained HTML report with six charts and expandable tables. The report covers the current PR run and up to 19 earlier completed PR runs of the same workflow, including failures. A rerun uses its own attempt number. The charts share a scale and start at the first available measurement. Tables retain the full window, newest first.
+
+The rate is the percentage of tests that consistently met expectations among stable, flaky and consistently failing tests. Skipped tests are excluded. Incomplete samples, runner errors, expired reports and runs before data collection appear as gaps. Reports are available for 14 days. To extract the ZIP for the first attempt, run the following command with the workflow run ID.
+
+```sh
+gh run download RUN_ID --repo tosiabunio/GameWeld --name browser-stability-trends-1
+```
+
 ### Investigating visual failures
 
 1. If a comparison fails, open `playwright-report/visual/index.html`. In GitHub Actions, download the failing browser's artifact, such as `visual-regression-report-firefox`, within seven days. The report includes the expected image, the actual image and the highlighted differences. For a failed layout assertion, inspect the screenshot and trace.
