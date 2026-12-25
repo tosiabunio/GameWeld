@@ -47,6 +47,8 @@ Omit `--project=firefox` to check the file in all three engines. Omit the filena
 
 The browser and API default to UTC. For calendar scenarios, choose a browser zone with `test.use({ timezoneId: ... })` and call `page.clock.setFixedTime` before navigation with an explicit UTC instant. Derive fixture timestamps from that same instant. Session expiry and gesture timers still use real elapsed time.
 
+Both browser suites request reduced motion. Wait for the rendered state before measuring layout. For optimistic changes such as moving a card, register the response listener before the action and wait for the successful write before reloading. For live updates, use `openLivePage` to establish the event stream before another user makes changes. Use `--repeat-each=3` with a focused Playwright test to check for races.
+
 The phone scenario uses Chromium's native touch input. In Firefox and WebKit it sends touch events for swipes, holds and drags and uses Playwright's `tap()` for taps. It verifies how the app handles gestures, including the saved card order. It does not measure native scrolling on a physical phone.
 
 ## Visual regression tests

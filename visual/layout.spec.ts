@@ -52,10 +52,10 @@ test('Workboard header after dismissing a scope confirmation', async ({ page }) 
   await trigger.click();
   await remove.click();
   await expect(scope.locator('.confirm')).toBeVisible();
-  expect(await header.boundingBox()).toEqual(initial);
+  await expect.poll(() => header.boundingBox()).toEqual(initial);
   await page.keyboard.press('Escape');
   await expect(scope).toBeHidden();
-  expect(await header.boundingBox()).toEqual(initial);
+  await expect.poll(() => header.boundingBox()).toEqual(initial);
   await snapshot(page, 'workboard');
   await trigger.click();
   await expect(remove).toBeVisible();

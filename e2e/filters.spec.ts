@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { activateFromBacklog, createWorkboard, signIn } from './helpers.ts';
+import { activateFromBacklog, createWorkboard, saveMove, signIn } from './helpers.ts';
 
 async function addTask(page: Page, group: 'code' | 'assets', title: string, assignee?: string) {
   const tasks = page.getByTestId(`tasks-${group}`);
@@ -172,7 +172,7 @@ test('the Backlog and the Workboard filter their cards by title, assignee, type,
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 + 10, from.y + 20, { steps: 4 });
   await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 12 });
-  await page.mouse.up();
+  await saveMove(page, () => page.mouse.up());
   await expect(making.getByTestId('item-card')).toHaveText([/Targeting/]);
   await expect(page.getByTestId('board-counts')).toContainText('1/3 tasks done');
 });

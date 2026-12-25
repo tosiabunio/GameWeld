@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { activateFromBacklog, createWorkboard, signIn } from './helpers.ts';
+import { activateFromBacklog, createWorkboard, saveMove, signIn } from './helpers.ts';
 
 test('finish all tasks, accept the item, then reopen it by adding a task', async ({ page }) => {
   await signIn(page, 'director');
@@ -27,7 +27,7 @@ test('finish all tasks, accept the item, then reopen it by adding a task', async
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 + 10, from.y + 20, { steps: 4 });
   await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 12 });
-  await page.mouse.up();
+  await saveMove(page, () => page.mouse.up());
   await expect(done.getByTestId('item-card').filter({ hasText: 'Targeting' })).toBeVisible();
   await expect(page.getByTestId('scope-item').first()).toContainText('Ready for Review');
 

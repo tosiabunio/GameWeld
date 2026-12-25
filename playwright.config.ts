@@ -16,6 +16,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     timezoneId: 'UTC',
+    reducedMotion: 'reduce',
     trace: 'retain-on-failure',
   },
   projects: browsers.map((browserName) => ({

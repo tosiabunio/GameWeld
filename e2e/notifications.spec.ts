@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { closeTask, signIn, switchPersona, taskModal } from './helpers.ts';
 
 test('the bell tells a member what concerns them and shows a Director what waits for a decision', async ({
@@ -39,7 +39,15 @@ test('the bell tells a member what concerns them and shows a Director what waits
   const assigned = project('Bell project').filter({ hasText: 'assigned' });
   await expect(assigned).toContainText('Dana Director assigned Phase two to you');
   await expect(panel.locator('li.unread').filter({ hasText: 'Bell project' })).toHaveCount(1);
-  await assigned.click();
+  // Marking read is optimistic. Verify the write before navigating away or closing the panel.
+  async function markRead(button: Locator) {
+    const [response] = await Promise.all([
+      page.waitForResponse('**/api/notifications/read'),
+      button.click(),
+    ]);
+    expect(response.status()).toBe(204);
+  }
+  await markRead(assigned);
   await expect(taskModal(page).getByRole('heading', { name: 'Phase two' })).toBeVisible();
   await expect(panel).toBeHidden();
   // Finishing the item's only task, from its window, makes the item ready for review.
@@ -48,6 +56,7 @@ test('the bell tells a member what concerns them and shows a Director what waits
   await expect(taskModal(page).getByRole('button', { name: 'Mark complete' })).toHaveCount(0);
   await closeTask(page);
   await bell.click();
+  await expect(assigned).toBeVisible();
   await expect(panel.locator('li.unread').filter({ hasText: 'Bell project' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
@@ -59,7 +68,7 @@ test('the bell tells a member what concerns them and shows a Director what waits
   await expect(waiting.getByRole('link').filter({ hasText: 'Bell project' })).toContainText(
     'Boss fight is ready for review',
   );
-  await page.getByRole('button', { name: 'Mark all read' }).click();
+  await markRead(page.getByRole('button', { name: 'Mark all read' }));
   await expect(panel.locator('li.unread')).toHaveCount(0);
   // Read or not, it goes on waiting until someone decides; the way there is one click.
   await waiting.getByRole('link').filter({ hasText: 'Bell project' }).click();
@@ -68,6 +77,7 @@ test('the bell tells a member what concerns them and shows a Director what waits
   await page.getByRole('button', { name: 'Confirm acceptance' }).click();
   await expect(page.getByTestId('accepted')).toBeVisible();
   await bell.click();
+  await expect(project('Bell project').first()).toBeVisible();
   await expect(waiting.getByRole('link').filter({ hasText: 'Bell project' })).toHaveCount(0);
 });
 

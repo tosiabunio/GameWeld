@@ -3,7 +3,8 @@ import {
   activateFromBacklog,
   closeTask,
   createWorkboard,
-  pressAndSettle,
+  moveByKeyboard,
+  saveMove,
   signIn,
   taskModal,
 } from './helpers.ts';
@@ -102,7 +103,7 @@ test('My tasks is always first in the navigation, and its cards take the viewerâ
   await page.mouse.down();
   await page.mouse.move(gamma.x + gamma.width / 2, gamma.y + gamma.height / 2 - 20, { steps: 4 });
   await page.mouse.move(alpha.x + alpha.width / 2, alpha.y + alpha.height / 2, { steps: 12 });
-  await page.mouse.up();
+  await saveMove(page, () => page.mouse.up());
   await expect(cards).toHaveText([/Gamma/, /Alpha/, /Beta/, /Delta/]);
   // The press that carried the card was a drag, not a click: no task window opens.
   await expect(taskModal(page)).toHaveCount(0);
@@ -110,10 +111,10 @@ test('My tasks is always first in the navigation, and its cards take the viewerâ
 
   // So does the keyboard: right is the next card, down is the next row.
   await cards.filter({ hasText: 'Gamma' }).focus();
-  for (const key of ['Space', 'ArrowRight', 'Space']) await pressAndSettle(page, key);
+  await moveByKeyboard(page, 'ArrowRight', 'Space');
   await expect(cards).toHaveText([/Alpha/, /Gamma/, /Beta/, /Delta/]);
   await cards.filter({ hasText: 'Alpha' }).focus();
-  for (const key of ['Space', 'ArrowDown', 'Space']) await pressAndSettle(page, key);
+  await moveByKeyboard(page, 'ArrowDown', 'Space');
   await expect(cards).toHaveText([/Gamma/, /Beta/, /Alpha/, /Delta/]);
 
   // The order is kept on the server. A click on a card opens its task over the board; a task

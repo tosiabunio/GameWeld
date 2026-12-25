@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import {
   dropFile,
   expectCoverFrame,
+  moveByKeyboard,
   openResource,
-  pressAndSettle,
+  saveMove,
   signIn,
   TINY_PNG,
 } from './helpers.ts';
@@ -79,8 +80,6 @@ test('a Developer browses the Backlog without editing controls', async ({ page }
   await dropFile(page, card, { name: 'cover.png', type: 'image/png', base64: TINY_PNG });
   await expect(card).not.toHaveClass(/file-over/);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await page.waitForTimeout(300);
-  expect(uploads).toEqual([]);
   await expect(card.locator('img.cover')).toHaveCount(0);
 
   // A click anywhere on a card opens the item's Breakdown, as a click on a task's card opens the
@@ -90,6 +89,11 @@ test('a Developer browses the Backlog without editing controls', async ({ page }
   await expect(page.getByRole('heading', { name: 'Ranged enemy', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/backlog$/);
+
+  // Check again after reopening the Backlog from the server.
+  await expect(card).toBeVisible();
+  await expect(card.locator('img.cover')).toHaveCount(0);
+  expect(uploads).toEqual([]);
 
   // Besides its title, every card has an explicit way into the item's Breakdown.
   await must.getByRole('link', { name: 'Open Ranged enemy in the Breakdown', exact: true }).click();
@@ -130,7 +134,7 @@ test('cards can be dragged between lanes and reordered within a lane', async ({ 
     await page.mouse.down();
     await page.mouse.move(from.x + from.width / 2 + 10, from.y + 20, { steps: 4 });
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 + yOffset, { steps: 12 });
-    await page.mouse.up();
+    await saveMove(page, () => page.mouse.up());
   }
 
   // Drag Gamma above Alpha within Must Have.
@@ -174,7 +178,7 @@ test('cards move within and across lanes with the keyboard', async ({ page }) =>
   }
   async function move(title: string, ...keys: string[]) {
     await card(title).focus();
-    for (const key of ['Space', ...keys]) await pressAndSettle(page, key);
+    await moveByKeyboard(page, ...keys);
   }
 
   // Space picks a card up, arrows step it through its lane, Space drops it.
@@ -235,13 +239,13 @@ test('a lane collapses to a stub that still takes cards and stays collapsed', as
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 + 10, from.y + 20, { steps: 4 });
   await page.mouse.move(stub.x + stub.width / 2, stub.y + stub.height / 2, { steps: 12 });
-  await page.mouse.up();
+  await saveMove(page, () => page.mouse.up());
   await expect(should.getByRole('button', { name: 'Expand Should Have, 1 card' })).toBeVisible();
   await expect(must.getByTestId('item-card')).toHaveText([/Beta/]);
 
   // So does one carried there by keyboard.
   await card('Beta').focus();
-  for (const key of ['Space', 'ArrowRight', 'Space']) await pressAndSettle(page, key);
+  await moveByKeyboard(page, 'ArrowRight', 'Space');
   await expect(should.getByRole('button', { name: 'Expand Should Have, 2 cards' })).toBeVisible();
 
   // The lane stays collapsed across a reload; expanded, it shows the cards in drop order.

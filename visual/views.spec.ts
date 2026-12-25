@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import type { BoardView } from '@gameweld/domain';
 import manifest from '../package.json' with { type: 'json' };
 import { taskModal } from '../e2e/helpers.ts';
-import { fits, openPage, projects, snapshot, test } from './helpers.ts';
+import { fits, loadedJson, openPage, projects, snapshot, test } from './helpers.ts';
 
 // Keep both translation directions and Markdown in the dialog as new releases are published.
 const releases = [
@@ -109,8 +109,8 @@ test('projects and new project form', async ({ page }) => {
 test('user profile, picture and language preference', async ({ page }) => {
   await projects(page);
   await Promise.all([
-    page.waitForResponse('**/api/me/avatar'),
-    page.waitForResponse('**/api/me/tokens'),
+    expect(loadedJson(page, '**/api/me/avatar')).resolves.toBeNull(),
+    expect(loadedJson(page, '**/api/me/tokens')).resolves.toEqual([]),
     page.locator('.topbar .me').click(),
   ]);
   const profile = page.getByRole('dialog');
@@ -134,8 +134,16 @@ test('user profile, picture and language preference', async ({ page }) => {
 
 test('notification panel', async ({ page }) => {
   await projects(page);
-  await page.locator('.topbar .bell').click();
+  await Promise.all([
+    expect(loadedJson(page, '**/api/notifications')).resolves.toMatchObject({
+      unread: 0,
+      waiting: [],
+      notifications: [],
+    }),
+    page.locator('.topbar .bell').click(),
+  ]);
   const panel = page.getByTestId('notifications');
+  await expect(panel.locator('p.muted')).toBeVisible();
   await fits(panel);
   await expect(panel).toBeInViewport({ ratio: 1 });
   await snapshot(page, 'notifications');
@@ -185,7 +193,10 @@ test('Breakdown navigation, selected item and task details', async ({ page }) =>
 
 test('My tasks before and after assignment', async ({ page }) => {
   const project = await projects(page);
-  await openPage(page, project + '/my-tasks');
+  await Promise.all([
+    expect(loadedJson(page, '**/api/projects/*/my-tasks')).resolves.toEqual([]),
+    openPage(page, project + '/my-tasks'),
+  ]);
   await fits(page.getByTestId('my-tasks'));
   const cards = page.getByTestId('my-task-card');
   await expect(cards).toHaveCount(0);

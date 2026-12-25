@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signIn, taskModal } from './helpers.ts';
+import { openLivePage, signIn, taskModal } from './helpers.ts';
 
 test('live refresh keeps an unsaved draft of the same field', async ({ browser }) => {
   const ctx1 = await browser.newContext(),
@@ -22,7 +22,7 @@ test('live refresh keeps an unsaved draft of the same field', async ({ browser }
       category: 'code',
     });
     for (const page of [first, second]) {
-      await page.goto(project + '/tasks/' + task.id);
+      await openLivePage(page, project + '/tasks/' + task.id);
       await taskModal(page).getByRole('button', { name: 'Edit task' }).click();
     }
     const local = taskModal(first).getByLabel('Title', { exact: true });
