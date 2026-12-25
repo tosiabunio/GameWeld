@@ -463,6 +463,14 @@ test('a late ZIP is downloaded into a clean directory and linked just once', (t)
   assert.equal(run('corrupt', 1).status, 1);
 });
 
+test('retry the report ZIP when gh cannot yet match its name', (t) => {
+  const { run } = chartDownload(t);
+  const error = 'no artifact matches any of the names or patterns provided';
+  const result = run('<html>report</html>', 1, error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.match(/call=\d+|delay=\d+/g), ['call=1', 'delay=2', 'call=2']);
+});
+
 test('persistent 404 stops after five attempts and other CLI errors fail immediately', (t) => {
   const { run } = chartDownload(t);
   const missing = run('', 10);

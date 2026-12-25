@@ -229,7 +229,8 @@ jobs:
           printf "[${CHART_LABEL:-Download HTML charts and exact times (ZIP)}](%s)\n\n\`%s\`\n" \
             "$REPORT_URL" "${download[*]}" >> "$GITHUB_STEP_SUMMARY"
 
-          # A new artifact may be listed before its ZIP is available.
+          # Both the artifact listing and the ZIP can lag behind publication.
+          missing='HTTP 404([^0-9]|$)|no matching artifacts found|no artifact matches any of the names or patterns provided'
           for delay in 2 4 8 16 0; do
             destination=$(mktemp -d "$RUNNER_TEMP/browser-trends.XXXXXX")
             if "${download[@]}" --dir "$destination" 2>"$destination.log"; then
@@ -238,7 +239,7 @@ jobs:
               status=$?
             fi
             cat "$destination.log" >&2
-            if (( delay == 0 )) || ! grep -Eq 'HTTP 404([^0-9]|$)|no matching artifacts found' "$destination.log"; then
+            if (( delay == 0 )) || ! grep -Eiq "$missing" "$destination.log"; then
               exit "$status"
             fi
             echo "Report not available yet. Retrying in ${delay}s."
