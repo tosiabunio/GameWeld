@@ -41,15 +41,17 @@ test('project members and the Trello file picker', async ({ page }) => {
   await expect(form).toHaveScreenshot('trello.png');
 });
 
-test('draft and connection messages fit the project settings screen', async ({ page }) => {
+test('draft and connection messages fit the project settings screen', async ({ page, locale }) => {
   await page.goto((await projects(page)) + '/settings');
   const description = page.locator('textarea').first();
   await description.fill('Local draft');
   const draft = page.getByTestId('draft-status');
+  await expect(draft).toContainText(locale === 'pl-PL' ? 'Szkic zapisany' : 'Draft saved');
   await fits(draft);
   page.once('dialog', (dialog) => dialog.accept());
   await page.reload();
   await expect(description).toHaveValue('Local draft');
+  await expect(draft).toContainText(locale === 'pl-PL' ? 'Przywrócono szkic' : 'Draft restored');
   await fits(draft);
 
   const status = page.locator('#live-status');
@@ -57,7 +59,9 @@ test('draft and connection messages fit the project settings screen', async ({ p
   await expect(status).toHaveAttribute('data-connection', 'connected');
   await version.focus();
   await fits(status);
-  expect(await version.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('""');
+  await expect
+    .poll(() => version.evaluate((el) => getComputedStyle(el, '::after').content))
+    .toBe('""');
   await description.focus();
   await page.context().setOffline(true);
   await expect(status).toHaveAttribute('data-connection', 'offline');
@@ -72,6 +76,7 @@ test('Workboard header after dismissing a scope confirmation', async ({ page }) 
   const scope = page.getByTestId('scope');
   const remove = scope.locator('button.link').first();
   await expect(page.getByRole('link', { name: 'Targeting' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   const initial = await header.boundingBox();
   await trigger.click();
   await remove.click();
@@ -124,6 +129,7 @@ test('task labels, colour palettes and a long move destination', async ({ page }
     expect(colours).not.toContain('rgba(0, 0, 0, 0)');
   }
   await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
   const target = dialog.locator('.form.inline select');
   const destination = target
     .locator('option')

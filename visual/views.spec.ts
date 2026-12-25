@@ -117,6 +117,8 @@ test('user profile, picture and language preference', async ({ page }) => {
   await expect(profile.locator('.profile-card strong')).toHaveText('Dana Director');
   const language = profile.getByRole('combobox', { name: /^(Language|Język)$/ });
   await expect(language).toHaveValue('auto');
+  await fits(profile);
+  await fits(profile.locator('.token-form'));
   // A native select can clip the selected label without reporting any scrollWidth overflow.
   const clipped = await language.evaluate((select) => {
     const probe = select.cloneNode(true) as HTMLSelectElement;
@@ -127,8 +129,6 @@ test('user profile, picture and language preference', async ({ page }) => {
     return missing;
   });
   expect(clipped).toBeLessThanOrEqual(0);
-  await fits(profile);
-  await fits(profile.locator('.token-form'));
   await snapshot(page, 'profile');
 });
 
@@ -159,7 +159,7 @@ test('Backlog lanes and quick open results', async ({ page }) => {
   await fits(page.locator('.section-head'));
   await snapshot(page, 'backlog');
 
-  await page.locator('.palette-button').click();
+  await Promise.all([loadedJson(page, '**/api/projects'), page.locator('.palette-button').click()]);
   const palette = page.getByRole('dialog');
   await palette.getByRole('searchbox').fill('swoop');
   await expect(palette.getByRole('option')).toHaveText([/Swoop animation/, /Flying enemy/]);
@@ -179,6 +179,7 @@ test('Breakdown navigation, selected item and task details', async ({ page }) =>
   await expect(item).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.item-intro .description-text p')).toBeVisible();
   await expect(page.getByTestId('task-row')).toHaveCount(3);
+  await expect(page.getByTestId('dependencies').locator('select option')).toHaveCount(4);
   await fits(page.locator('.item-intro .description-text'));
   await fits(page.locator('.breakdown-tasks'));
   await snapshot(page, 'breakdown', { fullPage: true });
@@ -186,7 +187,6 @@ test('Breakdown navigation, selected item and task details', async ({ page }) =>
   await page.getByTestId('tasks-code').getByRole('link', { name: 'Targeting' }).click();
   const dialog = taskModal(page);
   await expect(dialog.locator('.description-text li')).toHaveCount(2);
-  await expect(dialog.locator('.form.inline select option')).toHaveCount(4);
   await fits(dialog);
   await snapshot(page, 'task');
 });
@@ -215,7 +215,8 @@ test('My tasks before and after assignment', async ({ page }) => {
 });
 
 test('project settings and members', async ({ page }) => {
-  await openPage(page, (await projects(page)) + '/settings');
+  const project = await projects(page);
+  await Promise.all([loadedJson(page, '**/api/users'), openPage(page, project + '/settings')]);
   await fits(page.locator('[aria-labelledby="settings-heading"]'));
   await expect(page.getByTestId('members-table')).toBeVisible();
   await snapshot(page, 'settings');
