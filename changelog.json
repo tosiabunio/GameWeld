@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.160",
+    "sha": "686a59151589d12f6d5e3da14e95b1bc1b596bca",
+    "mergedAt": "2026-12-25T23:41:24Z",
+    "pr": 50,
+    "title": "Szybsze testy po wdrożeniu i testy E2E w WebKit",
+    "body": "Po wdrożeniu sprawdzamy kilka scenariuszy jednocześnie w każdej z trzech przeglądarek. W WebKit dwie grupy testów E2E korzystają z osobnych baz danych, dzięki czemu mogą działać równolegle. Zachowaliśmy wszystkie scenariusze i poprawiliśmy niezawodność testów szybkiego wyszukiwania oraz współpracy na żywo.",
+    "translations": {
+      "en": {
+        "title": "Faster post-implementation testing and E2E testing in WebKit",
+        "body": "After implementation, we check several scenarios at the same time in each of the three browsers. In WebKit, two groups of E2E tests use separate databases so they can run in parallel. We have maintained all scenarios and improved the reliability of rapid search testing and live collaboration."
+      }
+    }
+  },
+  {
     "version": "1.0.159",
     "sha": "24bf706535cfc96178cdc462e4b1c5fe63111c18",
     "mergedAt": "2026-12-25T22:58:44Z",
