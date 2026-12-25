@@ -1,7 +1,9 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, type ReporterDescription } from '@playwright/test';
 import path from 'node:path';
 
 export const browsers = ['chromium', 'firefox', 'webkit'] as const;
+export const stabilityReport: ReporterDescription[] =
+  process.env.STABILITY_REPORT === '1' ? [[path.resolve('e2e/stability-reporter.ts')]] : [];
 const port = 3100;
 const databaseUrl =
   process.env.TEST_DATABASE_URL ?? 'postgres://gameweld:gameweld@localhost:5433/gameweld_test';
@@ -11,8 +13,12 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: process.env.CI
-    ? [['github'], ['html', { open: 'never', outputFolder: 'playwright-report/e2e' }]]
-    : 'list',
+    ? [
+        ['github'],
+        ['html', { open: 'never', outputFolder: 'playwright-report/e2e' }],
+        ...stabilityReport,
+      ]
+    : [['list'], ...stabilityReport],
   use: {
     baseURL: `http://localhost:${port}`,
     timezoneId: 'UTC',
