@@ -30,25 +30,26 @@ export function DateInput({
   const [draft, setDraft] = useState(saved);
   useEffect(() => setDraft(saved), [saved]);
 
-  // What the timer and the unmount see: the latest of each, not those of the render they began in.
-  const latest = useRef({ saved, onCommit });
-  latest.current = { saved, onCommit };
-  const waiting = useRef<{ timer: ReturnType<typeof setTimeout>; date: string } | null>(null);
+  const latestSaved = useRef(saved);
+  latestSaved.current = saved;
+  // onCommit closes over the record version. Keep the one from the edit so
+  // a live refresh cannot silently rebase a pending write onto a newer version.
+  const waiting = useRef<{ timer?: ReturnType<typeof setTimeout>; save: () => void } | null>(null);
 
-  const commit = (next: string) => {
-    if (next === latest.current.saved) return;
-    void Promise.resolve(latest.current.onCommit(next || null)).then((ok) => {
-      if (ok === false) setDraft(latest.current.saved);
+  function commit(next: string) {
+    if (next === saved || next === latestSaved.current) return;
+    void Promise.resolve(onCommit(next || null)).then((ok) => {
+      if (ok === false && !waiting.current) setDraft(latestSaved.current);
     });
-  };
-  /** Saves now what was waiting for a pause, if anything. */
-  const flush = () => {
-    if (!waiting.current) return;
-    clearTimeout(waiting.current.timer);
-    const { date } = waiting.current;
+  }
+
+  function flush() {
+    const pending = waiting.current;
+    if (!pending) return;
+    clearTimeout(pending.timer);
     waiting.current = null;
-    commit(date);
-  };
+    pending.save();
+  }
   // A date picked just before the field goes away (its menu or window closes) is still saved.
   useEffect(() => flush, []);
 
@@ -62,14 +63,15 @@ export function DateInput({
         setDraft(next);
         if (waiting.current) clearTimeout(waiting.current.timer);
         waiting.current = isWholeDate(next)
-          ? { date: next, timer: setTimeout(flush, SETTLE_MS) }
-          : null;
+          ? { save: () => commit(next), timer: setTimeout(flush, SETTLE_MS) }
+          : next === ''
+            ? { save: () => commit('') }
+            : null;
       }}
       onBlur={() => {
         flush();
         // Empty on leaving means no date. A date left unfinished is given up.
-        if (draft === '') commit('');
-        else if (!isWholeDate(draft)) setDraft(latest.current.saved);
+        if (draft && !isWholeDate(draft)) setDraft(latestSaved.current);
       }}
     />
   );

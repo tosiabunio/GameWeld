@@ -35,7 +35,14 @@ test('finish all tasks, accept the item, then reopen it by adding a task', async
   // The scope is behind the pill that counts it, which now marks an item waiting for review.
   const scopePill = page.getByRole('button', { name: /items in scope/ });
   await expect(scopePill).toContainText('ready for review');
-  await scopePill.click();
+  // The drag sensor can still consume the first click after a drop.
+  // Retry only while the menu is closed, never toggle an open menu off.
+  await expect
+    .poll(async () => {
+      if ((await scopePill.getAttribute('aria-expanded')) === 'false') await scopePill.click();
+      return scopePill.getAttribute('aria-expanded');
+    })
+    .toBe('true');
   await page.getByTestId('scope-item').getByRole('link', { name: 'Ranged enemy' }).click();
   await page.getByRole('button', { name: 'Reject' }).click();
   await page.getByLabel('What needs to change').fill('Timing feels off.');

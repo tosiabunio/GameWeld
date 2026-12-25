@@ -1,5 +1,5 @@
 import type { Comment } from '@gameweld/domain';
-import { useState, type SubmitEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 import { api } from '../api.ts';
 import { formatDateTime, t } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
@@ -14,11 +14,13 @@ export function Comments({
   comments,
   canComment,
   onChanged,
+  onDirty,
 }: {
   owner: { itemId: string } | { taskId: string };
   comments: Comment[];
   canComment: boolean;
   onChanged: () => Promise<void>;
+  onDirty?: (dirty: boolean) => void;
 }) {
   const { project } = useProject();
   const me = useCurrentUser();
@@ -26,6 +28,31 @@ export function Comments({
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
   const [error, setError] = useErrorMessage();
+
+  const adding = useRef(false);
+  const [pending, setPending] = useState(false);
+  const dirty =
+    draft.trim() !== '' ||
+    (editing !== null && editing.body !== comments.find((c) => c.id === editing.id)?.body);
+  useLayoutEffect(() => onDirty?.(dirty), [dirty, onDirty]);
+
+  async function add() {
+    if (adding.current || !draft.trim()) return;
+    adding.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      await api.addComment(project.id, owner, draft.trim());
+      // A successful POST is final even when refreshing the list fails.
+      setDraft((current) => (current === draft ? '' : current));
+      await onChanged();
+    } catch (e) {
+      setError('Something went wrong', e);
+    } finally {
+      adding.current = false;
+      setPending(false);
+    }
+  }
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
@@ -123,9 +150,7 @@ export function Comments({
           aria-label={t('Add comment')}
           onSubmit={(e: SubmitEvent) => {
             e.preventDefault();
-            void run(() => api.addComment(project.id, owner, draft.trim())).then(
-              (ok) => ok && setDraft(''),
-            );
+            void add();
           }}
         >
           <label>
@@ -138,7 +163,7 @@ export function Comments({
             />
           </label>
           <div>
-            <button type="submit" disabled={draft.trim() === ''}>
+            <button type="submit" disabled={pending || draft.trim() === ''}>
               {t('Add comment')}
             </button>
           </div>

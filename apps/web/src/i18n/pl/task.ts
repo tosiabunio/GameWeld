@@ -15,8 +15,8 @@ export const texts: Record<string, string> = {
   'Task resources': 'Zasoby zadania',
   'Close task': 'Zamknij zadanie',
   'Unsaved changes': 'Niezapisane zmiany',
-  'The title or description has changes that are not saved.':
-    'Tytuł lub opis zawiera niezapisane zmiany.',
+  'Closing will discard your unsaved changes.':
+    'Zamknięcie okna spowoduje utratę niezapisanych zmian.',
   'Discard and close': 'Odrzuć zmiany i zamknij',
   'Keep editing': 'Edytuj dalej',
 
