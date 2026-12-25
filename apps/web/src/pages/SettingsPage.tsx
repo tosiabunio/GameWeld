@@ -1,3 +1,4 @@
+import { useDraftGuard } from '../useDraftGuard.ts';
 import type { ProjectInvitation, ProjectMember, ProjectRole, UserSummary } from '@gameweld/domain';
 import { PROJECT_ROLES, ROLE_LABELS, toggleRole } from '@gameweld/domain';
 import { useEffect, useState, type SubmitEvent } from 'react';
@@ -58,6 +59,7 @@ function SettingsForm({ readOnly }: { readOnly: boolean }) {
       doneRestricted: t('Restrict moving tasks into Done to Testers'),
     },
   );
+  useDraftGuard(dirty);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useErrorMessage();
   const [saving, setSaving] = useState(false);

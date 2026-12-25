@@ -1,3 +1,4 @@
+import { useLatestRequest } from '../useLatestRequest.ts';
 import type { BacklogItem, TaskCategory, TaskDetail } from '@gameweld/domain';
 import {
   CATEGORY_LABELS,
@@ -5,7 +6,7 @@ import {
   TASK_CATEGORIES,
   TASK_CATEGORY_LABELS,
 } from '@gameweld/domain';
-import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api, ApiError } from '../api.ts';
 import { assignable } from '../assignees.ts';
@@ -75,8 +76,8 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
   const navigate = useNavigate();
   const dialog = useRef<HTMLDialogElement>(null);
   const changed = useRef(false);
-  // A ref, not state: Escape right after a keystroke must already see the text as unsaved.
-  const dirty = useRef(false);
+  const [taskDirty, setTaskDirty] = useState(false);
+  const [commentDirty, setCommentDirty] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const canWork = project.permissions['task.work'];
   const canDirect = project.permissions['backlog.manage'];
@@ -85,22 +86,22 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
   const [task, setTask] = useState<TaskDetail | null>(null);
   const [error, setError] = useErrorMessage();
 
+  const startRequest = useLatestRequest();
   const reload = useCallback(async () => {
+    const current = startRequest();
     try {
-      setTask(await api.task(project.id, taskId));
+      const result = await api.task(project.id, taskId);
+      if (!current()) return;
+      setTask(result);
       setError(null);
     } catch (e) {
+      if (!current()) return;
       setError('Could not load the task', e);
     }
-  }, [project.id, taskId]);
+  }, [project.id, taskId, startRequest]);
 
   useEffect(() => {
-    setDeleting(false);
     void reload();
-  }, [reload]);
-  // The form reconciles live changes with its unsaved fields.
-  useEffect(() => {
-    if (dataVersion > 0) void reload();
   }, [reload, dataVersion]);
 
   // A modal dialog keeps focus inside, makes the page under it inert, and sits above everything.
@@ -122,8 +123,12 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
     else void navigate(-1);
   }, [navigate, background, direct]);
 
+  useEffect(() => {
+    if (!commentDirty && !taskDirty) setDiscarding(false);
+  }, [commentDirty, taskDirty]);
+
   function requestClose() {
-    if (dirty.current && !discarding) setDiscarding(true);
+    if (taskDirty || commentDirty) setDiscarding(true);
     else close();
   }
 
@@ -208,10 +213,7 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
         onAssign={(assigneeId) =>
           run(() => api.updateTask(project.id, task.id, { version: task.version, assigneeId }))
         }
-        onDirty={(is) => {
-          dirty.current = is;
-          if (!is) setDiscarding(false);
-        }}
+        onDirty={setTaskDirty}
       />
 
       <div className="detail-bottom">
@@ -234,6 +236,7 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
             <Comments
               owner={{ taskId: task.id }}
               comments={task.comments}
+              onDirty={setCommentDirty}
               canComment={canWork}
               onChanged={reloadChanged}
             />
@@ -397,7 +400,7 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
         </header>
         {discarding && (
           <div className="confirm small" role="group" aria-label={t('Unsaved changes')}>
-            <p>{t('The title or description has changes that are not saved.')}</p>
+            <p>{t('Closing will discard your unsaved changes.')}</p>
             <button type="button" className="primary" onClick={close}>
               {t('Discard and close')}
             </button>
@@ -460,11 +463,7 @@ function TaskForm({
 
   useEffect(() => setAssigneeId(task.assignee?.id ?? null), [task.assignee?.id]);
 
-  const reportDirty = useRef(onDirty);
-  useEffect(() => {
-    reportDirty.current = onDirty;
-  });
-  useEffect(() => reportDirty.current(dirty), [dirty]);
+  useLayoutEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();

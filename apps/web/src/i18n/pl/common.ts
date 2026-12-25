@@ -14,6 +14,8 @@ import type { PluralForms } from '../index.ts';
  */
 export const texts: Record<string, string> = {
   '{field} changed while you were editing.': 'Podczas edycji zmieniła się wartość pola „{field}”.',
+  'Discard unsaved changes and leave this page?':
+    'Odrzucić niezapisane zmiany i opuścić tę stronę?',
   'Saved version': 'Zapisana wersja',
   '(empty)': '(puste)',
   'Keep my draft': 'Zachowaj mój szkic',

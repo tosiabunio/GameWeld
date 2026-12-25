@@ -1,3 +1,5 @@
+import { useDraftGuard } from '../useDraftGuard.ts';
+import { useLatestRequest } from '../useLatestRequest.ts';
 import type { BacklogItemDetail } from '@gameweld/domain';
 import { CATEGORY_LABELS, STATE_LABELS } from '@gameweld/domain';
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
@@ -33,14 +35,19 @@ export function ItemBreakdown({
   const [item, setItem] = useState<BacklogItemDetail | null>(null);
   const [error, setError] = useErrorMessage();
 
+  const startRequest = useLatestRequest();
   const reload = useCallback(async () => {
+    const current = startRequest();
     try {
-      setItem(await api.item(project.id, itemId));
+      const result = await api.item(project.id, itemId);
+      if (!current()) return;
+      setItem(result);
       setError(null);
     } catch (e) {
+      if (!current()) return;
       setError('Could not load the item', e);
     }
-  }, [project.id, itemId]);
+  }, [project.id, itemId, startRequest]);
 
   const changed = useCallback(async () => {
     await reload();
@@ -50,8 +57,8 @@ export function ItemBreakdown({
   // A task's window, open over this page, may have finished the item's last task or renamed it
   // in the list beside it.
   useEffect(() => {
-    void (dataVersion === 0 ? reload() : changed());
-  }, [reload, changed, dataVersion]);
+    void reload();
+  }, [reload, dataVersion]);
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
@@ -222,6 +229,7 @@ function ItemForm({
     { title: item.title, description: item.description },
     { title: t('Title'), description: t('Description') },
   );
+  useDraftGuard(dirty);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   // Which field the edit began in, and so which one gets the caret.

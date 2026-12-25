@@ -1,3 +1,4 @@
+import { useLocalDay } from '../localDay.tsx';
 import type { BoardCard, BoardColumn, BoardView, ScopeItem, TaskCategory } from '@gameweld/domain';
 import { CATEGORY_LABELS, STATE_LABELS, TASK_CATEGORY_LABELS, todoKindFor } from '@gameweld/domain';
 import { useCallback, useEffect, useMemo, useState, type SubmitEvent } from 'react';
@@ -415,7 +416,8 @@ function BoardEnd({
   onChange: (action: () => Promise<BoardView | void>) => Promise<boolean>;
 }) {
   const { project } = useProject();
-  const left = board.endsOn ? daysUntil(board.endsOn) : null;
+  const today = useLocalDay();
+  const left = board.endsOn ? daysUntil(board.endsOn, today) : null;
   const text =
     board.endsOn === null || left === null
       ? t('Set an end date')

@@ -7,8 +7,13 @@ import type {
   TaskProgress,
 } from '@gameweld/domain';
 import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { badRequest } from '../errors.ts';
+import { calendarDate } from '../input.ts';
 import { projectRoute } from '../authz.ts';
 import * as schema from '../schemas.ts';
+
+const overviewQuery = z.object({ today: calendarDate.optional() });
 
 /** How each set of tasks is counted: one row per task, with where it is now. */
 const progressColumns = `
@@ -18,7 +23,7 @@ const progressColumns = `
   count(t.id) FILTER (WHERE NOT t.completed AND c.kind IN ('todo_code', 'todo_assets', 'todo_content')) AS to_do,
   count(t.id) FILTER (WHERE NOT t.completed AND p.task_id IS NULL) AS unplaced,
   count(t.id) FILTER (WHERE NOT t.completed AND t.blocked) AS blocked,
-  count(t.id) FILTER (WHERE NOT t.completed AND t.due_date < current_date) AS overdue,
+  count(t.id) FILTER (WHERE NOT t.completed AND t.due_date < COALESCE($2::date, current_date)) AS overdue,
   count(t.id) FILTER (WHERE NOT t.completed AND t.assignee_id IS NULL) AS unassigned`;
 
 const taskJoins = `
@@ -57,11 +62,14 @@ export const overviewRoutes: FastifyPluginAsync = async (app) => {
       id: 'getOverview',
       summary: 'The project at a glance: where the tasks of every item stand',
       description:
-        'Every Backlog item that is not archived, in Backlog order, with its tasks counted by where they are: complete, in progress on a Workboard, in a To Do column, or on no board, and how many unfinished ones are blocked, overdue, or unassigned. The same counts by task category. Archived tasks are left out.',
+        'Every Backlog item that is not archived, in Backlog order, with its tasks counted by where they are: complete, in progress on a Workboard, in a To Do column, or on no board, and how many unfinished ones are blocked, overdue, or unassigned. The same counts by task category. Archived tasks are left out. Pass today (YYYY-MM-DD) for the viewer’s local date. Defaults to the database date.',
+      query: overviewQuery,
       response: schema.ProjectOverview,
     }),
     async (req): Promise<ProjectOverview> => {
-      const projectId = req.access!.project.id;
+      const parsed = overviewQuery.safeParse(req.query);
+      if (!parsed.success) throw badRequest('Invalid overview query', z.flattenError(parsed.error));
+      const params = [req.access!.project.id, parsed.data.today ?? null];
       const [items, categories] = await Promise.all([
         db.query<
           ProgressRow & {
@@ -82,7 +90,7 @@ export const overviewRoutes: FastifyPluginAsync = async (app) => {
             WHERE b.project_id = $1 AND b.archived_at IS NULL
             GROUP BY b.id
             ORDER BY b.category, b.rank, b.id`,
-          [projectId],
+          params,
         ),
         db.query<ProgressRow & { category: TaskCategory }>(
           `SELECT t.category, ${progressColumns}
@@ -91,7 +99,7 @@ export const overviewRoutes: FastifyPluginAsync = async (app) => {
              ${taskJoins}
             WHERE t.project_id = $1 AND t.archived_at IS NULL
             GROUP BY t.category`,
-          [projectId],
+          params,
         ),
       ]);
       const none: ProgressRow = {

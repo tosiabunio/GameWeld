@@ -1,3 +1,4 @@
+import { useLatestRequest } from '../useLatestRequest.ts';
 import type { BacklogItem, BacklogLane } from '@gameweld/domain';
 import { BACKLOG_LANES, LANE_LABELS, laneOf } from '@gameweld/domain';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,15 +19,20 @@ export function BreakdownPage() {
   const [items, setItems] = useState<BacklogItem[] | null>(null);
 
   const [loadFailed, setLoadFailed] = useState(false);
+  const startRequest = useLatestRequest();
   const reload = useCallback(async () => {
+    const current = startRequest();
     try {
-      setItems(await api.backlog(project.id));
+      const result = await api.backlog(project.id);
+      if (!current()) return;
+      setItems(result);
       setLoadFailed(false);
     } catch {
+      if (!current()) return;
       // The list that is shown stays. With none shown yet, there is another try to offer.
       setLoadFailed(true);
     }
-  }, [project.id]);
+  }, [project.id, startRequest]);
 
   // Also when someone else changes the project (live updates).
   useEffect(() => {

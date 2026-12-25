@@ -6,6 +6,7 @@ describe('the project overview', () => {
   let t: TestContext;
   let director: string;
   let projectId: string;
+  const due = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const ids: Record<string, string> = {};
 
   const send = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =>
@@ -61,14 +62,13 @@ describe('the project overview', () => {
     const developer = (
       await send('POST', '/members', { email: 'developer@gameweld.local', roles: ['developer'] })
     ).json().userId;
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     await task('Grapple', 'Stuck', { category: 'assets' });
     const stuck = (await send('GET', `/tasks/${ids.Stuck}`)).json();
     await send('PATCH', `/tasks/${ids.Stuck}`, {
       version: stuck.version,
       blocked: true,
       blockedReason: 'No rope texture',
-      dueDate: yesterday,
+      dueDate: due,
     });
     await task('Grapple', 'Assigned', { category: 'content', assigneeId: developer });
 
@@ -119,6 +119,19 @@ describe('the project overview', () => {
         tasks: { ...none, total: 0, completed: 0 },
       },
     ]);
+  });
+
+  it('uses the supplied calendar day for both groupings and validates it', async () => {
+    const next = new Date(Date.parse(due) + 86_400_000).toISOString().slice(0, 10);
+    for (const [today, overdue] of [
+      [due, 0],
+      [next, 1],
+    ] as const) {
+      const result: ProjectOverview = (await send('GET', '/overview?today=' + today)).json();
+      expect(result.items.find((i) => i.id === ids.Grapple)?.tasks.overdue).toBe(overdue);
+      expect(result.tasksByCategory.assets.overdue).toBe(overdue);
+    }
+    expect((await send('GET', '/overview?today=2026-02-29')).statusCode).toBe(400);
   });
 
   it('counts the same tasks by their category', async () => {

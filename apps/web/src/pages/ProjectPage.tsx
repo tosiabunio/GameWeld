@@ -1,3 +1,4 @@
+import { useLatestRequest } from '../useLatestRequest.ts';
 import { isObserver, type ProjectDetail } from '@gameweld/domain';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router';
@@ -38,14 +39,19 @@ export function ProjectPage({ openTask }: { openTask: OpenTask | null }) {
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [error, setError] = useState<'gone' | 'unavailable' | null>(null);
 
+  const startRequest = useLatestRequest();
   const reload = useCallback(async () => {
+    const current = startRequest();
     try {
-      setProject(await api.project(projectId!));
+      const result = await api.project(projectId!);
+      if (!current()) return;
+      setProject(result);
       setError(null);
     } catch (e) {
+      if (!current()) return;
       setError(e instanceof ApiError && e.status === 404 ? 'gone' : 'unavailable');
     }
-  }, [projectId]);
+  }, [projectId, startRequest]);
 
   useEffect(() => {
     void reload();
@@ -110,7 +116,7 @@ export function ProjectPage({ openTask }: { openTask: OpenTask | null }) {
       </Shell>
     );
   }
-  if (!project) {
+  if (!project || project.id !== projectId) {
     return (
       <Shell>
         <p>{t('Loading…')}</p>
