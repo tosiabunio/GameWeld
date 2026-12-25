@@ -70,6 +70,7 @@ jobs:
 
   # Every engine gets a fresh API and database. These tests edit the demo project.
   e2e:
+    name: e2e (${{ matrix.browser }})${{ matrix.sample != 1 && format(' repeat {0}', matrix.sample) || '' }}
     needs: version
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
     runs-on: ubuntu-latest
@@ -82,6 +83,8 @@ jobs:
       fail-fast: false
       matrix: &browser-matrix
         browser: [chromium, firefox, webkit]
+        # Independent jobs reset all state. Only sample 1 contributes to timing trends.
+        sample: ${{ fromJSON(github.event_name == 'pull_request' && '[1,2,3]' || '[1]') }}
     services: *test-services
     env:
       # Job containers reach services directly on the runner's Docker network.
@@ -104,16 +107,28 @@ jobs:
         # Firefox requires HOME to belong to the browser user. Actions mounts /github/home as pwuser.
         env:
           HOME: /root
+          STABILITY_REPORT: ${{ github.event_name == 'pull_request' && '1' || '0' }}
           BROWSER_NAME: ${{ matrix.browser }}
           TIMEOUT_MINUTES: *e2e-timeout
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        with:
+          name: stability-data-e2e-${{ matrix.browser }}-${{ matrix.sample }}
+          path: playwright-report/stability/results.json
+          archive: true
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.browser }}${{ matrix.sample != 1 && format('-repeat-{0}', matrix.sample) || '' }}
+          overwrite: true
           path: playwright-report/e2e
           retention-days: 7
 
   visual:
+    name: visual (${{ matrix.browser }})${{ matrix.sample != 1 && format(' repeat {0}', matrix.sample) || '' }}
     needs: version
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
     runs-on: ubuntu-latest
@@ -129,15 +144,58 @@ jobs:
       - name: Compare screenshots and check responsive layouts in ${{ matrix.browser }}
         shell: bash scripts/browser-step.sh {0}
         env:
+          STABILITY_REPORT: ${{ github.event_name == 'pull_request' && '1' || '0' }}
           BROWSER_NAME: ${{ matrix.browser }}
           TIMEOUT_MINUTES: *visual-timeout
         run: make visual VISUAL_ARGS="--project='${{ matrix.browser }}-*'"
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        with:
+          name: stability-data-visual-${{ matrix.browser }}-${{ matrix.sample }}
+          path: playwright-report/stability/results.json
+          archive: true
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: visual-regression-report-${{ matrix.browser }}
+          name: visual-regression-report-${{ matrix.browser }}${{ matrix.sample != 1 && format('-repeat-{0}', matrix.sample) || '' }}
+          overwrite: true
           path: playwright-report/visual
           retention-days: 7
+
+  browser-stability:
+    needs: [e2e, visual]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Collect browser samples
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'stability-data-*' --dir "$RUNNER_TEMP/samples"
+      - name: Compare repeated tests
+        if: ${{ !cancelled() }}
+        run: node scripts/browser-stability.mjs "$RUNNER_TEMP/samples" "$RUNNER_TEMP/browser-stability.json"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-stability-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/browser-stability.json
+          archive: true
+          if-no-files-found: error
+          retention-days: 14
 
   # Builds the image for every change; on main it is published under the commit's tag, which only
   # becomes `latest` once the checks pass.

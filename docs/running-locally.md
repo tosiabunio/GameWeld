@@ -68,7 +68,13 @@ Import `test` from `visual/helpers.ts` for every visual scenario. The shared fix
 
 The tests also check for clipped text, page overflow, unreachable columns and menus that move as content loads. The sign-in test verifies the real version before showing a fixed number for the screenshot. The rest of the site keeps the button's space but hides the number during capture. The public tests use a sample Google sign-in option, reset time and bilingual release notes. The populated My tasks view uses the demo Workboard cards in a browser-local response so the shared project stays unchanged.
 
-On pull requests and on `main`, CI runs a separate `visual` job for each engine. If one fails, the others finish and report their own results. Deployment requires all three to pass.
+## Browser test stability in GitHub Actions
+
+Each pull request runs E2E and visual tests three times per engine in 18 isolated jobs. Every sample starts a fresh API and database, so edits to the demo project cannot leak between runs. A failure leaves the other samples running and fails CI even when both other samples pass. Only the first sample contributes to the timing charts. On `main`, each suite runs once per engine before deployment.
+
+Open **Browser test stability** in the Actions summary. Mixed expected and unexpected results indicate a flaky test. Consistent failures, skipped tests and incomplete results are reported separately. Timeouts count as failures. A missing report fails the stability check. Visual tests are compared within the same engine, viewport, language and theme. The summary shows up to 50 problems. Download `browser-stability-<run attempt>` for all results in JSON for 14 days. The failed job's Playwright report is available for seven days, with `-repeat-2` or `-repeat-3` appended for subsequent samples.
+
+### Investigating visual failures
 
 1. If a comparison fails, open `playwright-report/visual/index.html`. In GitHub Actions, download the failing browser's artifact, such as `visual-regression-report-firefox`, within seven days. The report includes the expected image, the actual image and the highlighted differences. For a failed layout assertion, inspect the screenshot and trace.
 2. Reproduce one failure with `make visual VISUAL_ARGS="--project=firefox-320x640-pl-dark -g profile"`. Run all tests in one browser with `make visual VISUAL_ARGS="--project='webkit-*'"`, or use `make visual VISUAL_ARGS="views.spec.ts"` to check one file across all browsers.

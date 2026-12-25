@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import path from 'node:path';
-import base, { browsers } from '../playwright.config.ts';
+import base, { browsers, stabilityReport } from '../playwright.config.ts';
 
 const screens = [
   { width: 320, height: 640 },
@@ -27,6 +27,7 @@ export default defineConfig({
   workers: 2,
   reporter: [
     ['list'],
+    ...stabilityReport,
     ['html', { open: 'never', outputFolder: path.resolve('playwright-report/visual') }],
   ],
   updateSnapshots: 'none',
