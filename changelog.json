@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.159",
+    "sha": "24bf706535cfc96178cdc462e4b1c5fe63111c18",
+    "mergedAt": "2026-12-25T22:58:44Z",
+    "pr": 49,
+    "title": "Testy smoke odzyskiwania szkiców w Backlogu, Breakdown i Workboardzie",
+    "body": "Po każdym wdrożeniu sprawdzamy, czy szkice nowych elementów, zadań i kart przetrwają odświeżenie strony i czy można je usunąć. W Workboardzie test sprawdza też, czy karta zachowuje wybrany element nadrzędny. Jeśli serwer chwilowo odrzuci wylogowanie z konta Demo, test ponawia próbę po czasie wskazanym przez serwer.",
+    "translations": {
+      "en": {
+        "title": "Smoke sketch recovery tests in Backlog, Breakdown, and Workboard",
+        "body": "After each implementation, we check whether the drafts of new elements, tasks and tabs will survive the refresh of the page and whether they can be removed. In the Workboard, the test also checks whether the card retains the selected parent element. If the server temporarily rejects the log-out from the Demo account, the test will test after the time indicated by the server."
+      }
+    }
+  },
+  {
     "version": "1.0.158",
     "sha": "896f285a015eaa09a8a1ce61d394199d86496a48",
     "mergedAt": "2026-12-25T22:26:01Z",
