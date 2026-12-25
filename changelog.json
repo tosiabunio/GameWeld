@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.148",
+    "sha": "da82eafc12f1a8ef19b8358cd7252baccd560a6a",
+    "mergedAt": "2026-12-25T15:04:11Z",
+    "pr": 38,
+    "title": "Stabilizacja testów wizualnych i E2E podczas ładowania danych i przeciągania kart",
+    "body": "Testy w Chromium, Firefoksie i WebKit czekają teraz na załadowanie danych i czcionek oraz potwierdzenie zapisu zmian. Dzięki temu łatwiej odróżnić błędy interfejsu od opóźnień przy przeciąganiu kart, wyszukiwaniu i odbieraniu powiadomień.",
+    "translations": {
+      "en": {
+        "title": "Visual and E2E testing stabilization when loading data and dragging cards",
+        "body": "Tests in Chromium, Firefox and WebKit are now waiting for data and fonts to load and confirm the change record. This makes it easier to distinguish interface errors from delays when dragging tabs, searching and receiving notifications."
+      }
+    }
+  },
+  {
     "version": "1.0.147",
     "sha": "ad1097fee18413ec0088686e89633112521cbbab",
     "mergedAt": "2026-12-25T14:08:29Z",
