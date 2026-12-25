@@ -147,6 +147,7 @@ test('Director creates a board, activates the next item, hits the limit, renames
   await page.getByRole('button', { name: 'Show 1 deleted task', exact: true }).click();
   await page.getByRole('link', { name: 'Attack animation', exact: true }).click();
   await task.getByRole('button', { name: 'Restore task' }).click();
+  await expect(task.getByRole('button', { name: 'Delete task', exact: true })).toBeVisible();
   // The Breakdown under the window shows the task restored as soon as the window closes.
   await closeTask(page);
   await expect(page.getByTestId('tasks-assets').getByTestId('task-row')).toHaveCount(1);
@@ -378,6 +379,7 @@ test('every Workboard card shows its assignee, and the avatar picks a new one', 
 
   // The task's address opened on its own shows the window over the board the task is on.
   await card.getByRole('link', { name: 'Targeting', exact: true }).click();
+  await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]+$/);
   const address = page.url();
   await closeTask(page);
   const fresh = await page.context().newPage();
@@ -500,6 +502,7 @@ test('an archived Workboard can be opened and looked at, and nothing on it chang
     .filter({ hasText: 'Targeting' })
     .click({ position: { x: 6, y: 6 } });
   await taskModal(page).getByRole('button', { name: 'Mark complete' }).click();
+  await expect(taskModal(page).getByRole('button', { name: 'Reopen task' })).toBeVisible();
   await closeTask(page);
   await expect(page.getByRole('region', { name: 'Done' }).getByTestId('item-card')).toHaveText([
     /Targeting/,

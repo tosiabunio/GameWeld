@@ -81,6 +81,7 @@ test('production views use the window width and only collapse columns on request
   expect((await groups.first().boundingBox())!.y).toBeLessThan(500);
   await expect(page.locator('.task-group.collapsed')).toHaveCount(0);
   await page.getByRole('button', { name: 'Collapse Assets tasks', exact: true }).click();
+  await expect(page.locator('.task-group.collapsed')).toHaveCount(1);
   await page.reload();
   await expect(
     page.getByRole('button', { name: 'Expand Assets tasks', exact: true }),

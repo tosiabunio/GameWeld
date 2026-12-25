@@ -78,6 +78,7 @@ test('attachments, comments, dependencies, and history on items and tasks', asyn
     .getByRole('form', { name: 'Edit comment' })
     .getByRole('button', { name: 'Save' })
     .click();
+  await expect(task.getByRole('form', { name: 'Edit comment' })).toHaveCount(0);
   await expect(task.getByTestId('comments')).toContainText('Lock-on feels sticky at range.');
   await expect(task.getByTestId('comments')).toContainText('edited');
   await task.getByRole('button', { name: 'Delete comment' }).click();
