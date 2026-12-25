@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.158",
+    "sha": "896f285a015eaa09a8a1ce61d394199d86496a48",
+    "mergedAt": "2026-12-25T22:26:01Z",
+    "pr": 48,
+    "title": "Testy smoke zapisu szkiców offline i powrotu synchronizacji",
+    "body": "Po każdym wdrożeniu GameWeld sprawdza w Chromium, Firefoksie i WebKit, czy szkic komentarza zapisuje się bez dostępu do sieci i wraca po odświeżeniu strony. Test sprawdza też, czy wskaźnik sygnalizuje utratę i odzyskanie połączenia oraz czy aplikacja ponownie pobiera dane. Komentarz pozostaje w przeglądarce i jest usuwany po teście.",
+    "translations": {
+      "en": {
+        "title": "Smoke write tests for offline drafts and return synchronization",
+        "body": "After each implementation, GameWeld checks in Chromium, Firefox and WebKit whether the comment draft saves without access to the web and returns after refreshing the page. The test also checks whether the indicator signals the loss and recovery of the connection and whether the application retrieves the data again. The comment remains in the browser and is deleted after the test."
+      }
+    }
+  },
+  {
     "version": "1.0.157",
     "sha": "691462a0da768c598fc1ac656875021fd815fa8e",
     "mergedAt": "2026-12-25T22:05:30Z",
