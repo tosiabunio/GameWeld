@@ -169,7 +169,7 @@ jobs:
     needs: [e2e, visual]
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       actions: read
@@ -189,6 +189,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/browser-stability.mjs "$RUNNER_TEMP/samples" "$RUNNER_TEMP/browser-stability.json"
       - uses: actions/upload-artifact@v7
+        id: stability-json
         if: ${{ !cancelled() }}
         with:
           name: browser-stability-${{ github.run_attempt }}
@@ -196,6 +197,54 @@ jobs:
           archive: true
           if-no-files-found: error
           retention-days: 14
+
+      - name: Chart stability across the last 20 PR runs
+        id: stability-history
+        if: ${{ !cancelled() && steps.stability-json.outputs.artifact-url != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BROWSER_TRENDS_PATH: &stability-path ${{ runner.temp }}/browser-stability-trends-${{ github.run_attempt }}.html
+        run: node scripts/stability-trends.mjs "$RUNNER_TEMP/browser-stability.json" "$BROWSER_TRENDS_PATH"
+      - name: Upload stability charts as a ZIP
+        id: stability-charts
+        if: ${{ !cancelled() && steps.stability-history.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: &stability-name browser-stability-trends-${{ github.run_attempt }}
+          path: *stability-path
+          archive: true
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link to the stability charts and verify the GitHub CLI download
+        if: ${{ !cancelled() && steps.stability-charts.outputs.artifact-url != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT_URL: ${{ steps.stability-charts.outputs.artifact-url }}
+          REPORT_NAME: *stability-name
+          BROWSER_TRENDS_PATH: *stability-path
+          CHART_LABEL: Download HTML stability charts and test counts (ZIP)
+        run: &verify-charts |
+          download=(gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$REPORT_NAME")
+          printf "[${CHART_LABEL:-Download HTML charts and exact times (ZIP)}](%s)\n\n\`%s\`\n" \
+            "$REPORT_URL" "${download[*]}" >> "$GITHUB_STEP_SUMMARY"
+
+          # A new artifact may be listed before its ZIP is available.
+          for delay in 2 4 8 16 0; do
+            destination=$(mktemp -d "$RUNNER_TEMP/browser-trends.XXXXXX")
+            if "${download[@]}" --dir "$destination" 2>"$destination.log"; then
+              break
+            else
+              status=$?
+            fi
+            cat "$destination.log" >&2
+            if (( delay == 0 )) || ! grep -Eq 'HTTP 404([^0-9]|$)|no matching artifacts found' "$destination.log"; then
+              exit "$status"
+            fi
+            echo "Report not available yet. Retrying in ${delay}s."
+            sleep "$delay"
+          done
+          cmp "$BROWSER_TRENDS_PATH" "$destination/$REPORT_NAME.html"
 
   # Builds the image for every change; on main it is published under the commit's tag, which only
   # becomes `latest` once the checks pass.
@@ -291,24 +340,4 @@ jobs:
           REPORT_URL: ${{ steps.charts.outputs.artifact-url }}
           REPORT_NAME: *trends-name
           BROWSER_TRENDS_PATH: *trends-path
-        run: |
-          download=(gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$REPORT_NAME")
-          printf "[Download HTML charts and exact times (ZIP)](%s)\n\n\`%s\`\n" \
-            "$REPORT_URL" "${download[*]}" >> "$GITHUB_STEP_SUMMARY"
-
-          # A new artifact may be listed before its ZIP is available.
-          for delay in 2 4 8 16 0; do
-            destination=$(mktemp -d "$RUNNER_TEMP/browser-trends.XXXXXX")
-            if "${download[@]}" --dir "$destination" 2>"$destination.log"; then
-              break
-            else
-              status=$?
-            fi
-            cat "$destination.log" >&2
-            if (( delay == 0 )) || ! grep -Eq 'HTTP 404([^0-9]|$)|no matching artifacts found' "$destination.log"; then
-              exit "$status"
-            fi
-            echo "Report not available yet. Retrying in ${delay}s."
-            sleep "$delay"
-          done
-          cmp "$BROWSER_TRENDS_PATH" "$destination/$REPORT_NAME.html"
+        run: *verify-charts
