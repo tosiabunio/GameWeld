@@ -1,6 +1,6 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers';
-import { timingRuns, trendSize } from './browser-history.mjs';
+import { jobScenarioCount, timingRuns, trendSize } from './browser-history.mjs';
 import { trendHtml, trendSummary } from './browser-trends.mjs';
 
 const browsers = { chromium: 'Chromium', firefox: 'Firefox', webkit: 'WebKit' };
@@ -39,7 +39,39 @@ function measurement(jobs, suite, browser) {
   const test = seconds(step);
   const comparable =
     job?.conclusion === 'success' && step?.conclusion === 'success' && test > 0 && elapsed >= test;
-  return { job, elapsed, test, comparable };
+  const count = job?.scenarios;
+  const scenarios = Number.isSafeInteger(count) && count > 0 ? count : null;
+  return { job, elapsed, test, comparable, scenarios };
+}
+
+// Only fetch logs for the current pairs and the five runs used for comparison.
+// The longer chart history and the repeat jobs need no additional requests.
+export async function loadScenarioCounts({ jobs, history }, readCount) {
+  const selected = [];
+  for (const suite of Object.keys(suites)) {
+    for (const browser of Object.keys(browsers)) {
+      if (measurement(jobs, suite, browser).comparable) selected.push({ suite, browser });
+    }
+  }
+  const targets = [jobs, ...history.slice(0, comparisonSize).map((run) => run.jobs)]
+    .flatMap((run) => selected.map(({ suite, browser }) => measurement(run ?? [], suite, browser)))
+    .filter(({ comparable }) => comparable);
+
+  // Leave time in the three-minute report for trend generation and artifact verification.
+  const deadline = Date.now() + 45_000;
+  const queue = targets.values();
+  async function worker() {
+    for (const { job } of queue) {
+      if (Date.now() >= deadline) return;
+      try {
+        job.scenarios = await readCount(job.id);
+      } catch {
+        // Expired or unavailable logs must not hide durations or timeout warnings.
+        job.scenarios = null;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, worker));
 }
 
 function compare(current, samples, minimum) {
@@ -59,12 +91,25 @@ function compare(current, samples, minimum) {
 }
 
 function comparisonRow(current, history, suite, browser) {
-  const samples = history
+  const valid = history
     .map((run) => measurement(run.jobs, suite, browser))
     .filter((sample) => sample.comparable);
+  const samples = valid.filter(
+    (s) => current.scenarios !== null && s.scenarios === current.scenarios,
+  );
+  const unknown = valid.filter((s) => s.scenarios === null).length;
+  const different = valid.length - samples.length - unknown;
+  const notes = [];
+  if (current.scenarios === null) notes.push('Current count unavailable');
+  else {
+    if (different) notes.push(`Excluded ${different} with different counts`);
+    if (unknown) notes.push(`Excluded ${unknown} with unknown counts`);
+    if (samples.length < minimumSamples) notes.push(`Need ${minimumSamples} matching runs`);
+  }
+  const note = notes.join(' · ') || '—';
   const pair = `${suites[suite]} / ${browsers[browser]}`;
   const row = `| ${suites[suite]} | ${browsers[browser]} | ${samples.length} |`;
-  if (samples.length < minimumSamples) return { row: `${row} — | — | — | — |` };
+  if (samples.length < minimumSamples) return { row: `${row} — | — | — | — | ${note} |` };
 
   const step = compare(
     current.test,
@@ -80,7 +125,7 @@ function comparisonRow(current, history, suite, browser) {
   if (step.warning) changes.push(`test step ${step.warning}`);
   if (full.warning) changes.push(`full job ${full.warning}`);
   return {
-    row: `${row} ${step.cells} | ${full.cells} |`,
+    row: `${row} ${step.cells} | ${full.cells} | ${note} |`,
     warning: changes.length
       ? `${pair} slowed down compared with ${samples.length} main runs (${changes.join(', ')}).`
       : null,
@@ -94,8 +139,8 @@ export function browserTimings(jobs, limits, { history = [], mainRun, incomplete
   const lines = [
     '## Browser test durations',
     '',
-    '| Suite | Browser | Result | Test step | Full job | Limit | Used |',
-    '| --- | --- | --- | ---: | ---: | ---: | ---: |',
+    '| Suite | Browser | Result | Test step | Full job | Limit | Used | Scenarios |',
+    '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |',
   ];
   const warnings = [];
   const comparisons = [];
@@ -124,7 +169,7 @@ export function browserTimings(jobs, limits, { history = [], mainRun, incomplete
       const link = job?.html_url ? `[${result}](${job.html_url})` : result;
       const used = percent === null ? '—' : `${slow ? '⚠️ ' : ''}${percent}%`;
       lines.push(
-        `| ${label} | ${name} | ${link} | ${duration(test)} | ${duration(elapsed)} | ${minutes}m | ${used} |`,
+        `| ${label} | ${name} | ${link} | ${duration(test)} | ${duration(elapsed)} | ${minutes}m | ${used} | ${current.scenarios ?? '—'} |`,
       );
       if (current.comparable) {
         const comparison = comparisonRow(current, baseline, suite, browser);
@@ -144,13 +189,13 @@ export function browserTimings(jobs, limits, { history = [], mainRun, incomplete
   if (incomplete) lines.push('Some historical data could not be retrieved.', '');
   if (baseline.length && comparisons.length) {
     lines.push(
-      `Compared with successful main runs ${baseline.map((r) => `[#${r.number}](${r.url})`).join(', ')}.`,
+      `Candidate main runs ${baseline.map((r) => `[#${r.number}](${r.url})`).join(', ')}.`,
       '',
-      '| Suite | Browser | Samples | Step median | Step change | Job median | Job change |',
-      '| --- | --- | ---: | ---: | ---: | ---: | ---: |',
+      '| Suite | Browser | Samples | Step median | Step change | Job median | Job change | Notes |',
+      '| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |',
       ...comparisons,
       '',
-      `Each comparison needs ${minimumSamples} successful samples for the same suite and browser.`,
+      `Each comparison needs ${minimumSamples} successful samples for the same suite, browser and scenario count. Runs with unknown counts are excluded.`,
       `A warning requires an increase of at least ${increasePercent}% and ${minimumSeconds}s (${smokeStepSeconds}s for the smoke test step).`,
       '',
     );
@@ -181,7 +226,9 @@ function watchTests() {
 }
 
 async function writeSummary() {
-  const { jobs, ...baseline } = await timingRuns(process.env);
+  const runs = await timingRuns(process.env);
+  await loadScenarioCounts(runs, (id) => jobScenarioCount(process.env.GITHUB_REPOSITORY, id));
+  const { jobs, ...baseline } = runs;
   const { summary, warnings, trends } = browserTimings(
     jobs,
     {
