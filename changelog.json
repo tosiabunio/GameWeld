@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.157",
+    "sha": "691462a0da768c598fc1ac656875021fd815fa8e",
+    "mergedAt": "2026-12-25T22:05:30Z",
+    "pr": 47,
+    "title": "Stabilniejsze testy wizualne i smoke po wdrożeniu",
+    "body": "Testy wizualne czekają teraz na potwierdzenie zapisu szkicu i wczytanie aktualnych danych przed wykonaniem zrzutu ekranu. Po wdrożeniu testy smoke sprawdzają też, czy po zalogowaniu i przejściu między widokami widać dane projektu Demo oraz czy zmianę języka można wykonać w tym samym oknie historii zmian.",
+    "translations": {
+      "en": {
+        "title": "More stable visual and smoke tests after implementation",
+        "body": "Visual tests are now waiting for the draft to be confirmed and to load up-to-date data before taking a screenshot. After implementation, the smoke tests also check whether you can see the Demo design data after signing in and passing between the views and whether the language change can be done in the same changelog window."
+      }
+    }
+  },
+  {
     "version": "1.0.156",
     "sha": "897e6a015cc9bad5744bf927b8f5675660791b4e",
     "mergedAt": "2026-12-25T20:29:52Z",
