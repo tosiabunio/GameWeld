@@ -29,6 +29,7 @@ test('a Developer breaks an item down into tasks and edits one', async ({ page }
   await task.getByRole('button', { name: 'Dismiss writing prompt' }).click();
   await expect(task.getByTestId('prompt-task-description')).toHaveCount(0);
   await task.getByLabel('Assignee').selectOption({ label: 'Devin Developer' });
+  await expect(task.getByRole('status')).toHaveText('Assigned to Devin Developer.');
   await task.getByLabel('Description').fill('Gate closes when the boss wakes up.');
   await task.getByRole('button', { name: 'Save' }).click();
   await expect(task.getByText('Saved.')).toBeVisible();
@@ -114,6 +115,7 @@ test('a task is finished without a Workboard, from its row or its window, by who
   await page.goto(breakdown);
   await page.getByTestId('tasks-code').getByLabel('New Code task').fill('Outro');
   await page.getByTestId('tasks-code').getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByTestId('tasks-code').getByRole('link', { name: 'Outro' })).toBeVisible();
   await switchPersona(page, 'developer');
   await page.goto(breakdown);
   const outro = page.getByTestId('task-row').filter({ hasText: 'Outro' });

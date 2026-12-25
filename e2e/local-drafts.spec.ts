@@ -65,20 +65,24 @@ test('project settings and item drafts survive reload, save and cancel clear the
   await page.goto(project + '/settings');
   const field = page.getByLabel('Name', { exact: true });
   await field.fill('Renamed project');
+  await expect(page.getByTestId('draft-status')).toContainText('Draft saved');
   await page.reload();
   await expect(field).toHaveValue('Renamed project');
   await expect(page.getByTestId('draft-status')).toContainText('restored');
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved.')).toBeVisible();
+  await expect(page.getByTestId('draft-status')).toHaveCount(0);
   await page.reload();
   await expect(field).toHaveValue('Renamed project');
   await expect(page.getByTestId('draft-status')).toHaveCount(0);
   await page.goto(breakdown);
   await page.getByRole('button', { name: 'Edit item' }).click();
   await page.getByLabel('Description').fill('Review landing');
+  await expect(page.getByTestId('draft-status')).toContainText('Draft saved');
   await page.reload();
   await expect(page.getByLabel('Description')).toHaveValue('Review landing');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit item' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Edit item' })).toBeVisible();
   await expect(page.getByTestId('draft-status')).toHaveCount(0);
@@ -95,6 +99,7 @@ test('drafts stay scoped to the viewer and the record, including comment edits',
   await modal.getByRole('button', { name: 'Edit comment' }).click();
   const edit = modal.getByLabel('Comment text');
   await edit.fill('Edited locally');
+  await expect(modal.getByTestId('draft-status')).toContainText('Draft saved');
   await page.goto('/');
   await switchPersona(page, 'developer');
   await page.goto(taskPath);
@@ -130,6 +135,8 @@ test('failed quick add survives reload, retry clears only the submitted lane', a
   await expect(must).toHaveValue('New flight');
   await must.press('Enter');
   await expect(page.getByRole('link', { name: 'New flight', exact: true })).toBeVisible();
+  // Live updates can show the new card before the submitting form clears its draft.
+  await expect(must).toHaveValue('');
   await page.reload();
   await expect(must).toHaveValue('');
   await expect(could).toHaveValue('Art');
@@ -192,6 +199,7 @@ test('new project draft returns after reload; Cancel removes it', async ({ page 
   const field = page.getByLabel('Name', { exact: true });
   await field.fill('Prototype');
   await page.getByLabel('Description').fill('First level');
+  await expect(page.getByTestId('draft-status')).toContainText('Draft saved');
   await page.reload();
   await expect(field).toHaveValue('Prototype');
   await expect(page.getByLabel('Description')).toHaveValue('First level');
@@ -216,10 +224,12 @@ test('Breakdown quick entry and Workboard drafts retain the correct parent', asy
   const form = page.getByRole('form', { name: 'New Code task' });
   await form.getByLabel('Parent backlog item').selectOption(second.id);
   await form.getByLabel('Title').fill('Touchdown');
+  await expect(form.getByTestId('draft-status')).toContainText('Draft saved');
   await page.reload();
   await expect(form.getByLabel('Title')).toHaveValue('Touchdown');
   await expect(form.getByLabel('Parent backlog item')).toHaveValue(second.id);
   await form.getByRole('button', { name: 'Cancel' }).click();
+  await expect(form).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('button', { name: 'New Code task' })).toBeVisible();
 });

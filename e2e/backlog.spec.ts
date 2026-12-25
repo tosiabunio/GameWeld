@@ -252,6 +252,7 @@ test('a lane collapses to a stub that still takes cards and stays collapsed', as
   await page.reload();
   await should.getByRole('button', { name: 'Expand Should Have, 2 cards' }).click();
   await expect(should.getByTestId('item-card')).toHaveText([/Alpha/, /Beta/]);
+  await expect(should.getByRole('button', { name: 'Collapse Should Have' })).toBeVisible();
   await page.reload();
   await expect(should.getByRole('button', { name: 'Collapse Should Have' })).toBeVisible();
 });
