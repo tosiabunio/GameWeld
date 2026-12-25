@@ -296,6 +296,19 @@ jobs:
           printf "[Download HTML charts and exact times (ZIP)](%s)\n\n\`%s\`\n" \
             "$REPORT_URL" "${download[*]}" >> "$GITHUB_STEP_SUMMARY"
 
-          destination=$(mktemp -d "$RUNNER_TEMP/browser-trends.XXXXXX")
-          "${download[@]}" --dir "$destination"
+          # A new artifact may be listed before its ZIP is available.
+          for delay in 2 4 8 16 0; do
+            destination=$(mktemp -d "$RUNNER_TEMP/browser-trends.XXXXXX")
+            if "${download[@]}" --dir "$destination" 2>"$destination.log"; then
+              break
+            else
+              status=$?
+            fi
+            cat "$destination.log" >&2
+            if (( delay == 0 )) || ! grep -Eq 'HTTP 404([^0-9]|$)|no matching artifacts found' "$destination.log"; then
+              exit "$status"
+            fi
+            echo "Report not available yet. Retrying in ${delay}s."
+            sleep "$delay"
+          done
           cmp "$BROWSER_TRENDS_PATH" "$destination/$REPORT_NAME.html"

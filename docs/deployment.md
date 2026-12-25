@@ -386,7 +386,9 @@ gh run download RUN_ID --repo tosiabunio/GameWeld --name browser-trends-1
 The CLI extracts `browser-trends-1.html` into the current directory. For a rerun, use
 the attempt number in the artifact name, for example `browser-trends-2`. CI downloads
 the published archive with the same command and compares the extracted file byte for
-byte with the original. Older runs published as plain HTML still use the original
+byte with the original. If the new artifact is missing from the list or its ZIP returns
+HTTP 404, CI retries after 2, 4, 8 and 16 seconds. Other download errors and file
+mismatches fail the verification immediately. Older runs published as plain HTML still use the original
 browser link.
 
 ### Post-deployment smoke tests
