@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.152",
+    "sha": "392e625296f547ab7a3d3fd36d288f21edee7c1b",
+    "mergedAt": "2026-12-25T16:29:02Z",
+    "pr": 42,
+    "title": "Wykresy stabilności testów wizualnych i E2E w GitHub Actions",
+    "body": "W podsumowaniu GitHub Actions można teraz pobrać raport HTML z wykresami stabilności testów wizualnych i E2E w Chromium, Firefoksie i WebKit. Raport obejmuje 20 ostatnich przebiegów dla pull requestów. Rozwijane tabele pokazują szczegółowe wyniki, a przerwy na wykresach wskazują brakujące dane.",
+    "translations": {
+      "en": {
+        "title": "Visual and E2E test stability charts in GitHub Actions",
+        "body": "In the GitHub Actions summary, you can now download the HTML report with visual and E2E stability charts in Chromium, Firefox, and WebKit. The report includes 20 of recent runs for pull requests. The developed tables show detailed results, and the breaks on the charts indicate the missing data."
+      }
+    }
+  },
+  {
     "version": "1.0.151",
     "sha": "ee63808ed55cac84ca7e11e2bd31964ab91d82e7",
     "mergedAt": "2026-12-25T16:07:48Z",
