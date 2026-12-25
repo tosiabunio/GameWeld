@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.147",
+    "sha": "ad1097fee18413ec0088686e89633112521cbbab",
+    "mergedAt": "2026-12-25T14:08:29Z",
+    "pr": 37,
+    "title": "Stabilizacja testów wizualnych i E2E w różnych strefach czasowych",
+    "body": "Testy wizualne i E2E w Chromium, Firefoksie i WebKit korzystają teraz z ustalonych dat i stref czasowych. Nowe scenariusze sprawdzają, czy aplikacja prawidłowo pokazuje terminy zadań, historię ukończonych prac i czas powiadomień przy zmianie dnia, roku oraz czasu letniego i zimowego.",
+    "translations": {
+      "en": {
+        "title": "Stabilization of visual and E2E tests in different time zones",
+        "body": "Visual and E2E tests in Chromium, Firefox and WebKit now benefit from fixed dates and time zones. The new scenarios check that the application correctly shows the task deadlines, the history of completed work and the time of notifications when changing the day, year and summer and winter time."
+      }
+    }
+  },
+  {
     "version": "1.0.146",
     "sha": "fd9d462355de329e31b73ea6f2d47713164851d0",
     "mergedAt": "2026-12-25T00:33:25Z",
