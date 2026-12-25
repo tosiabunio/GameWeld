@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.149",
+    "sha": "33d4c2ff36709e77368d59ed9071b830f7c2763e",
+    "mergedAt": "2026-12-25T15:33:07Z",
+    "pr": 39,
+    "title": "Wykrywanie niestabilnych testów wizualnych i E2E w GitHub Actions",
+    "body": "GitHub Actions uruchamia teraz każdy test wizualny i E2E trzykrotnie w Chromium, Firefoksie i WebKit przed scaleniem zmian. Raport stabilności wskazuje, które testy dają różne wyniki w kolejnych próbach, a które zawodzą za każdym razem.",
+    "translations": {
+      "en": {
+        "title": "Detection of unstable visual and E2E tests in GitHub Actions",
+        "body": "GitHub Actions now runs each visual and E2E test three times in Chromium, Firefox, and WebKit before merging changes. The stability report indicates which tests produce different results in subsequent trials, and which fail each time."
+      }
+    }
+  },
+  {
     "version": "1.0.148",
     "sha": "da82eafc12f1a8ef19b8358cd7252baccd560a6a",
     "mergedAt": "2026-12-25T15:04:11Z",
