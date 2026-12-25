@@ -1,10 +1,24 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openSignIn, version } from './sign-in.ts';
+import { openSignIn, signOut, version } from './sign-in.ts';
 
 // Network traces of the signed-in flow would contain session cookies.
 test.use({ trace: 'off' });
 
-async function withDemo(page: Page, check: (project: Locator, path: string) => Promise<void>) {
+async function withDemo(
+  page: Page,
+  persona: 'developer' | 'director',
+  check: (project: Locator, path: string) => Promise<void>,
+) {
+  // Even a regression that submits a draft must not change the shared production demo.
+  const writes: string[] = [];
+  await page.route(/\/api\/projects(?:[/?]|$)/, (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') return route.continue();
+    writes.push(request.method() + ' ' + new URL(request.url()).pathname);
+    return route.abort();
+  });
+
+  const name = persona === 'director' ? 'Dana Director' : 'Devin Developer';
   const project = page
     .getByTestId('project-card')
     .getByRole('link', { name: 'Demo project', exact: true });
@@ -13,15 +27,15 @@ async function withDemo(page: Page, check: (project: Locator, path: string) => P
   await expect(async () => {
     await openSignIn(page);
     try {
-      await test.step('Sign in as Devin Developer', async () => {
+      await test.step(`Sign in as ${name}`, async () => {
         const [login] = await Promise.all([
           page.waitForResponse(
             (r) => r.request().method() === 'POST' && r.url().endsWith('/api/auth/mock/sign-in'),
           ),
-          page.getByTestId('persona-developer').click(),
+          page.getByTestId(`persona-${persona}`).click(),
         ]);
         expect(login.status()).toBe(204);
-        await expect(page.getByTestId('current-user')).toHaveText('Devin Developer');
+        await expect(page.getByTestId('current-user')).toHaveText(name);
         await expect(project).toBeVisible();
       });
 
@@ -31,18 +45,28 @@ async function withDemo(page: Page, check: (project: Locator, path: string) => P
     } finally {
       // An offline assertion can fail before the test reconnects. Restore access for retries.
       await page.context().setOffline(false);
-      // This request shares the browser's cookies and can end the session even if the UI failed.
-      const response = await page.request.post('/api/auth/sign-out', { timeout: 5_000 });
-      expect(response.status()).toBe(204);
+      await signOut(page);
     }
   }).toPass({ timeout: 120_000, intervals: [10_000, 20_000, 45_000] });
+  expect(writes).toEqual([]);
+}
+
+// Keep storage contents out of the report. Each attempt must recover its own unique text.
+function draftMarker(page: Page) {
+  const text = 'Smoke draft ' + crypto.randomUUID();
+  const stored = () =>
+    page.evaluate(
+      (marker) => Object.values(localStorage).some((value) => value.includes(marker)),
+      text,
+    );
+  return { text, stored };
 }
 
 test(`gameweld.eu ${version} opens Demo project, Backlog, Breakdown and Workboard`, async ({
   page,
 }) => {
   const tabs = page.getByRole('navigation', { name: 'Project sections' });
-  await withDemo(page, async (project, path) => {
+  await withDemo(page, 'developer', async (project, path) => {
     async function openTab(name: string, route: string, trigger?: Locator) {
       const tab = tabs.getByRole('link', { name, exact: true });
       // Both views read /backlog. Only the Backlog tab requests a filtered list.
@@ -94,16 +118,7 @@ test(`gameweld.eu ${version} opens Demo project, Backlog, Breakdown and Workboar
 });
 
 test(`gameweld.eu ${version} saves a draft offline and restores live updates`, async ({ page }) => {
-  // Even a regression that submits a draft must not change the shared production demo.
-  const writes: string[] = [];
-  await page.route('**/api/projects/**', (route) => {
-    const request = route.request();
-    if (request.method() === 'GET') return route.continue();
-    writes.push(request.method() + ' ' + new URL(request.url()).pathname);
-    return route.abort();
-  });
-
-  await withDemo(page, async (project, path) => {
+  await withDemo(page, 'developer', async (project, path) => {
     await project.click();
     await page
       .getByTestId('backlog')
@@ -121,13 +136,7 @@ test(`gameweld.eu ${version} saves a draft offline and restores live updates`, a
         const style = getComputedStyle(el, '::after');
         return style.content === 'none' ? '' : style.backgroundColor;
       });
-    const text = 'Offline smoke draft ' + crypto.randomUUID();
-    // Check only this attempt's marker. Keep storage contents out of the report.
-    const stored = () =>
-      page.evaluate(
-        (marker) => Object.values(localStorage).some((value) => value.includes(marker)),
-        text,
-      );
+    const { text, stored } = draftMarker(page);
     await expect(field).toBeEditable();
     // A previous attempt in this isolated context may have stopped before cleanup.
     await field.clear();
@@ -181,5 +190,92 @@ test(`gameweld.eu ${version} saves a draft offline and restores live updates`, a
       await expect(draft).toHaveCount(0);
     });
   });
-  expect(writes).toEqual([]);
+});
+
+async function checkQuickDraft(group: Locator, label: string) {
+  const page = group.page();
+  const field = group.getByLabel(label, { exact: true });
+  const status = group.getByTestId('draft-status');
+  const { text, stored } = draftMarker(page);
+  await field.fill(text);
+  // Quick entry only shows a message on recovery or storage failure.
+  await expect.poll(stored).toBe(true);
+  await page.reload();
+  await expect(field).toHaveValue(text);
+  await expect(status).toContainText('Draft restored from this browser');
+
+  await field.clear();
+  await expect.poll(stored).toBe(false);
+  await expect(status).toHaveCount(0);
+  await page.reload();
+  await expect(field).toHaveValue('');
+  await expect(status).toHaveCount(0);
+}
+
+test(`gameweld.eu ${version} recovers new drafts in Backlog, Breakdown and Workboard`, async ({
+  page,
+}) => {
+  await withDemo(page, 'director', async (project, path) => {
+    await test.step('Recover and clear a new Backlog item', async () => {
+      await project.click();
+      await checkQuickDraft(page.getByTestId('lane-must'), 'New item in Must Have');
+    });
+
+    await test.step('Recover and clear a new Breakdown task on the same item', async () => {
+      await page
+        .getByTestId('backlog')
+        .getByTestId('item-card')
+        .first()
+        .locator('a.card-title')
+        .click();
+      await checkQuickDraft(page.getByTestId('tasks-code'), 'New Code task');
+    });
+
+    await test.step('Recover the Workboard title and parent, then discard the card', async () => {
+      await page
+        .getByRole('navigation', { name: 'Project sections' })
+        .getByRole('link', { name: 'Workboard', exact: true })
+        .click();
+      const open = page.getByRole('button', { name: 'New Code task', exact: true });
+      const form = page.getByRole('form', { name: 'New Code task' });
+      const title = form.getByLabel('Title');
+      const parent = form.getByLabel('Parent backlog item');
+      const cancel = form.getByRole('button', { name: 'Cancel' });
+      const status = form.getByTestId('draft-status');
+      const { text, stored } = draftMarker(page);
+      // An interrupted attempt can leave the local editor open.
+      await expect(open.or(form)).toBeVisible();
+      if (await form.isVisible()) await cancel.click();
+
+      // The Director can select outside scope. Prefer a non-default parent so losing
+      // the selection on reload cannot be hidden by the board's automatic choice.
+      const [request] = await Promise.all([
+        page.waitForRequest('/api' + path + '/backlog'),
+        open.click(),
+      ]);
+      const backlog = await request.response();
+      if (!backlog) throw new Error(request.failure()?.errorText ?? 'No parent item list');
+      expect(backlog.ok(), request.url()).toBe(true);
+      const items: { id: string; state: string }[] = await backlog.json();
+      const initial = await parent.inputValue();
+      const itemId =
+        items.find((item) => item.state === 'open' && item.id !== initial)?.id ?? initial;
+      expect(itemId).toBeTruthy();
+      await parent.selectOption(itemId);
+      await title.fill(text);
+      await expect(status).toContainText('Draft saved in this browser');
+      await expect.poll(stored).toBe(true);
+      await page.reload();
+      await expect(title).toHaveValue(text);
+      await expect(parent).toHaveValue(itemId);
+      await expect(status).toContainText('Draft restored from this browser');
+
+      await cancel.click();
+      await expect(open).toBeVisible();
+      await expect.poll(stored).toBe(false);
+      await page.reload();
+      await expect(open).toBeVisible();
+      await expect(form).toHaveCount(0);
+    });
+  });
 });
