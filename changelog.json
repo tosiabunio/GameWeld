@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.156",
+    "sha": "897e6a015cc9bad5744bf927b8f5675660791b4e",
+    "mergedAt": "2026-12-25T20:29:52Z",
+    "pr": 46,
+    "title": "Stabilniejsze testy E2E zapisu i odświeżania strony",
+    "body": "W 13 scenariuszach testy czekają teraz na potwierdzenie zapisu lub zakończenie zmiany widoku, zanim odświeżą stronę, zamkną okno albo przełączą użytkownika. Ogranicza to fałszywe błędy przy sprawdzaniu zadań, komentarzy i szkiców w Chromium, Firefoksie i WebKit.",
+    "translations": {
+      "en": {
+        "title": "More stable E2E tests to save and refresh the page",
+        "body": "In 13 scenarios, tests are now waiting for the recording to be confirmed or the view change ended before they refresh the page, close the window, or switch the user. This limits false errors when checking tasks, comments, and drafts in Chromium, Firefox, and WebKit."
+      }
+    }
+  },
+  {
     "version": "1.0.155",
     "sha": "7e0dc5311d6244244e5462c7479d29a7f2f3322c",
     "mergedAt": "2026-12-25T19:49:01Z",
