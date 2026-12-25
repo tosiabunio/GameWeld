@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.150",
+    "sha": "37f4e961c5038a1079660b5584564757f75f3e7d",
+    "mergedAt": "2026-12-25T15:49:37Z",
+    "pr": 40,
+    "title": "Automatyczne ponawianie pobierania raportu trendów czasowych",
+    "body": "Gdy raport czasów testów nie jest jeszcze dostępny tuż po publikacji, GitHub Actions ponawia pobieranie po 2, 4, 8 i 16 sekundach. Po pobraniu sprawdza, czy plik jest identyczny z oryginałem.",
+    "translations": {
+      "en": {
+        "title": "Automatically download the time trend report",
+        "body": "When the test time report is not yet available just after publication, GitHub Actions resumes downloads after 2, 4, 8 and 16 seconds. After downloading, check if the file is identical to the original."
+      }
+    }
+  },
+  {
     "version": "1.0.149",
     "sha": "33d4c2ff36709e77368d59ed9071b830f7c2763e",
     "mergedAt": "2026-12-25T15:33:07Z",
