@@ -389,7 +389,7 @@ test('CI archives just the HTML report under a distinct artifact name for each a
   assert.equal(link.env.BROWSER_TRENDS_PATH, upload.with.path);
 });
 
-test('the summary command selects the current attempt and CI rejects a mismatched download', (t) => {
+function chartDownload(t) {
   const dir = mkdtempSync(join(tmpdir(), 'gameweld-charts-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const summary = join(dir, 'summary.md');
@@ -399,13 +399,27 @@ test('the summary command selects the current attempt and CI rejects a mismatche
   const command = 'gh run download 123 --repo owner/repo --name browser-trends-2';
   // Stand in for gh locally. The workflow itself exercises the published ZIP with the real CLI.
   const script = `
+    calls=0
+    sleep() { echo "delay=$1"; }
     gh() {
       [[ "gh \${*:1:7}" == "$EXPECTED" && "$8" == --dir ]] || return 2
+      calls=$((calls + 1))
+      echo "call=$calls"
+      [[ ! -e "$9/browser-trends-2.html" ]] || return 3
+      if (( calls <= FAILURES )); then
+        echo partial > "$9/browser-trends-2.html"
+        echo "$ERROR" >&2
+        return 17
+      fi
       printf '%s' "$DOWNLOADED" > "$9/browser-trends-2.html"
     }
     ${report.steps.at(-1).run}
   `;
-  const run = (html) =>
+  const run = (
+    html,
+    failures = 0,
+    error = 'error downloading browser-trends-2: HTTP 404: Not Found',
+  ) =>
     spawnSync('bash', ['-e', '-c', script], {
       encoding: 'utf8',
       env: {
@@ -419,14 +433,49 @@ test('the summary command selects the current attempt and CI rejects a mismatche
         BROWSER_TRENDS_PATH: original,
         EXPECTED: command,
         DOWNLOADED: html,
+        FAILURES: String(failures),
+        ERROR: error,
       },
     });
+  return { run, summary, url, command };
+}
+
+test('the summary command selects the current attempt and CI rejects a mismatched download', (t) => {
+  const { run, summary, url, command } = chartDownload(t);
   const ok = run('<html>report</html>');
+  assert.equal(ok.stdout, 'call=1\n');
   assert.equal(ok.status, 0, ok.stderr);
   const markdown = readFileSync(summary, 'utf8');
   assert.ok(markdown.includes(`(ZIP)](${url})`));
   assert.ok(markdown.includes(`\`${command}\``));
-  assert.equal(run('<html>different</html>').status, 1);
+  const mismatch = run('<html>different</html>');
+  assert.equal(mismatch.status, 1);
+  assert.doesNotMatch(mismatch.stdout, /delay=/);
+});
+
+test('a late ZIP is downloaded into a clean directory and linked just once', (t) => {
+  const { run, summary } = chartDownload(t);
+  const late = run('<html>report</html>', 4);
+  assert.equal(late.status, 0, late.stderr);
+  assert.deepEqual(late.stdout.match(/delay=\d+/g), ['delay=2', 'delay=4', 'delay=8', 'delay=16']);
+  assert.equal(readFileSync(summary, 'utf8').match(/gh run download/g)?.length, 1);
+  assert.equal(run('<html>report</html>', 1, 'no matching artifacts found to download').status, 0);
+  assert.equal(run('corrupt', 1).status, 1);
+});
+
+test('persistent 404 stops after five attempts and other CLI errors fail immediately', (t) => {
+  const { run } = chartDownload(t);
+  const missing = run('', 10);
+  assert.equal(missing.status, 17);
+  assert.equal(missing.stdout.match(/call=/g)?.length, 5);
+  assert.equal(missing.stdout.match(/delay=/g)?.length, 4);
+  assert.match(missing.stderr, /HTTP 404/);
+  for (const error of ['HTTP 403: Forbidden', 'zip: not a valid zip file']) {
+    const failed = run('', 10, error);
+    assert.equal(failed.status, 17);
+    assert.equal(failed.stdout, 'call=1\n');
+    assert.equal(failed.stderr.trim(), error);
+  }
 });
 
 test('the live timer warns during a slow test and preserves the test exit status', (t) => {
