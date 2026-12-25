@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.153",
+    "sha": "18b7ab8d86112b6757f5d332fa74be3b8ab7e26e",
+    "mergedAt": "2026-12-25T18:33:50Z",
+    "pr": 43,
+    "title": "Ochrona niezapisanych zmian i spójne terminy zadań",
+    "body": "GameWeld ostrzega przed utratą niezapisanych komentarzy i zmian w elementach Backlogu lub ustawieniach projektu. Szybkie podwójne kliknięcie nie dodaje już dwóch komentarzy. Podczas wspólnej pracy aplikacja wykrywa konflikt przy zmianie terminu i ignoruje spóźnione odpowiedzi serwera. Tablica i przegląd projektu pokazują zaległości według lokalnej daty użytkownika i odświeżają się po północy.",
+    "translations": {
+      "en": {
+        "title": "Protection of unsaved changes and consistent task deadlines",
+        "body": "GameWeld warns against losing unsaved comments and changes to Backlog items or project settings. A quick double click no longer adds two comments. During joint work, the application detects conflict when changing the date and ignores late server responses. The board and review of the project show arrears by local user date and refresh after midnight."
+      }
+    }
+  },
+  {
     "version": "1.0.152",
     "sha": "392e625296f547ab7a3d3fd36d288f21edee7c1b",
     "mergedAt": "2026-12-25T16:29:02Z",
