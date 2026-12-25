@@ -35,9 +35,12 @@ export async function projects(page: Page) {
   return (await link.getAttribute('href'))!;
 }
 
-// Response headers alone arrive before the browser has the data to render.
+// Ignore responses from earlier requests still in flight (e.g. the bell on page load).
+// Arm this before the action and read the complete body, not just the headers.
 export async function loadedJson(page: Page, url: string) {
-  const response = await page.waitForResponse(url);
+  const request = await page.waitForRequest(url);
+  const response = await request.response();
+  if (!response) throw new Error(request.failure()?.errorText ?? `No response for ${url}`);
   expect(response.ok(), url).toBe(true);
   return response.json();
 }
@@ -60,9 +63,10 @@ export async function fits(element: Locator) {
 export async function snapshot(page: Page, name: string, options: { fullPage?: boolean } = {}) {
   if (name === 'task' || name === 'labels') {
     const webkit = test.info().project.use.browserName === 'webkit';
-    await expect(page.getByTestId('task-modal').locator('input[type=date]')).toHaveValue(
-      webkit ? taskDate : '',
-    );
+    const dialog = page.getByTestId('task-modal');
+    // The move destinations load independently of the task and its Markdown.
+    await expect(dialog.locator('.form.inline select option')).toHaveCount(4);
+    await expect(dialog.locator('input[type=date]')).toHaveValue(webkit ? taskDate : '');
   }
   await page.mouse.move(0, 0);
   await fits(page.locator('html'));

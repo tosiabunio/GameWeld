@@ -14,6 +14,7 @@ test(`gameweld.eu shows ${version} and the latest PR in English and Polish`, asy
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAccessibleName(heading);
     await expect(dialog).toHaveAttribute('lang', lang);
+    await expect(dialog.locator(`button[lang="${lang}"]`)).toHaveAttribute('aria-current', 'true');
     await expect(entries.first().locator('.release-meta strong')).toHaveText(version);
 
     const entry = entries.nth(latest.index);
@@ -43,8 +44,12 @@ test(`gameweld.eu shows ${version} and the latest PR in English and Polish`, asy
       await checkNotes('en');
     });
     await test.step(`Switch the open changelog to Polish and check PR #${latest.pr}`, async () => {
+      const original = await dialog.evaluateHandle((element) => element);
       await dialog.getByRole('button', { name: 'Polski', exact: true }).click();
       await checkNotes('pl');
+      await expect(
+        original.evaluate((element) => element.isConnected && element.matches('dialog[open]')),
+      ).resolves.toBe(true);
     });
   }).toPass({ timeout: 120_000, intervals: [3_000, 5_000, 10_000] });
 });

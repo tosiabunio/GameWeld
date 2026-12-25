@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { openSignIn, version } from './sign-in.ts';
 
 // Network traces of the signed-in flow would contain session cookies.
@@ -17,49 +17,67 @@ test(`gameweld.eu ${version} opens Demo project, Backlog, Breakdown and Workboar
     await openSignIn(page);
     try {
       await test.step('Sign in as Devin Developer', async () => {
-        await page.getByTestId('persona-developer').click();
+        const [login] = await Promise.all([
+          page.waitForResponse(
+            (r) => r.request().method() === 'POST' && r.url().endsWith('/api/auth/mock/sign-in'),
+          ),
+          page.getByTestId('persona-developer').click(),
+        ]);
+        expect(login.status()).toBe(204);
         await expect(page.getByTestId('current-user')).toHaveText('Devin Developer');
         await expect(project).toBeVisible();
       });
 
       const path = await project.getAttribute('href');
       expect(path).toMatch(/^\/projects\/[\da-f-]+$/);
-      async function checkTab(name: string, route: string) {
+      async function openTab(name: string, route: string, trigger?: Locator) {
+        const tab = tabs.getByRole('link', { name, exact: true });
+        // Both views read /backlog. Only the Backlog tab requests a filtered list.
+        // Start listening before the click so a previous response cannot satisfy this step.
+        const endpoint = '/api' + path + (route === 'board' ? '/board' : '/backlog');
+        const [request] = await Promise.all([
+          page.waitForRequest((req) => {
+            const url = new URL(req.url());
+            return (
+              req.method() === 'GET' &&
+              url.pathname === endpoint &&
+              url.searchParams.has('state') === (route === 'backlog')
+            );
+          }),
+          (trigger ?? tab).click(),
+        ]);
+        const response = await request.response();
+        if (!response)
+          throw new Error(request.failure()?.errorText ?? `No response for ${endpoint}`);
+        expect(response.ok(), endpoint).toBe(true);
+        await response.body();
         await expect(page).toHaveURL(`${path}/${route}`);
-        await expect(tabs.getByRole('link', { name, exact: true })).toHaveAttribute(
-          'aria-current',
-          'page',
-        );
+        await expect(tab).toHaveAttribute('aria-current', 'page');
       }
 
-      await test.step('Open Demo project on its Backlog', async () => {
-        await project.click();
+      async function openBacklog(trigger?: Locator) {
+        await openTab('Backlog', 'backlog', trigger);
         await expect(page.getByRole('banner').locator('.crumb')).toHaveText('Demo project');
-        await checkTab('Backlog', 'backlog');
         const backlog = page.getByTestId('backlog');
         await expect(backlog.getByTestId('lane-must')).toBeVisible();
         await expect(backlog.getByTestId('item-card').first()).toBeVisible();
-      });
+      }
+
+      await test.step('Open Demo project on its Backlog', () => openBacklog(project));
 
       await test.step('Open Breakdown and wait for backlog items', async () => {
-        await tabs.getByRole('link', { name: 'Breakdown', exact: true }).click();
-        await checkTab('Breakdown', 'breakdown');
+        await openTab('Breakdown', 'breakdown');
         await expect(page.getByTestId('item-nav').getByRole('link').first()).toBeVisible();
       });
 
       await test.step('Open Workboard and wait for board data', async () => {
-        await tabs.getByRole('link', { name: 'Workboard', exact: true }).click();
-        await checkTab('Workboard', 'board');
+        await openTab('Workboard', 'board');
         const board = page.getByTestId('workboard');
         await expect(board.getByTestId('board-counts')).toBeVisible();
         await expect(board.getByTestId(/^column-/).first()).toBeVisible();
       });
 
-      await test.step('Return to Backlog through the project tabs', async () => {
-        await tabs.getByRole('link', { name: 'Backlog', exact: true }).click();
-        await checkTab('Backlog', 'backlog');
-        await expect(page.getByTestId('backlog').getByTestId('lane-must')).toBeVisible();
-      });
+      await test.step('Return to Backlog through the project tabs', () => openBacklog());
     } finally {
       // This request shares the browser's cookies and can end the session even if the UI failed.
       const response = await page.request.post('/api/auth/sign-out', { timeout: 5_000 });

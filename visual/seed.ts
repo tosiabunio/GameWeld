@@ -11,7 +11,9 @@ export default async function seed(config: FullConfig) {
     await signIn(page, 'director');
     const project = await page.getByRole('link', { name: 'Demo project' }).getAttribute('href');
     const api = '/api' + project;
-    const board: BoardView = await (await page.request.get(api + '/board')).json();
+    const response = await page.request.get(api + '/board');
+    await expect(response).toBeOK();
+    const board: BoardView = await response.json();
     const task = Object.values(board.cards)
       .flat()
       .find((card) => card.title === 'Targeting')!;
@@ -29,14 +31,23 @@ export default async function seed(config: FullConfig) {
         labelIds.push(labels.find((label) => label.name === name)!.id);
       }
     }
-    const updated = await page.request.patch(api + '/tasks/' + task.id, {
+    const taskUrl = api + '/tasks/' + task.id;
+    const description = 'Check the target.\n\n- [x] In sight\n- [ ] In range';
+    const updated = await page.request.patch(taskUrl, {
       data: {
         version: task.version,
         labelIds,
-        description: 'Check the target.\n\n- [x] In sight\n- [ ] In range',
+        description,
       },
     });
     await expect(updated).toBeOK();
+    // Verify the same read path the browser variants use before starting any of them.
+    const saved = await page.request.get(taskUrl);
+    await expect(saved).toBeOK();
+    expect(await saved.json()).toMatchObject({
+      description,
+      labels: expect.arrayContaining(labelIds.map((id) => expect.objectContaining({ id }))),
+    });
     await page.context().storageState({ path: 'test-results/director.json' });
 
     const admin = await browser.newContext();
