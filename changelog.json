@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.151",
+    "sha": "ee63808ed55cac84ca7e11e2bd31964ab91d82e7",
+    "mergedAt": "2026-12-25T16:07:48Z",
+    "pr": 41,
+    "title": "Ponawianie pobierania brakujących wyników do raportu stabilności testów",
+    "body": "Gdy część wyników testów nie jest jeszcze dostępna, GitHub Actions ponawia pobieranie tylko brakujących plików po 2, 4, 8 i 16 sekundach. Jeśli nadal brakuje danych, raport stabilności pokazuje dostępne wyniki i wskazuje brakujące próby.",
+    "translations": {
+      "en": {
+        "title": "Re-retrieving missing results to the test stability report",
+        "body": "When some of the test results are not yet available, GitHub Actions will only download missing files after 2, 4, 8 and 16 seconds. If data is still missing, the Stability Report shows the available results and indicates missing samples."
+      }
+    }
+  },
+  {
     "version": "1.0.150",
     "sha": "37f4e961c5038a1079660b5584564757f75f3e7d",
     "mergedAt": "2026-12-25T15:49:37Z",
