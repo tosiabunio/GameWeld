@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { ConnectionStatus } from '../components/ConnectionStatus.tsx';
 import { Avatar, BrandLink } from '../components/Brand.tsx';
 import { CommandPalette } from '../components/CommandPalette.tsx';
 import { LanguageSwitcher } from '../components/LanguageSwitcher.tsx';
@@ -40,7 +41,7 @@ export function Shell({
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <BrandLink />
+          <BrandLink live />
           {title && <span className="crumb">{title}</span>}
           {titleAction}
         </div>
@@ -90,6 +91,7 @@ export function Shell({
             </svg>
           </button>
         </div>
+        <ConnectionStatus />
       </header>
       <main className="page">{children}</main>
       {profileOpen && <ProfileDialog onClose={() => setProfileOpen(false)} />}

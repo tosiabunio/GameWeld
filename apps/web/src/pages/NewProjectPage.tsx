@@ -1,17 +1,29 @@
 import { useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { useDraft } from '../components/Draft.tsx';
+import { DraftStatus } from '../components/DraftStatus.tsx';
 import { api } from '../api.ts';
 import { t } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
 import { useSession } from '../session.tsx';
 import { Shell } from './Shell.tsx';
 
+const defaults = { name: '', description: '', scopeLimit: 5, doneRestricted: false };
+
 export function NewProjectPage() {
   const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [scopeLimit, setScopeLimit] = useState(5);
-  const [doneRestricted, setDoneRestricted] = useState(false);
+  const {
+    values: { name, description, scopeLimit, doneRestricted },
+    dirty,
+    change,
+    reset,
+    local,
+  } = useDraft('new-project', false, defaults, {
+    name: t('Name'),
+    description: t('Description'),
+    scopeLimit: t('Workboard scope limit'),
+    doneRestricted: t('Restrict moving tasks into Done to Testers'),
+  });
   const [directorEmail, setDirectorEmail] = useState('');
   const [created, setCreated] = useState<{ project: string; email: string } | null>(null);
   const { session } = useSession();
@@ -36,10 +48,10 @@ export function NewProjectPage() {
         doneRestricted,
         ...(director ? { directorEmail: director } : {}),
       });
+      local.discard();
+      reset();
       if (!director) return navigate(`/projects/${project.id}/settings`);
       setCreated({ project: project.name, email: director });
-      setName('');
-      setDescription('');
       setDirectorEmail('');
       setBusy(false);
     } catch (err) {
@@ -68,7 +80,7 @@ export function NewProjectPage() {
           {t('Name')}
           <input
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => change('name', e.target.value)}
             required
             maxLength={200}
             autoFocus
@@ -89,7 +101,7 @@ export function NewProjectPage() {
           {t('Description')}
           <textarea
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => change('description', e.target.value)}
             rows={3}
             maxLength={5000}
           />
@@ -101,7 +113,7 @@ export function NewProjectPage() {
             min={1}
             max={1000}
             value={scopeLimit}
-            onChange={(e) => setScopeLimit(Number(e.target.value))}
+            onChange={(e) => change('scopeLimit', Number(e.target.value))}
           />
           <span className="hint">
             {t("Maximum number of backlog items included in the active Workboard's scope.")}
@@ -111,10 +123,11 @@ export function NewProjectPage() {
           <input
             type="checkbox"
             checked={doneRestricted}
-            onChange={(e) => setDoneRestricted(e.target.checked)}
+            onChange={(e) => change('doneRestricted', e.target.checked)}
           />
           {t('Restrict moving tasks into Done to Testers')}
         </label>
+        {dirty && <DraftStatus draft={local} />}
         {error && <p className="error">{error}</p>}
         {created && (
           <p role="status" data-testid="project-created">
@@ -125,7 +138,13 @@ export function NewProjectPage() {
           <button type="submit" className="primary" disabled={busy || name.trim() === ''}>
             {t('Create project')}
           </button>
-          <button type="button" onClick={() => navigate('/')}>
+          <button
+            type="button"
+            onClick={() => {
+              local.discard();
+              void navigate('/');
+            }}
+          >
             {t('Cancel')}
           </button>
         </div>

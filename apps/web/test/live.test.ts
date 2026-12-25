@@ -95,6 +95,23 @@ describe('live updates in the browser', () => {
     unsubscribe();
   });
 
+  it('tracks reconnects and ignores callbacks from superseded streams', async () => {
+    const { getConnection, observeConnection } = await import('../src/live.ts');
+    const states: string[] = [];
+    const watch = observeConnection(() => states.push(getConnection()));
+    const stop = subscribeLive(() => undefined);
+    const old = streams()[0]!;
+    old.connect();
+    old.fail();
+    vi.advanceTimersByTime(3000);
+    old.connect();
+    expect(getConnection()).toBe('reconnecting');
+    streams()[1]!.connect();
+    stop();
+    watch();
+    expect(states).toEqual(['connected', 'reconnecting', 'connected', 'connecting']);
+  });
+
   it('stops trying once nothing listens', () => {
     const unsubscribe = subscribeLive(() => undefined);
     streams()[0]!.fail();

@@ -11,6 +11,8 @@ import { CardFilterControls, CardFilterRow } from '../components/CardFilterBar.t
 import { AssigneePicker } from '../components/AssigneePicker.tsx';
 import { CardLanes, type Lane } from '../components/CardLanes.tsx';
 import { ChecklistProgress } from '../components/Checklist.tsx';
+import { DraftStatus } from '../components/DraftStatus.tsx';
+import { useDraftSlot, useLocalSave } from '../localDraft.ts';
 import { DateInput } from '../components/DateInput.tsx';
 import { coverImages, NOT_A_COVER_IMAGE } from '../components/coverDrop.ts';
 import { DisplayMenu } from '../components/DisplayMenu.tsx';
@@ -693,6 +695,7 @@ function Columns({
     footer:
       canWork && col.kind.startsWith('todo_') ? (
         <NewCardForm
+          key={board.id + col.id}
           board={board}
           category={col.kind.slice(5) as TaskCategory}
           onCreate={(input) => onChange(() => api.createBoardTask(project.id, board.id, input))}
@@ -1041,14 +1044,22 @@ function NewCardForm({
 }) {
   const { project } = useProject();
   const canPlaceOutside = project.permissions['out_of_scope.approve'];
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const [itemId, setItemId] = useState<string>(board.scope.length === 1 ? board.scope[0]!.id : '');
+  const slot = useDraftSlot('new-card:' + board.id + ':' + category, true);
+  const restored = slot.initial as { title?: unknown; itemId?: unknown } | null;
+  const [title, setTitle] = useState(typeof restored?.title === 'string' ? restored.title : '');
+  const [open, setOpen] = useState(!!title);
+  const [saving, setSaving] = useState(false);
+  const defaultItem = board.scope.length === 1 ? board.scope[0]!.id : '';
+  const [itemId, setItemId] = useState(
+    typeof restored?.itemId === 'string' ? restored.itemId : defaultItem,
+  );
+  const payload = useMemo(() => (title.trim() ? { title, itemId } : null), [title, itemId]);
+  const local = useLocalSave(slot, payload);
   const [others, setOthers] = useState<{ id: string; title: string }[]>([]);
 
   useEffect(() => {
-    if (board.scope.length === 1) setItemId(board.scope[0]!.id);
-  }, [board.scope]);
+    if (!open) setItemId(defaultItem);
+  }, [defaultItem, open]);
   useEffect(() => {
     if (open && canPlaceOutside) {
       api
@@ -1075,16 +1086,24 @@ function NewCardForm({
       </button>
     );
   }
-  const parentRequired = board.scope.length !== 1;
+  // Never silently move a restored draft to a different parent after scope changes.
+  const available =
+    board.scope.some((i) => i.id === itemId) ||
+    (canPlaceOutside && others.some((i) => i.id === itemId));
+  const parentRequired = board.scope.length !== 1 || !available;
   return (
     <form
       className="form new-card"
       aria-label={t('New {category} task', { category: t(TASK_CATEGORY_LABELS[category]) })}
       onSubmit={(e) => {
         e.preventDefault();
+        if (saving || !available || !title.trim()) return;
+        setSaving(true);
         void onCreate({ ...(itemId ? { itemId } : {}), category, title: title.trim() }).then(
           (ok) => {
+            setSaving(false);
             if (ok) {
+              slot.discard();
               setTitle('');
               setOpen(false);
             }
@@ -1096,21 +1115,23 @@ function NewCardForm({
         {t('Title')}
         <input
           value={title}
+          readOnly={saving}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={500}
-          autoFocus
+          autoFocus={!local.restored}
           required
         />
       </label>
       <label>
         {t('Backlog item')}
         <select
-          value={itemId}
+          value={available ? itemId : ''}
+          disabled={saving}
           onChange={(e) => setItemId(e.target.value)}
           required={parentRequired}
           aria-label={t('Parent backlog item')}
         >
-          {board.scope.length !== 1 && (
+          {parentRequired && (
             <option value="">
               {board.scope.length === 0 ? t('Choose an item…') : t('Choose an item in scope…')}
             </option>
@@ -1130,19 +1151,27 @@ function NewCardForm({
             </optgroup>
           )}
         </select>
-        {board.scope.length === 1 && (
+        {!parentRequired && (
           <span className="hint">{t('The only item in scope, selected by default.')}</span>
         )}
       </label>
+      {title.trim() && <DraftStatus draft={local} />}
       <div className="row">
         <button
           type="submit"
           className="primary"
-          disabled={title.trim() === '' || (parentRequired && !itemId)}
+          disabled={saving || title.trim() === '' || !available}
         >
           {t('Add to board')}
         </button>
-        <button type="button" onClick={() => setOpen(false)}>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => {
+            setTitle('');
+            setOpen(false);
+          }}
+        >
           {t('Cancel')}
         </button>
       </div>

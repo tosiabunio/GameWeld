@@ -41,6 +41,30 @@ test('project members and the Trello file picker', async ({ page }) => {
   await expect(form).toHaveScreenshot('trello.png');
 });
 
+test('draft and connection messages fit the project settings screen', async ({ page }) => {
+  await page.goto((await projects(page)) + '/settings');
+  const description = page.locator('textarea').first();
+  await description.fill('Local draft');
+  const draft = page.getByTestId('draft-status');
+  await fits(draft);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.reload();
+  await expect(description).toHaveValue('Local draft');
+  await fits(draft);
+
+  const status = page.locator('#live-status');
+  const version = page.locator('.topbar .app-version');
+  await expect(status).toHaveAttribute('data-connection', 'connected');
+  await version.focus();
+  await fits(status);
+  expect(await version.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('""');
+  await description.focus();
+  await page.context().setOffline(true);
+  await expect(status).toHaveAttribute('data-connection', 'offline');
+  await fits(status);
+  await fits(page.locator('html'));
+});
+
 test('Workboard header after dismissing a scope confirmation', async ({ page }) => {
   await page.goto((await projects(page)) + '/board');
   const header = page.locator('.board-header');

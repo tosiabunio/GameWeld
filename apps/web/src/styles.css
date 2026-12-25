@@ -4119,3 +4119,54 @@ html.modal-open {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* Live connection feedback. A lost stream stays visible until it reopens. */
+.connection-status {
+  position: absolute;
+  top: 100%;
+  right: 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 0 0 8px 8px;
+  font-size: 13px;
+  color: var(--warn);
+  background: var(--warn-soft);
+  pointer-events: none;
+}
+.connection-status[data-connection='connected'] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.connection-status.in-dialog {
+  position: static;
+  border-radius: 8px;
+}
+.connection-status[data-connection='connected']:not(.restored),
+.connection-status[data-connection='connecting'] {
+  display: none;
+}
+.topbar:has(.brand-home:is(:hover, :focus-within)) .connection-status {
+  display: block;
+}
+
+/* The version badge carries the live connection light without widening the toolbar. */
+.topbar .app-version {
+  position: relative;
+}
+.topbar .app-version::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  bottom: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--surface);
+  background: var(--warn);
+}
+.topbar:has([data-connection='connected']) .app-version::after {
+  background: var(--ok);
+}
+.topbar:has([data-connection='offline']) .app-version::after {
+  background: var(--error);
+}

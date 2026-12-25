@@ -364,10 +364,13 @@ test('every Workboard card shows its assignee, and the avatar picks a new one', 
   await expect(task.getByRole('status')).toHaveText('Assigned to Dana Director.');
   await expect(task.getByLabel('Description')).toHaveValue('Lead the target by its speed.');
   await expect(task.getByRole('button', { name: 'Save' })).toBeEnabled();
-  // A reload keeps the window and the board under it.
+  // Assignment reached the server. The description returns only as a local draft.
   await page.reload();
   await expect(task.getByLabel('Assignee').locator('option:checked')).toHaveText('Dana Director');
   await expect(page.getByTestId('workboard')).toBeVisible();
+  await expect(task.getByTestId('draft-status')).toContainText('Draft restored');
+  await expect(task.getByLabel('Description')).toHaveValue('Lead the target by its speed.');
+  await task.getByRole('button', { name: 'Cancel', exact: true }).click();
   await task.getByRole('button', { name: 'Edit task' }).click();
   await expect(task.getByLabel('Description')).toHaveValue('');
   await closeTask(page);

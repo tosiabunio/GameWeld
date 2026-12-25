@@ -6,18 +6,11 @@ import {
   laneOf,
   MOSCOW_CATEGORIES,
 } from '@gameweld/domain';
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type SubmitEvent,
-} from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../api.ts';
 import { backlogFiltersOn, matchesItem, useCardFilters } from '../cardFilters.ts';
+import { QuickAdd } from '../components/QuickAdd.tsx';
 import { ActionMenu } from '../components/ActionMenu.tsx';
 import { CardFilterControls, CardFilterRow } from '../components/CardFilterBar.tsx';
 import { CardLanes, type Lane } from '../components/CardLanes.tsx';
@@ -91,14 +84,17 @@ export function BacklogPage() {
   }, [items, done]);
 
   async function run(action: () => Promise<unknown>) {
+    let ok = true;
     setError(null);
     try {
       await action();
     } catch (e) {
+      ok = false;
       setError('Something went wrong', e);
     }
     setRevision((v) => v + 1);
     await reload();
+    return ok;
   }
 
   /** Dropped images become attachments; the server makes the last one the cover. */
@@ -120,7 +116,10 @@ export function BacklogPage() {
     category: MoscowCategory,
     afterId: string | null,
     beforeId: string | null,
-  ) => run(() => api.moveItem(project.id, item.id, { category, afterId, beforeId }));
+  ) =>
+    run(() => api.moveItem(project.id, item.id, { category, afterId, beforeId })).then(
+      () => undefined,
+    );
 
   /** Non-drag alternative: shift a card one slot within its lane. */
   function moveBy(item: BacklogItem, delta: -1 | 1) {
@@ -165,8 +164,11 @@ export function BacklogPage() {
         ...(isCategory(lane) && canManage
           ? {
               footer: (
-                <AddItemForm
-                  category={lane}
+                <QuickAdd
+                  scope={'new-item:' + project.id + ':' + lane}
+                  label={t('Add item to {category}', { category: t(CATEGORY_LABELS[lane]) })}
+                  field={t('New item in {category}', { category: t(CATEGORY_LABELS[lane]) })}
+                  placeholder={t('New backlog item')}
                   onAdd={(title) =>
                     run(() => api.createItem(project.id, { title, category: lane }))
                   }
@@ -418,40 +420,5 @@ export function BacklogPage() {
         )}
       />
     </div>
-  );
-}
-
-function AddItemForm({
-  category,
-  onAdd,
-}: {
-  category: MoscowCategory;
-  onAdd: (title: string) => Promise<void>;
-}) {
-  const [title, setTitle] = useState('');
-  async function submit(e: SubmitEvent) {
-    e.preventDefault();
-    const value = title.trim();
-    if (!value) return;
-    setTitle('');
-    await onAdd(value);
-  }
-  return (
-    <form
-      className="add-item"
-      onSubmit={submit}
-      aria-label={t('Add item to {category}', { category: t(CATEGORY_LABELS[category]) })}
-    >
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder={t('New backlog item')}
-        aria-label={t('New item in {category}', { category: t(CATEGORY_LABELS[category]) })}
-        maxLength={500}
-      />
-      <button type="submit" disabled={title.trim() === ''}>
-        {t('Add')}
-      </button>
-    </form>
   );
 }
