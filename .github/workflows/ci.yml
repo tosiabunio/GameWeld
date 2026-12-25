@@ -215,16 +215,29 @@ jobs:
           SMOKE_TIMEOUT_MINUTES: *smoke-timeout
           BROWSER_TRENDS_PATH: &trends-path ${{ runner.temp }}/browser-trends-${{ github.run_attempt }}.html
         run: node scripts/browser-timings.mjs
-      - name: Upload browser timing charts
+      - name: Upload browser timing charts as a ZIP
         id: charts
         uses: actions/upload-artifact@v7
         with:
+          name: &trends-name browser-trends-${{ github.run_attempt }}
           path: *trends-path
-          archive: false
+          # gh run download extracts the artifact as a ZIP even for a single HTML file.
+          archive: true
           if-no-files-found: ignore
           retention-days: 14
-      - name: Link to the full charts
+      - name: Link to the charts and verify the GitHub CLI download
         if: steps.charts.outputs.artifact-url != ''
+        shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           REPORT_URL: ${{ steps.charts.outputs.artifact-url }}
-        run: echo "[Download line charts and exact times (HTML)]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
+          REPORT_NAME: *trends-name
+          BROWSER_TRENDS_PATH: *trends-path
+        run: |
+          download=(gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$REPORT_NAME")
+          printf "[Download HTML charts and exact times (ZIP)](%s)\n\n\`%s\`\n" \
+            "$REPORT_URL" "${download[*]}" >> "$GITHUB_STEP_SUMMARY"
+
+          destination=$(mktemp -d "$RUNNER_TEMP/browser-trends.XXXXXX")
+          "${download[@]}" --dir "$destination"
+          cmp "$BROWSER_TRENDS_PATH" "$destination/$REPORT_NAME.html"

@@ -369,11 +369,25 @@ position belongs to the current attempt, following up to 19 earlier pushes. Only
 job and step pairs with valid times contribute points. The comparison and slowdown
 warnings still use the previous five runs, excluding the current attempt.
 
-Use **Download line charts and exact times (HTML)** in the summary to compare browsers
-on the same axes. Each suite has separate charts for the test step and the full job.
+Use **Download HTML charts and exact times (ZIP)** in the summary and open the HTML file
+inside the archive. The report works offline and remains available for 14 days. Each
+suite has separate charts for the test step and the full job. Each chart compares
+the three browsers on the same scale.
 Charts start at the first available measurement and leave gaps between samples when
 data is missing. Expand the table below each pair to see the entire window by run number.
-The report opens offline and remains available as a workflow artifact for 14 days.
+
+The summary also provides a ready-to-run GitHub CLI command. For example, to download
+the first attempt of a run, replace `RUN_ID` with the numeric ID from its Actions URL.
+
+```sh
+gh run download RUN_ID --repo tosiabunio/GameWeld --name browser-trends-1
+```
+
+The CLI extracts `browser-trends-1.html` into the current directory. For a rerun, use
+the attempt number in the artifact name, for example `browser-trends-2`. CI downloads
+the published archive with the same command and compares the extracted file byte for
+byte with the original. Older runs published as plain HTML still use the original
+browser link.
 
 ### Post-deployment smoke tests
 
