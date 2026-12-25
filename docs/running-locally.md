@@ -72,6 +72,8 @@ The tests also check for clipped text, page overflow, unreachable columns and me
 
 Each pull request runs E2E and visual tests three times per engine in 18 isolated jobs. Every sample starts a fresh API and database, so edits to the demo project cannot leak between runs. A failure leaves the other samples running and fails CI even when both other samples pass. Only the first sample contributes to the timing charts. On `main`, each suite runs once per engine before deployment.
 
+If GitHub returns HTTP 404, lists no matching artifacts or returns only some of the 18 samples, the report job retries missing downloads after 2, 4, 8 and 16 seconds. It keeps the available samples for diagnosis even if retrieval fails. Authorization and extraction errors fail the download immediately.
+
 Open **Browser test stability** in the Actions summary. Mixed expected and unexpected results indicate a flaky test. Consistent failures, skipped tests and incomplete results are reported separately. Timeouts count as failures. A missing report fails the stability check. Visual tests are compared within the same engine, viewport, language and theme. The summary shows up to 50 problems. Download `browser-stability-<run attempt>` for all results in JSON for 14 days. The failed job's Playwright report is available for seven days, with `-repeat-2` or `-repeat-3` appended for subsequent samples.
 
 ### Investigating visual failures
