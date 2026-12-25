@@ -393,7 +393,7 @@ browser link.
 
 ### Post-deployment smoke tests
 
-Each browser runs three independent scenarios against [gameweld.eu](https://gameweld.eu/).
+Each browser runs four independent scenarios against [gameweld.eu](https://gameweld.eu/).
 Each starts in a fresh anonymous session and checks for HTTP 200, the GameWeld heading,
 a visible version button in the viewport and a sign-in option loaded from the API. The
 button text must match `v` followed by the version in the deployed commit's root `package.json`.
@@ -404,7 +404,7 @@ and the full visible description against the deployed commit's `changelog.json`.
 uses the text readers see after Markdown formatting. A missing description or the same text
 in both languages fails the check, even when the interface labels change correctly.
 
-Both demo scenarios sign in as **Devin Developer** and open **Demo project** from the project
+The navigation and offline scenarios sign in as **Devin Developer** and open **Demo project** from the project
 list. The navigation scenario follows the project tabs from Backlog to Breakdown, then Workboard
 and back to Backlog. It checks the active tab, the current project's URL and loaded data such as
 cards, backlog links and board columns.
@@ -412,9 +412,18 @@ cards, backlog links and board columns.
 The offline scenario opens a backlog item, disconnects only its browser context and types a
 comment without submitting it. It checks the local draft before reconnecting, the status light
 and messages during the outage and recovery, and the item refresh after reconnection. It reloads
-to verify recovery, clears the draft and reloads again to verify removal. The browser blocks
-project writes and any attempted write fails the check. Both demo scenarios restore network
-access and sign out through the API after each attempt, even if a check fails.
+to verify recovery, clears the draft and reloads again to verify removal.
+
+The draft recovery scenario uses **Dana Director** to access the Backlog item form. It enters
+a new Must Have item in Backlog, a Code task in Breakdown and a Code card on the Workboard.
+In each view it checks local storage, reloads to verify the text and recovery message, then
+clears or cancels the draft and reloads to confirm removal. On the Workboard it also verifies
+the selected parent item, preferring a different item from the default when available.
+
+All three demo scenarios block project writes and fail if the browser attempts one. They restore
+network access and sign out through the API after each attempt, even if a check fails.
+If a rate limit or demo reset interrupts sign-out, the test retries it once after the
+server's requested delay of up to 60 seconds.
 
 Dokploy may briefly serve the previous image and the daily demo reset can interrupt a session.
 Each scenario retries for up to two minutes. Each demo attempt starts at the sign-in page and
@@ -427,7 +436,8 @@ A failed check does not roll back the release.
 
 To recheck production locally, check out the deployed version commit and run `make setup`
 followed by `npm run test:smoke`. To check one engine, use
-`npm run test:smoke -- --project=firefox`. Run both signed-in scenarios with
-`npm run test:smoke -- demo.spec.ts` or just the offline check with
-`npm run test:smoke -- --grep "saves a draft offline"`. Open `playwright-report/smoke/index.html` for the
+`npm run test:smoke -- --project=firefox`. Run all signed-in scenarios with
+`npm run test:smoke -- demo.spec.ts`, the offline check with
+`npm run test:smoke -- --grep "saves a draft offline"` or the three-view draft check with
+`npm run test:smoke -- --grep "recovers new drafts"`. Open `playwright-report/smoke/index.html` for the
 local report. These checks do not start a development server or database.
