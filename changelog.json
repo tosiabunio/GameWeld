@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.155",
+    "sha": "7e0dc5311d6244244e5462c7479d29a7f2f3322c",
+    "mergedAt": "2026-12-25T19:49:01Z",
+    "pr": 45,
+    "title": "Ponawianie pobierania raportów po zmianie komunikatu GitHub CLI",
+    "body": "Jeśli GitHub CLI nie widzi jeszcze opublikowanego raportu, GitHub Actions ponawia pobieranie. Mechanizm rozpoznaje teraz także nowy komunikat o braku pasujących plików. Poprawka obejmuje raporty czasu i stabilności testów oraz wyniki poszczególnych przebiegów.",
+    "translations": {
+      "en": {
+        "title": "Re-loading reports after changing the GitHub CLI message",
+        "body": "If GitHub CLI does not see the published report yet, GitHub Actions re-retreats. The mechanism now also recognizes a new message about the lack of matching files. The amendment includes test time and stability reports and results of individual runs."
+      }
+    }
+  },
+  {
     "version": "1.0.154",
     "sha": "790ab8b6dd1872a44c1eee5cf2c0579ddafabcc6",
     "mergedAt": "2026-12-25T19:19:46Z",
