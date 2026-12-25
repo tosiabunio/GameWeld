@@ -75,8 +75,14 @@ export async function closeTask(page: Page) {
 /** Links, Attachments, and Dependencies start closed while they are empty. */
 export async function openResource(page: Page, title: 'Links' | 'Attachments' | 'Dependencies') {
   const panel = page.getByTestId(`resource-${title.toLowerCase()}`);
-  if (!(await panel.evaluate((details: HTMLDetailsElement) => details.open)))
-    await panel.locator('summary').click();
+  if (!(await panel.evaluate((details: HTMLDetailsElement) => details.open))) {
+    const summary = panel.locator('summary');
+    // Let Playwright check stability after scrolling the side column into view.
+    await summary.scrollIntoViewIfNeeded();
+    await summary.click();
+  }
+  await expect(panel).toHaveJSProperty('open', true);
+  await expect(panel.locator('.resource-content')).toBeVisible();
 }
 
 /** A 1×1 PNG, small enough to inline. */

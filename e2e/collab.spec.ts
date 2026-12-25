@@ -16,9 +16,12 @@ test('attachments, comments, dependencies, and history on items and tasks', asyn
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
     'base64',
   );
-  await page
-    .getByLabel('Add attachment')
-    .setInputFiles({ name: 'arena.png', mimeType: 'image/png', buffer: png });
+  // setInputFiles can upload even when the disclosure is closed. Use the visible picker.
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByLabel('Add attachment').click(),
+  ]);
+  await picker.setFiles({ name: 'arena.png', mimeType: 'image/png', buffer: png });
   await expect(page.getByTestId('attachment')).toContainText('arena.png');
   await expect(page.getByTestId('attachment')).toContainText('cover');
   await expect(page.getByRole('button', { name: 'Remove cover' })).toBeVisible();
