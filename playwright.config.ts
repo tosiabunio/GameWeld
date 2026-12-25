@@ -8,12 +8,30 @@ const port = 3100;
 const databaseUrl =
   process.env.TEST_DATABASE_URL ?? 'postgres://gameweld:gameweld@localhost:5433/gameweld_test';
 
+const secondDatabase = process.env.WEBKIT_TEST_DATABASE_URL;
+if (secondDatabase && new URL(secondDatabase).pathname === new URL(databaseUrl).pathname) {
+  throw new Error('WebKit needs two distinct disposable databases');
+}
+
+// Balance by measured duration. Specs with direct database or port dependencies stay on 3100.
+const secondarySpecs = [
+  'backlog',
+  'breakdown',
+  'labels-dates',
+  'local-drafts',
+  'project-edits',
+  'requests',
+  'rich-text',
+  'workboard',
+].map((name) => `**/${name}.spec.ts`);
+
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: false,
-  workers: 1,
+  workers: secondDatabase ? 2 : 1,
   reporter: process.env.CI
     ? [
+        ['list'],
         ['github'],
         ['html', { open: 'never', outputFolder: 'playwright-report/e2e' }],
         ...stabilityReport,
@@ -25,12 +43,32 @@ export default defineConfig({
     reducedMotion: 'reduce',
     trace: 'retain-on-failure',
   },
-  projects: browsers.map((browserName) => ({
-    name: browserName,
-    outputDir: `test-results/e2e/${browserName}`,
-    use: { browserName },
-  })),
-  webServer: {
+  projects: browsers.flatMap((browserName) => {
+    const project = {
+      name: browserName,
+      outputDir: `test-results/e2e/${browserName}`,
+      workers: 1,
+      use: { browserName },
+    };
+    if (browserName !== 'webkit' || !secondDatabase) return [project];
+
+    // Keep --project=webkit and a single report. New specs default to the primary API.
+    return [
+      { ...project, testIgnore: secondarySpecs },
+      {
+        ...project,
+        testMatch: secondarySpecs,
+        use: { browserName, baseURL: 'http://localhost:3101' },
+      },
+    ];
+  }),
+  webServer: secondDatabase
+    ? [api(port, databaseUrl), api(3101, secondDatabase, 'attachments-webkit')]
+    : api(port, databaseUrl),
+});
+
+function api(port: number, databaseUrl: string, attachments = 'attachments') {
+  return {
     cwd: import.meta.dirname,
     command: 'npm run start -w apps/api',
     url: `http://localhost:${port}/api/health`,
@@ -46,7 +84,7 @@ export default defineConfig({
       PORT: String(port),
       // The API starts with apps/api as its working directory, so paths must be absolute.
       WEB_DIST: path.resolve(import.meta.dirname, 'apps/web/dist'),
-      ATTACHMENTS_DIR: path.resolve(import.meta.dirname, 'test-results/attachments'),
+      ATTACHMENTS_DIR: path.resolve(import.meta.dirname, 'test-results', attachments),
     },
-  },
-});
+  };
+}

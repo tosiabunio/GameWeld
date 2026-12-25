@@ -102,6 +102,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Create a second disposable database for WebKit
+        if: matrix.browser == 'webkit'
+        run: |
+          node --input-type=module <<'JS'
+          import pg from 'pg';
+          const client = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+          await client.connect();
+          await client.query('CREATE DATABASE gameweld_webkit_test');
+          await client.end();
+          JS
+          echo "WEBKIT_TEST_DATABASE_URL=postgres://gameweld:gameweld@postgres:5432/gameweld_webkit_test" >> "$GITHUB_ENV"
       - run: npm run test:e2e -- --project=${{ matrix.browser }}
         shell: bash scripts/browser-step.sh {0}
         # Firefox requires HOME to belong to the browser user. Actions mounts /github/home as pwuser.

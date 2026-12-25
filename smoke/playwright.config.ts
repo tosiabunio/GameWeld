@@ -6,6 +6,8 @@ import { browsers } from '../playwright.config.ts';
 export default defineConfig({
   testDir: '.',
   timeout: 150_000,
+  // Each scenario has its own cookies, local storage and offline state. Demo writes are blocked.
+  fullyParallel: true,
   workers: 3,
   outputDir: path.resolve('test-results/smoke'),
   reporter: [

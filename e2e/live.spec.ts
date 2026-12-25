@@ -43,12 +43,21 @@ test('what one member does shows up for another without a reload', async ({ brow
     const watching = await developer.evaluate(() => performance.timeOrigin);
 
     // A card the Director adds appears on the Developer's board.
-    await director
-      .getByRole('region', { name: 'To Do · Code' })
-      .getByRole('button', { name: 'New Code task' })
-      .click();
+    // The Director's form loads extra parent choices as it opens. Wait for the
+    // resulting form before typing in the background tab.
+    const [parents] = await Promise.all([
+      director.waitForResponse('**/api/projects/*/backlog'),
+      director
+        .getByRole('region', { name: 'To Do · Code' })
+        .getByRole('button', { name: 'New Code task' })
+        .click(),
+    ]);
+    expect(parents.ok()).toBe(true);
+    await parents.body();
     const form = director.getByRole('form', { name: 'New Code task' });
+    await expect(form.getByLabel('Parent backlog item')).toHaveValue(/.+/);
     await form.getByLabel('Title').fill('Phase two');
+    await expect(form.getByLabel('Title')).toHaveValue('Phase two');
     await form.getByRole('button', { name: 'Add to board' }).click();
     await expect(theirCards).toHaveText([/Phase one/, /Phase two/]);
 

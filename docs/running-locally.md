@@ -33,6 +33,16 @@ Run `make up` again after any code change to see it live. Data you entered by ha
 
 `make test` installs Chromium, Firefox and WebKit, builds the app and runs unit and integration tests followed by the same end-to-end scenarios in each browser. These scenarios edit the demo project. The `npm run test:e2e` command starts a fresh API on port 3100 for each browser and resets the test database between runs. Only point `TEST_DATABASE_URL` at a disposable database.
 
+WebKit runs serially by default on a developer machine. To reproduce CI's two parallel groups,
+build the app and start `db-test` as shown below. Then run these commands before removing the
+container. Create the second database once per fresh container. **Both databases are reset.**
+
+```sh
+docker compose --profile test exec -T db-test createdb -U gameweld gameweld_webkit_test
+WEBKIT_TEST_DATABASE_URL=postgres://gameweld:gameweld@localhost:5433/gameweld_webkit_test \
+  npm run test:e2e -- --project=webkit
+```
+
 To run a single scenario file in Firefox from a fresh checkout, use the following commands.
 
 ```sh
