@@ -101,11 +101,14 @@ test('Workboard header after dismissing a scope confirmation', async ({ page }) 
   await page.evaluate(() => document.fonts.ready);
   const initial = await header.boundingBox();
   await trigger.click();
+  await fits(scope);
+  await snapshot(page, 'scope');
   await remove.click();
   const confirmation = page.locator('.scope-remove-dialog[open]');
   await expect(confirmation).toBeVisible();
   await fits(confirmation);
   await expect(confirmation).toBeInViewport({ ratio: 1 });
+  await snapshot(page, 'remove-scope');
   await expect.poll(() => header.boundingBox()).toEqual(initial);
   await page.keyboard.press('Escape');
   await expect(confirmation).toBeHidden();
@@ -170,6 +173,7 @@ test('task labels, colour palettes and a long move destination', async ({ page }
   await fits(calendar);
   await fits(calendar.locator('.date-grid'));
   await expect(calendar).toBeInViewport({ ratio: 1 });
+  await snapshot(page, 'calendar');
   await page.keyboard.press('Escape');
   await expect(calendar).toBeHidden();
   const move = dialog.locator('.launch-move');
@@ -184,6 +188,7 @@ test('task labels, colour palettes and a long move destination', async ({ page }
   await fits(panel);
   await fits(target.locator('..'));
   await expect(panel).toBeInViewport({ ratio: 1 });
+  await snapshot(page, 'move');
 });
 
 test.describe('administration', () => {

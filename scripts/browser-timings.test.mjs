@@ -335,14 +335,15 @@ test('history follows the original workflow and excludes newer runs and later re
 });
 
 test('a history API failure keeps current durations and the existing timeout warnings', async () => {
+  const warningSeconds = limits.visual * 60 * 0.8;
   const { jobs, ...prior } = await timingRuns(runEnv, (path) => {
-    if (path.includes('/attempts/2/')) return [{ jobs: [job('visual', 'webkit', 720)] }];
+    if (path.includes('/attempts/2/')) return [{ jobs: [job('visual', 'webkit', warningSeconds)] }];
     throw new Error('API unavailable');
   });
   const { summary, warnings } = browserTimings(jobs, limits, prior);
   assert.match(summary, /Some historical data could not be retrieved/);
   assert.match(summary, /No main runs available for trends/);
-  assert.match(summary, /12m 00s .*80%/);
+  assert.match(summary, /Visual .*WebKit .*80%/);
   assert.equal(warnings.length, 1);
 });
 

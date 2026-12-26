@@ -65,16 +65,21 @@ The phone scenario uses Chromium's native touch input. In Firefox and WebKit it 
 
 Run `make visual` to compare screenshots in Chromium, Firefox and WebKit. Docker builds the app from the working tree and starts a temporary database with sample data. The first run downloads the same Linux AMD64 Playwright image that CI uses. No local database or sign-in is needed. The WebKit tests use Playwright's Linux build of the engine. They do not run Safari on Apple devices.
 
-Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 850** in English and Polish, each in light and dark mode. Each engine has 16 combinations with 21 reference images each. The full suite runs 768 tests and compares 1,008 images. Each browser uses its own references so differences in native controls and text rendering are expected.
+Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 850** in English and Polish, each in light and dark mode. Each engine has 16 combinations with 60 reference images each. One full run across all three engines executes 1,392 tests and compares 2,880 images. Each browser uses its own references so differences in native controls and text rendering are expected.
 
 Import `test` from `visual/helpers.ts` for every visual scenario. The shared fixture fixes the browser clock at noon UTC on 15 January 2026. The task and label picker scenarios check that the empty date control is visible before comparing screenshots. The checklist scenario also checks the add and edit forms and the removal confirmation without changing the shared project.
 
-| Area | Screenshots |
-|---|---|
-| Public pages | Sign-in, changelog and the opening section of the method |
-| Account and projects | Project list, new project form, profile, notifications and quick open results |
-| Planning and tasks | Backlog, Breakdown before and after selecting an item, task details, label picker, empty and populated My tasks, Workboard and overview |
-| Management | Project settings, Trello import, administration and the people table |
+The first six groups cover the 57 states reviewed on gameweld.eu for 1.0.162. CI uses a local demo project and never needs production credentials.
+
+| Area | Images | States |
+|---|---:|---|
+| Public pages | 4 | Sign-in, changelog before and after switching language, method |
+| Account and projects | 10 | Projects, new project, profile, notifications, quick open, empty and populated My tasks, personal card menu, overview, settings |
+| Backlog | 6 | Lanes, add to scope, item menu, new item, filters, display options |
+| Breakdown | 13 | Navigation, selected item, task menu, new task, archive confirmation, dependencies, links, attachments, new comment, remove attachment, edit and delete comment, task category |
+| Workboard | 11 | Board, scope, board menu, archive confirmation, remove from scope, column and card menus, new card, history, requests, language switch |
+| Task | 13 | Details, assignee, labels, calendar, blocking, move, delete confirmation, comment, editor, links, attachments, checklist draft, unsaved changes |
+| Additional coverage | 3 | Trello import, administration and the people table |
 
 The tests also check for clipped text, page overflow, unreachable columns and menus that move as content loads. The sign-in test verifies the real version before showing a fixed number for the screenshot. The rest of the site keeps the button's space but hides the number during capture. The public tests use a sample Google sign-in option, reset time and bilingual release notes. The populated My tasks view uses the demo Workboard cards in a browser-local response so the shared project stays unchanged.
 

@@ -10060,6 +10060,9 @@ html.modal-open {
   grid-column: 1/-1;
   min-width: 0;
 }
+.task-copy > .prompt button {
+  flex-shrink: 0;
+}
 .task-copy .form {
   max-width: none;
 }

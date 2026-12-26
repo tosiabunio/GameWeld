@@ -86,6 +86,17 @@ test.describe('public pages', () => {
     await fits(dialog);
     await fits(dialog.locator('.changelog-body'));
     await snapshot(page, 'changelog');
+
+    const next = locale === 'pl-PL' ? 'en' : 'pl';
+    await dialog.locator(`button[lang="${next}"]`).click();
+    await expect(dialog).toHaveAttribute('lang', next);
+    await expect(dialog.locator('h3')).toHaveText(
+      next === 'pl'
+        ? [releases[0].title, releases[1].translations.pl.title]
+        : [releases[0].translations.en.title, releases[1].title],
+    );
+    await expect(dialog.locator('.rich-text li')).toHaveCount(2);
+    await snapshot(page, 'changelog-switched');
   });
 
   test('method article', async ({ page, locale }) => {
@@ -263,6 +274,9 @@ test('My tasks before and after assignment', async ({ page }) => {
   await expect(cards).toHaveCount(3);
   for (const card of await cards.all()) await fits(card);
   await snapshot(page, 'my-tasks', { fullPage: true });
+  await cards.first().locator('button:has(+ .personal-menu)').click();
+  await fits(page.locator('.personal-menu:popover-open'));
+  await snapshot(page, 'personal-actions');
 });
 
 test('project settings and members', async ({ page }) => {
