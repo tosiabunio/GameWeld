@@ -23,7 +23,10 @@ jobs:
         with:
           # Keep the merge history and push credentials, but skip historical screenshot blobs.
           fetch-depth: 0
-          sparse-checkout: scripts
+          # changelog-terminology imports the Polish UI dictionary.
+          sparse-checkout: |
+            scripts
+            apps/web/src/i18n/pl
       - uses: actions/setup-node@v7
         with:
           node-version: 22
