@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import history from '../changelog.json' with { type: 'json' };
 import { latestPullRequest } from './changelog.ts';
-import { openSignIn, version } from './sign-in.ts';
+import { checkRelease, version } from './sign-in.ts';
 
 test(`gameweld.eu shows ${version} and the latest PR in English and Polish`, async ({ page }) => {
   expect(`v${history[0]?.version}`).toBe(version);
@@ -35,10 +35,7 @@ test(`gameweld.eu shows ${version} and the latest PR in English and Polish`, asy
     await expect(description).toHaveText(latest[lang].body, { useInnerText: true });
   }
 
-  // Dokploy can still serve the previous build while the new container starts.
-  // Navigate again on each attempt so an old document can never satisfy a new release.
-  await expect(async () => {
-    const button = await openSignIn(page);
+  await checkRelease(page, [3_000, 5_000, 10_000], async (button) => {
     await test.step(`Open PR #${latest.pr} in English from the version button`, async () => {
       await button.click();
       await checkNotes('en');
@@ -51,5 +48,5 @@ test(`gameweld.eu shows ${version} and the latest PR in English and Polish`, asy
         original.evaluate((element) => element.isConnected && element.matches('dialog[open]')),
       ).resolves.toBe(true);
     });
-  }).toPass({ timeout: 120_000, intervals: [3_000, 5_000, 10_000] });
+  });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openSignIn, signOut, version } from './sign-in.ts';
+import { checkRelease, signOut, version } from './sign-in.ts';
 
 // Network traces of the signed-in flow would contain session cookies.
 test.use({ trace: 'off' });
@@ -24,8 +24,7 @@ async function withDemo(
     .getByRole('link', { name: 'Demo project', exact: true });
 
   // The daily demo reset can temporarily refuse sign-ins and replace the project IDs.
-  await expect(async () => {
-    await openSignIn(page);
+  await checkRelease(page, [10_000, 20_000, 45_000], async () => {
     try {
       await test.step(`Sign in as ${name}`, async () => {
         const [login] = await Promise.all([
@@ -47,7 +46,7 @@ async function withDemo(
       await page.context().setOffline(false);
       await signOut(page);
     }
-  }).toPass({ timeout: 120_000, intervals: [10_000, 20_000, 45_000] });
+  });
   expect(writes).toEqual([]);
 }
 

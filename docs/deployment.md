@@ -440,9 +440,17 @@ network access and sign out through the API after each attempt, even if a check 
 If a rate limit or demo reset interrupts sign-out, the test retries it once after the
 server's requested delay of up to 60 seconds.
 
-Dokploy may briefly serve the previous image and the daily demo reset can interrupt a session.
-Each scenario retries for up to two minutes. Each demo attempt starts at the sign-in page and
-reads the project link again because a reset changes the project ID.
+Dokploy may briefly serve the previous image. Once the version button is visible, the test
+reads the built-in version immediately. A mismatch requires a new document. The test reopens
+the sign-in page after 1, 2, 2 and 3 seconds, then every 5 seconds until it sees the release
+and the sign-in options. It uses that same page for the first scenario attempt.
+
+Readiness and scenario retries share a two-minute budget. A demo interruption still uses
+the longer 10, 20 and 45 second retry intervals. Each retry starts at the sign-in page,
+rechecks the version and reads the project link again because a reset changes the project ID.
+Look for `[smoke]` in the Actions log to separate time spent waiting for the release from
+scenario retries and sign-out throttling. The smoke jobs use a sparse checkout of `smoke`,
+`scripts` and the root files so they can skip the visual reference images.
 
 If a browser still fails, the workflow fails and the other browsers finish. Download its artifact,
 such as `smoke-report-webkit`, within seven days to inspect the HTML report and screenshot.
