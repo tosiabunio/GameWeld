@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.162",
+    "sha": "c036edc5689e4bb8ad19b66f44641e39e69e5b49",
+    "mergedAt": "2026-12-26T20:21:25Z",
+    "pr": 52,
+    "title": "Odświeżony wygląd GameWeld na komputerze i telefonie",
+    "body": "Karty zadań są czytelniejsze, a kolorowe paski ułatwiają rozpoznanie priorytetów w Backlogu. Odświeżyliśmy również widok podziału pracy, listę zadań, przegląd projektu i ustawienia.\n\nFormularze, menu i okna potwierdzeń mają teraz spójny wygląd. Podczas edycji listy kontrolnej łatwiej poprawisz długi tekst, a przed zamknięciem zadania zobaczysz ostrzeżenie o niezapisanych zmianach.",
+    "translations": {
+      "en": {
+        "title": "Refreshed appearance of GameWeld on computer and phone",
+        "body": "Task cards are clearer, and colored bars make it easier to recognize priorities in the Backlog. We also refreshed the work division view, task list, design overview, and settings.\n\nForms, menus and confirmation windows now have a consistent appearance. When editing the checklist, you will improve the long text more easily, and before closing the task, you will see a warning about unsaved changes."
+      }
+    }
+  },
+  {
     "version": "1.0.161",
     "sha": "22939076b3466fa324e95927c72272beed2bb715",
     "mergedAt": "2026-12-26T00:00:51Z",
