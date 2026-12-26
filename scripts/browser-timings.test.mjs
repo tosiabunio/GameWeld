@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { URL } from 'node:url';
 import { parse } from 'yaml';
-import { timingRuns } from './browser-history.mjs';
-import { browserTimings } from './browser-timings.mjs';
+import { scenarioCount, timingRuns } from './browser-history.mjs';
+import { browserTimings, loadScenarioCounts } from './browser-timings.mjs';
 import { trendHtml } from './browser-trends.mjs';
 
 function workflow(name) {
@@ -38,6 +38,7 @@ function job(suite, browser, elapsed) {
   const name = (step.name ?? `Run ${step.run}`).replace('${{ matrix.browser }}', browser);
   return {
     name: `${suite === 'smoke' ? 'deploy / ' : ''}${suite} (${browser})`,
+    scenarios: { e2e: 115, visual: 256, smoke: 4 }[suite],
     html_url: 'https://github.com/tosiabunio/GameWeld/actions/runs/1/job/2',
     conclusion: 'success',
     ...interval(0, elapsed),
@@ -174,6 +175,110 @@ test('short smoke steps have a 10s floor and use both middle values for even sam
   assert.deepEqual(warnings, []);
   const odd = baseline(...[5, 7, 6].map((n) => [smokeJob(n)]));
   assert.match(browserTimings([smokeJob(16)], limits, odd).warnings[0], /Smoke \/ Firefox/);
+});
+
+test('Playwright counts come from a complete run, independent of workers and GitHub notices', () => {
+  const timestamp = '2026-12-25T23:42:45.9048415Z ';
+  for (const [count, workers, duration] of [
+    [1, 1, '503ms'],
+    [4, 3, '20.8s'],
+    [115, 2, '2.3m'],
+    [256, 2, '3.7m'],
+  ]) {
+    const start = `Running ${count} test${count === 1 ? '' : 's'} using ${workers} worker${workers === 1 ? '' : 's'}`;
+    const done = `${count} passed (${duration})`;
+    const log = [start, '  ✓ 1 [webkit] example', `  \x1b[32m${done}\x1b[0m`, '##[notice]  ' + done]
+      .map((line) => timestamp + line)
+      .join('\r\n');
+    assert.equal(scenarioCount(log), count);
+    for (const invalid of [
+      start,
+      done,
+      log + '\n' + log,
+      done + '\n' + start,
+      log + '\n' + done,
+      start + '\n0 passed (3s)',
+    ]) {
+      assert.equal(scenarioCount(invalid), null);
+    }
+  }
+  assert.equal(scenarioCount('Running 4 tests using 3 workers\n1 skipped\n3 passed (4s)'), null);
+});
+
+test('the 1.0.160 smoke report keeps all trend points without comparing two, three and four tests', () => {
+  const matrix = (scenarios, times) =>
+    ['chromium', 'firefox', 'webkit'].map((browser, i) => ({
+      ...timed('smoke', browser, times[i], times[i] + 30),
+      scenarios,
+    }));
+  const prior = baseline(
+    matrix(4, [26, 31, 32]),
+    matrix(3, [12, 15, 19]),
+    matrix(2, [6, 8, 10]),
+    matrix(2, [5, 9, 8]),
+    matrix(2, [8, 7, 10]),
+  );
+  const { summary, warnings, trends } = browserTimings(matrix(4, [24, 19, 21]), limits, prior);
+  assert.deepEqual(warnings, []);
+  assert.equal(summary.match(/Excluded 4 with different counts · Need 3 matching runs/g).length, 3);
+  assert.match(summary, /Smoke \| WebKit \| 1 \| — \| — \| — \| —/);
+  assert.match(summary, /Smoke \| WebKit .*21s .*\| 4 \|/);
+  assert.deepEqual(
+    trends.suites[2].series[2].samples.map((s) => s.test),
+    [10, 8, 10, 19, 32],
+  );
+});
+
+test('both medians use only matching counts and real slowdowns still warn in every suite', () => {
+  for (const suite of Object.keys(limits)) {
+    const row = (scenarios, step) => ({ ...timed(suite, 'webkit', step, step + 30), scenarios });
+    const prior = baseline([row(3, 5)], [row(4, 100)], [row(5, 450)], [row(4, 90)], [row(4, 110)]);
+    const result = browserTimings([row(4, 140)], limits, prior);
+    assert.equal(result.warnings.length, 1);
+    assert.match(
+      result.warnings[0],
+      /3 main runs .*test step .*1m 40s median.*full job .*2m 10s median/,
+    );
+    assert.match(result.summary, /Excluded 2 with different counts/);
+    const smaller = browserTimings([row(2, 250)], limits, prior);
+    assert.deepEqual(smaller.warnings, []);
+  }
+});
+
+test('only comparable primary jobs need logs and one missing log does not block the rest', async () => {
+  const row = (id, seconds = 100) => ({ ...timed('e2e', 'webkit', seconds, seconds + 45), id });
+  const jobs = [row(100, 145), { ...row(101), name: 'e2e (webkit) repeat 2' }];
+  const prior = baseline([row(1)], [row(2)], [row(3)], [row(4)], [row(5)], [row(6)]);
+  prior.history[0].jobs.push({ ...timed('smoke', 'webkit', 9, 40), id: 20 });
+  prior.history[1].jobs[0].conclusion = 'failure';
+  const calls = [];
+  await loadScenarioCounts({ jobs, ...prior }, async (id) => {
+    calls.push(id);
+    if (id === 3) throw new Error('Log expired');
+    return 115;
+  });
+  assert.deepEqual(
+    calls.toSorted((a, b) => a - b),
+    [1, 3, 4, 5, 100],
+  );
+  const { summary, warnings } = browserTimings(jobs, limits, prior);
+  assert.match(summary, /E2E \| WebKit \| 3 .*Excluded 1 with unknown counts/);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /WebKit .*3 main runs/);
+});
+
+test('unknown counts never match one another or suppress the independent timeout warning', () => {
+  const row = (scenarios, step) => ({ ...timed('e2e', 'webkit', step, step + 30), scenarios });
+  const prior = baseline(...[undefined, null, 0, -1, 2.5].map((n) => [row(n, 30)]));
+  for (const count of [undefined, 115]) {
+    const result = browserTimings([row(count, 930)], limits, prior);
+    assert.equal(result.warnings.length, 1);
+    assert.match(result.warnings[0], /80%/);
+    assert.match(
+      result.summary,
+      count ? /Excluded 5 with unknown counts/ : /Current count unavailable/,
+    );
+  }
 });
 
 test('failed, skipped, missing and invalid samples do not generate misleading comparisons', () => {

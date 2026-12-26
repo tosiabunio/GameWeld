@@ -1,9 +1,42 @@
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { promisify, stripVTControlCharacters } from 'node:util';
 
 const exec = promisify(execFile);
 export const trendSize = 20;
 const batchSize = 4;
+
+// Use the Playwright invocation in the specific job attempt, including old releases.
+// Neither the number of workers nor extra stability jobs are additional scenarios.
+export function scenarioCount(log) {
+  let scheduled = null;
+  let passed = null;
+  for (const raw of stripVTControlCharacters(log).split('\n')) {
+    const line = raw.trim().replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z\s+/, '');
+    const start = /^Running (\d+) tests? using \d+ workers?$/.exec(line);
+    if (start) {
+      if (scheduled !== null) return null;
+      scheduled = Number(start[1]);
+      if (!Number.isSafeInteger(scheduled) || scheduled < 1) return null;
+    }
+    // A partial log or a run with skipped tests cannot establish the same workload.
+    const end = /^(\d+) passed \(\d+(?:\.\d+)?(?:ms|s|m|h)\)$/.exec(line);
+    if (end) {
+      if (passed !== null || Number(end[1]) !== scheduled) return null;
+      passed = scheduled;
+    }
+  }
+  return passed;
+}
+
+export async function jobScenarioCount(repository, jobId) {
+  const path = `repos/${repository}/actions/jobs/${jobId}/logs`;
+  // Keep raw logs out of the report and out of the timing job's console.
+  const { stdout } = await exec('gh', ['api', '--allow-escape-sequences', path], {
+    timeout: 8000,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  return scenarioCount(stdout);
+}
 
 export async function github(path, paginate = false) {
   const args = paginate ? ['--paginate', '--slurp'] : [];

@@ -352,10 +352,17 @@ and releases. It links to up to five successful pushes to `main` from the same w
 before the current run started. Rerunning an old pull request keeps that original cutoff.
 Each reference run contributes at most one sample from its latest successful attempt.
 
-For each suite and browser, the table shows how the current test step and full job compare
-with their respective medians. A positive change means the run took longer. Both the job
-and its test step must have succeeded with valid timings. Each row needs at least three
-samples. Missing history leaves the current durations and timeout warnings available.
+For each suite and browser, both medians use only runs with the **same scenario count**
+as the current job. The report reads the Playwright start and pass counts from the job log.
+They must agree. Each scenario counts once, regardless of parallel workers or separate
+stability runs. Missing or ambiguous logs exclude that measurement from comparisons.
+
+The **Scenarios** column shows the current count. **Samples** counts matching successful jobs
+with valid step and job times. **Notes** explains exclusions. Each comparison needs at least
+three matching samples among the last five runs. For example, after expanding smoke from
+three scenarios to four, the fourth successful run with four scenarios can be compared
+with the first three. Until then, durations, trend charts and timeout warnings remain available.
+A positive change means the run took longer.
 
 The final report warns when either duration increases by **at least 30% and 30 seconds**.
 For the short smoke test step the thresholds are **30% and 10 seconds**. The full smoke
