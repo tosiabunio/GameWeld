@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.163",
+    "sha": "a24b0f382c64b4d6a1a173d3f5baf67b14e78cff",
+    "mergedAt": "2026-12-26T21:25:33Z",
+    "pr": 53,
+    "title": "Rozszerzone testy wyglądu aplikacji i poprawka edytora zadania na małych ekranach",
+    "body": "Na małych ekranach przycisk „Ukryj” w edytorze zadania mieści się teraz w jednym wierszu. Rozszerzyliśmy też automatyczne testy wyglądu aplikacji, żeby wcześniej wykrywać problemy z układem kart, formularzy i menu w obu językach i motywach.",
+    "translations": {
+      "en": {
+        "title": "Extended application appearance tests and task editor fix on small screens",
+        "body": "On small screens, the “Dismiss” button in the task editor now fits in one row. We have also expanded automatic tests of the appearance of the application to detect problems with the layout of cards, forms and menus in both languages and themes."
+      }
+    }
+  },
+  {
     "version": "1.0.162",
     "sha": "c036edc5689e4bb8ad19b66f44641e39e69e5b49",
     "mergedAt": "2026-12-26T20:21:25Z",
