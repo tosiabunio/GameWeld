@@ -284,6 +284,17 @@ Rerunning the same workflow reuses the recorded snapshot, including its translat
 
 The CI workflow in `.github/workflows/ci.yml` builds and tests each release before deployment.
 
+CI uses sparse checkout to avoid transferring unrelated screenshot files. The `checks`,
+`e2e` and `image` jobs omit only `visual/baselines/`. Each `visual` job fetches the
+reference images for its own engine. Chromium uses the viewport directories directly
+under `visual/baselines/`, while Firefox and WebKit have named subdirectories.
+When changing snapshot paths, update the checkout patterns alongside
+`visual/playwright.config.ts` and run `node --test scripts/checkout.test.mjs`.
+
+The version and reporting jobs check out root files and `scripts/`. Versioning still
+fetches full commit history so it can find every merge since the last version bump.
+The reports use artifacts from the browser jobs and need no local reference images.
+
 1. `image` builds the Docker image for every change. On `main` it pushes
    `ghcr.io/tosiabunio/gameweld:sha-<commit>` using the commit selected by `version`.
 2. `e2e` runs the same functional scenarios in Chromium, Firefox and WebKit. Each job has its own
