@@ -291,8 +291,9 @@ under `visual/baselines/`, while Firefox and WebKit have named subdirectories.
 When changing snapshot paths, update the checkout patterns alongside
 `visual/playwright.config.ts` and run `node --test scripts/checkout.test.mjs`.
 
-The version and reporting jobs check out root files and `scripts/`. Versioning still
-fetches full commit history so it can find every merge since the last version bump.
+The version and reporting jobs check out root files and `scripts/`. Versioning also
+includes the Polish UI dictionary in `apps/web/src/i18n/pl/` for changelog translation
+and fetches full commit history to find every merge since the last version bump.
 The reports use artifacts from the browser jobs and need no local reference images.
 
 1. `image` builds the Docker image for every change. On `main` it pushes
