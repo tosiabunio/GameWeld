@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.164",
+    "sha": "ed47aaf0ff254e258a2e11337ca6eba5611f7af5",
+    "mergedAt": "2026-12-26T22:19:37Z",
+    "pr": 54,
+    "title": "Szybsza weryfikacja aplikacji po wdrożeniu",
+    "body": "Po wdrożeniu nowej wersji szybciej sprawdzamy, czy aplikacja jest gotowa do pracy. Nadal testujemy logowanie, historię zmian i odzyskiwanie szkiców w Chromium, Firefoksie i WebKit.",
+    "translations": {
+      "en": {
+        "title": "Faster verification of the application after implementation",
+        "body": "After implementing the new version, we check faster whether the application is ready to work. We continue to test login, changelog and draft recovery in Chromium, Firefox and WebKit."
+      }
+    }
+  },
+  {
     "version": "1.0.163",
     "sha": "a24b0f382c64b4d6a1a173d3f5baf67b14e78cff",
     "mergedAt": "2026-12-26T21:25:33Z",
