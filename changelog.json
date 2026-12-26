@@ -1,11 +1,31 @@
 [
   {
+    "version": "1.0.166",
+    "sha": "e4f84062e0ae2ff535a2dce99f2ac2c17827fe36",
+    "mergedAt": "2026-12-26T23:28:31Z",
+    "pr": 56,
+    "title": "Przywrócenie tłumaczeń historii zmian",
+    "body": "Przywróciliśmy automatyczne tłumaczenie historii zmian. Opis wersji 1.0.165 jest teraz dostępny również po angielsku.",
+    "translations": {
+      "en": {
+        "title": "Restoration of translations of the changelog",
+        "body": "We have restored the automatic translation of the changelog. The description of the 1.0.165 version is now also available in English."
+      }
+    }
+  },
+  {
     "version": "1.0.165",
     "sha": "cade4a50bb1ee7506355de973cdf810f8d4cd390",
     "mergedAt": "2026-12-26T23:11:02Z",
     "pr": 55,
     "title": "Szybsze przygotowanie testów przed wydaniem aplikacji",
-    "body": "Przyspieszyliśmy przygotowanie automatycznych testów przed wydaniem aplikacji. Każda przeglądarka pobiera teraz tylko potrzebne jej obrazy wzorcowe. Nadal sprawdzamy te same widoki w obu językach i motywach na czterech rozmiarach ekranu."
+    "body": "Przyspieszyliśmy przygotowanie automatycznych testów przed wydaniem aplikacji. Każda przeglądarka pobiera teraz tylko potrzebne jej obrazy wzorcowe. Nadal sprawdzamy te same widoki w obu językach i motywach na czterech rozmiarach ekranu.",
+    "translations": {
+      "en": {
+        "title": "Faster preparation of tests before the release of the application",
+        "body": "We accelerated the preparation of automatic tests before the release of the application. Each browser now downloads only the reference images needed. We continue to check the same views in both languages and themes on four screen sizes."
+      }
+    }
   },
   {
     "version": "1.0.164",
