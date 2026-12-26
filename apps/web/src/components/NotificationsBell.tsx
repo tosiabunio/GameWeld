@@ -2,9 +2,10 @@ import type { Notification, NotificationSummary, WaitingEntry } from '@gameweld/
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api } from '../api.ts';
-import { formatDate, t, tj } from '../i18n/index.ts';
+import { formatDate, t, tj, tp } from '../i18n/index.ts';
 import { subscribeLive } from '../live.ts';
 import { ActionMenu } from './ActionMenu.tsx';
+import { CardIcon } from './CardIcon.tsx';
 import { Avatar } from './Brand.tsx';
 
 /** A fallback for when live updates do not get through: how often the bell looks by itself. */
@@ -76,13 +77,14 @@ export function NotificationsBell() {
 
   const waiting = summary?.waiting ?? [];
   const notifications = summary?.notifications ?? [];
-  const count = waiting.length + (summary?.unread ?? 0);
+  const unread = summary?.unread ?? 0;
+  const count = waiting.length + unread;
   const label =
     count === 0
       ? t('Notifications')
       : t('Notifications: {waiting} waiting for you, {unread} unread', {
           waiting: waiting.length,
-          unread: summary?.unread ?? 0,
+          unread,
         });
 
   return (
@@ -93,20 +95,7 @@ export function NotificationsBell() {
       onOpen={() => void reload()}
       triggerContent={
         <>
-          <svg
-            viewBox="0 0 16 16"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 11V7a4 4 0 0 1 8 0v4l1.25 1.5H2.75z" />
-            <path d="M6.5 14a1.6 1.6 0 0 0 3 0" />
-          </svg>
+          <CardIcon name="bell" size={16} />
           {count > 0 && (
             <span className="icon-count" data-testid="notification-count">
               {count > 99 ? '99+' : count}
@@ -116,9 +105,18 @@ export function NotificationsBell() {
       }
     >
       <div className="notifications" data-testid="notifications">
+        <div className="bell-head">
+          <CardIcon name="bell" size={20} />
+          <h2>{t('Notifications')}</h2>
+          <button type="button" className="quiet dismiss" aria-label={t('Close')} data-close-menu>
+            <CardIcon name="close" size={18} />
+          </button>
+        </div>
         {waiting.length > 0 && (
-          <section aria-labelledby="waiting-heading">
-            <h3 id="waiting-heading">{t('Waiting for you')}</h3>
+          <section className="decisions" aria-labelledby="waiting-heading">
+            <h3 id="waiting-heading">
+              {t('Waiting for you')} <span className="total">{waiting.length}</span>
+            </h3>
             <ul>
               {waiting.map((entry) => (
                 <li key={`${entry.kind}:${entry.task?.id ?? entry.item.id}`}>
@@ -128,22 +126,39 @@ export function NotificationsBell() {
             </ul>
           </section>
         )}
-        <section aria-labelledby="notifications-heading">
-          <div className="row between">
-            <h3 id="notifications-heading">{t('Notifications')}</h3>
-            {(summary?.unread ?? 0) > 0 && (
-              <button type="button" className="link" onClick={() => void markRead()}>
-                {t('Mark all read')}
-              </button>
-            )}
-          </div>
-          {notifications.length === 0 ? (
-            <p className="muted small">
-              {t(
-                'Nothing yet. You will hear when a task is given to you, someone comments on your work, or a decision you asked for is made.',
-              )}
+        {notifications.length === 0 ? (
+          <div className="none">
+            <span className="symbol">
+              <CardIcon name="inbox" size={26} />
+            </span>
+            <strong>{t('No notifications yet')}</strong>
+            <p className="muted">
+              {t('New assignments, comments and decisions about your requests will appear here.')}
             </p>
-          ) : (
+          </div>
+        ) : (
+          <section className="events" aria-labelledby="notifications-heading">
+            <div className="row between">
+              <h3 id="notifications-heading">
+                {t('Activity')}
+                {unread > 0 && (
+                  <span className="total">
+                    {unread} {tp(unread, 'new', 'new')}
+                  </span>
+                )}
+              </h3>
+              {unread > 0 ? (
+                <button type="button" className="link" onClick={() => void markRead()}>
+                  <CardIcon name="read" size={15} />
+                  {t('Mark all read')}
+                </button>
+              ) : (
+                <span className="seen">
+                  <CardIcon name="read" size={15} />
+                  {t('All read')}
+                </span>
+              )}
+            </div>
             <ul>
               {notifications.map((n) => (
                 <li key={n.id} className={n.read ? undefined : 'unread'}>
@@ -151,8 +166,8 @@ export function NotificationsBell() {
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </ActionMenu>
   );
@@ -169,30 +184,50 @@ function sentence(text: string, who: ReactNode, subject: ReactNode): ReactNode {
 
 function WaitingRow({ entry }: { entry: WaitingEntry }) {
   const project = `/projects/${entry.project.id}`;
-  return entry.kind === 'request' ? (
-    <Link to={`${project}/board`} data-close-menu className="notification">
-      <span className="notification-system waiting" aria-hidden="true" />
-      <span className="notification-text">
-        {sentence(
-          '<1>{who}</1> asks to place <2>{task}</2> on the Workboard',
-          entry.requester?.displayName,
-          <strong>{entry.task?.title}</strong>,
-        )}
+  const request = entry.kind === 'request';
+  return (
+    <Link
+      to={request ? `${project}/board` : `${project}/breakdown/${entry.item.id}`}
+      data-close-menu
+      className="notification"
+    >
+      <span className={request ? 'symbol placement' : 'symbol'}>
+        <CardIcon name={request ? 'board' : 'review'} size={18} />
       </span>
-      <span className="notification-meta">
-        {entry.item.title} · {entry.project.name} · {ago(entry.since)}
+      <span className="notification-text">
+        {request
+          ? sentence(
+              '<1>{who}</1> asks to add “<2>{task}</2>” to the Workboard',
+              entry.requester?.displayName,
+              <strong>{entry.task?.title}</strong>,
+            )
+          : sentence(
+              '<2>{item}</2> is ready for review',
+              null,
+              <strong>{entry.item.title}</strong>,
+            )}
+      </span>
+      <NotificationMeta time={entry.since}>
+        {entry.project.name}
+        {request && ` · ${entry.item.title}`}
+      </NotificationMeta>
+      <span className="symbol chev">
+        <CardIcon name="next" size={15} />
       </span>
     </Link>
-  ) : (
-    <Link to={`${project}/breakdown/${entry.item.id}`} data-close-menu className="notification">
-      <span className="notification-system waiting" aria-hidden="true" />
-      <span className="notification-text">
-        {sentence('<2>{item}</2> is ready for review', null, <strong>{entry.item.title}</strong>)}
+  );
+}
+
+function NotificationMeta({ time, children }: { time: string; children: ReactNode }) {
+  return (
+    <span className="notification-meta">
+      <span className="notification-project">
+        <CardIcon name="folder" size={13} />
+        <span>{children}</span>
       </span>
-      <span className="notification-meta">
-        {entry.project.name} · {ago(entry.since)}
-      </span>
-    </Link>
+      <span className="sr-only"> · </span>
+      <time dateTime={time}>{ago(time)}</time>
+    </span>
   );
 }
 
@@ -214,15 +249,18 @@ function NotificationRow({
       : n.item
         ? `${project}/breakdown/${n.item.id}`
         : project;
+  const approved = n.kind === 'request.approved' || n.kind === 'item.accepted';
   const who = n.actor?.displayName ?? 'GameWeld';
   const task = <strong>{n.task?.title ?? t('a task')}</strong>;
   const item = <strong>{n.item?.title ?? t('an item')}</strong>;
   return (
     <Link to={to} data-close-menu className="notification" onClick={onOpen}>
       {n.actor ? (
-        <Avatar name={n.actor.displayName} url={n.actor.avatarUrl} size={22} />
+        <Avatar name={n.actor.displayName} url={n.actor.avatarUrl} size={30} />
       ) : (
-        <span className="notification-system" aria-hidden="true" />
+        <span className={approved ? 'symbol approved' : 'symbol system'}>
+          <CardIcon name={approved ? 'complete' : 'bell'} size={18} />
+        </span>
       )}
       <span className="notification-text">
         {n.kind === 'task.assigned' &&
@@ -236,7 +274,7 @@ function NotificationRow({
         {n.kind === 'mention' &&
           sentence('<1>{who}</1> mentioned you on <2>{subject}</2>', who, n.task ? task : item)}
         {n.kind === 'request.created' &&
-          sentence('<1>{who}</1> asks to place <2>{task}</2> on the Workboard', who, task)}
+          sentence('<1>{who}</1> asks to add “<2>{task}</2>” to the Workboard', who, task)}
         {n.kind === 'request.approved' &&
           sentence('Your request to place <2>{task}</2> was approved', who, task)}
         {n.kind === 'request.rejected' &&
@@ -250,11 +288,12 @@ function NotificationRow({
           <span className="notification-detail">{t('“{detail}”', { detail: n.detail })}</span>
         )}
       </span>
-      <span className="notification-meta">
-        {n.project.name} · {ago(n.createdAt)}
+      <NotificationMeta time={n.createdAt}>
+        {n.project.name}
         {n.via && ` · ${t('via {token}', { token: n.via })}`}
         {!n.read && <span className="sr-only">{` · ${t('unread')}`}</span>}
-      </span>
+      </NotificationMeta>
+      {!n.read && <span className="unread-dot" aria-hidden="true" />}
     </Link>
   );
 }

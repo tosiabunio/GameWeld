@@ -1,3 +1,5 @@
+import { AddScopeDialog } from '../components/AddScopeDialog.tsx';
+import { CardIcon } from '../components/CardIcon.tsx';
 import type { BacklogItem, BacklogLane, ScopeSummary, MoscowCategory } from '@gameweld/domain';
 import {
   BACKLOG_LANES,
@@ -19,7 +21,7 @@ import { DisplayMenu } from '../components/DisplayMenu.tsx';
 import { useDisplayOptions } from '../displayOptions.ts';
 import { acceptedMonth, acceptedMonthKey, recentCount } from '../doneWindow.ts';
 import { LoadError } from '../components/LoadError.tsx';
-import { LocaleContext, t, tj, tp } from '../i18n/index.ts';
+import { LocaleContext, t, tp } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
 import { LANE_PAGE } from '../lanePaging.ts';
 import { useDoneHistory } from '../useDoneHistory.ts';
@@ -27,6 +29,10 @@ import { useProject } from './ProjectPage.tsx';
 
 const isCategory = (lane: string): lane is MoscowCategory =>
   (MOSCOW_CATEGORIES as readonly string[]).includes(lane);
+
+function canAddToScope(item: BacklogItem) {
+  return item.state === 'open' && item.category !== 'wont' && !item.activeBoard;
+}
 
 export function BacklogPage() {
   const { lang } = useContext(LocaleContext);
@@ -45,7 +51,7 @@ export function BacklogPage() {
 
   const canSelectScope = project.permissions['board.select_scope'];
   const [board, setBoard] = useState<ScopeSummary | null>(null);
-  const [activating, setActivating] = useState<string | null>(null);
+  const [activating, setActivating] = useState<{ boardId: string; itemId: string } | null>(null);
   // A dropped picture becomes the item's cover, which only backlog editors may change.
   const canSetCover = project.permissions['backlog.manage'];
   const [uploading, setUploading] = useState<string | null>(null);
@@ -62,6 +68,13 @@ export function BacklogPage() {
       if (request !== latest.current) return;
       setItems(nextItems);
       setBoard(nextBoard);
+      setActivating((current) =>
+        current &&
+        current.boardId === nextBoard?.id &&
+        nextItems.some((item) => item.id === current.itemId && canAddToScope(item))
+          ? current
+          : null,
+      );
       setLoadFailed(false);
     } catch {
       // What is shown stays. With nothing shown yet, the page says so and offers another try.
@@ -165,10 +178,11 @@ export function BacklogPage() {
           ? {
               footer: (
                 <QuickAdd
+                  priority={lane}
                   scope={'new-item:' + project.id + ':' + lane}
                   label={t('Add item to {category}', { category: t(CATEGORY_LABELS[lane]) })}
                   field={t('New item in {category}', { category: t(CATEGORY_LABELS[lane]) })}
-                  placeholder={t('New backlog item')}
+                  placeholder={t('New item')}
                   onAdd={(title) =>
                     run(() => api.createItem(project.id, { title, category: lane }))
                   }
@@ -192,8 +206,12 @@ export function BacklogPage() {
   const failed = loadFailed || doneFailed;
   if (!items || !done) return failed ? retry : <p>{t('Loading…')}</p>;
   const totalItems = items.length + done.total;
+  const selected =
+    activating && board?.id === activating.boardId && canSelectScope
+      ? items.find((item) => item.id === activating.itemId && canAddToScope(item))
+      : null;
   return (
-    <div data-testid="backlog">
+    <div className="backlog" data-testid="backlog">
       {/* One line, so that the lanes get the height: the title, its figures, and the controls. */}
       <header className="section-head">
         <div className="section-head-title">
@@ -236,7 +254,7 @@ export function BacklogPage() {
         onMove={(item, laneId, afterId, beforeId) =>
           move(item, laneId as MoscowCategory, afterId, beforeId)
         }
-        renderCard={(item, { index, count }) => (
+        renderCard={(item) => (
           <>
             {item.coverAttachmentId && (
               <img
@@ -278,147 +296,264 @@ export function BacklogPage() {
                 </svg>
               </Link>
               {canManage && item.state === 'open' && (
-                <ActionMenu label={t('{title} actions', { title: item.title })}>
-                  <button
-                    type="button"
-                    data-close-menu
-                    onClick={() => moveBy(item, -1)}
-                    // Up and down are places among all the lane's cards, not the ones showing.
-                    disabled={filtering || index === 0}
-                    aria-label={t('Move {title} up', { title: item.title })}
-                  >
-                    <span aria-hidden="true">↑</span> {t('Move up')}
-                  </button>
-                  <button
-                    type="button"
-                    data-close-menu
-                    onClick={() => moveBy(item, 1)}
-                    disabled={filtering || index === count - 1}
-                    aria-label={t('Move {title} down', { title: item.title })}
-                  >
-                    <span aria-hidden="true">↓</span> {t('Move down')}
-                  </button>
-                  <label className="menu-field">
-                    {t('Category')}
-                    <select
-                      aria-label={t('Move {title} to category', { title: item.title })}
-                      value={item.category}
-                      onChange={(e) =>
-                        void move(item, e.target.value as MoscowCategory, null, null)
-                      }
-                    >
-                      {MOSCOW_CATEGORIES.map((c) => (
-                        <option key={c} value={c}>
-                          {t(CATEGORY_LABELS[c])}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </ActionMenu>
+                <BacklogItemActions
+                  item={item}
+                  lane={grouped.get(item.category)!}
+                  filtering={filtering}
+                  onShift={(delta) => moveBy(item, delta)}
+                  onCategory={(category) => void move(item, category, null, null)}
+                  detailsPath={`/projects/${project.id}/breakdown/${item.id}`}
+                />
               )}
             </div>
             <div className="card-foot">
               <div className="card-meta">
                 {item.taskCounts.total > 0 ? (
                   <span className="task-progress" title={t('Completed tasks / all tasks')}>
-                    <progress value={item.taskCounts.completed} max={item.taskCounts.total} />
+                    <progress
+                      aria-hidden="true"
+                      value={item.taskCounts.completed}
+                      max={item.taskCounts.total}
+                    />
                     {t('{completed}/{total} tasks', {
                       completed: item.taskCounts.completed,
                       total: item.taskCounts.total,
                     })}
                   </span>
                 ) : (
-                  <span className="muted">{t('No tasks yet')}</span>
+                  <>
+                    <CardIcon name="list" />
+                    {t('No tasks yet')}
+                  </>
                 )}
+              </div>
+              <div className="backlog-status">
                 {item.activeBoard && (
-                  <span className="badge">{t('On {name}', { name: item.activeBoard.name })}</span>
+                  <span className="badge">
+                    <CardIcon name="board" />
+                    {t('On {name}', { name: item.activeBoard.name })}
+                  </span>
                 )}
                 {item.state === 'ready_for_review' && (
-                  <span className="badge">{t('Awaiting acceptance')}</span>
+                  <span className="badge warn">
+                    <CardIcon name="review" />
+                    {t('Awaiting acceptance')}
+                  </span>
                 )}
-                {item.state === 'done' && <span className="badge done">{t('Accepted')}</span>}
+                {item.state === 'done' && (
+                  <span className="badge done">
+                    <CardIcon name="done" />
+                    {t('Accepted')}
+                  </span>
+                )}
                 {uploading === item.id && <span role="status">{t('Uploading…')}</span>}
                 {item.state !== 'open' && (
                   <span className="muted">{t(CATEGORY_LABELS[item.category])}</span>
                 )}
-              </div>
-              {/* The way onto the Workboard. With several boards this button opens a choice of board. */}
-              {canSelectScope &&
-                board &&
-                item.state === 'open' &&
-                item.category !== 'wont' &&
-                !item.activeBoard &&
-                activating !== item.id && (
-                  <button
-                    type="button"
-                    className={`to-board${board.nextEligible?.id === item.id ? ' next' : ''}`}
-                    disabled={board.counts.scopeItems >= board.scopeLimit}
-                    title={
-                      board.counts.scopeItems >= board.scopeLimit
-                        ? t('Scope limit reached ({count}/{limit})', {
-                            count: board.counts.scopeItems,
-                            limit: board.scopeLimit,
-                          })
-                        : board.nextEligible?.id === item.id
-                          ? t('Add to {board} · next in priority', { board: board.name })
-                          : board.nextEligible
-                            ? t('Add to {board} · “{title}” is next in priority', {
-                                board: board.name,
-                                title: board.nextEligible.title,
-                              })
-                            : t('Add to {board}', { board: board.name })
-                    }
-                    onClick={() => setActivating(item.id)}
-                    aria-label={t('Add {title} to Workboard', { title: item.title })}
-                  >
-                    <svg
-                      viewBox="0 0 16 16"
-                      width="16"
-                      height="16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
+                {canSelectScope && board && canAddToScope(item) && (
+                  <>
+                    {board.nextEligible?.id === item.id && (
+                      <span className="next-item">{t('Next')}</span>
+                    )}
+                    <button
+                      type="button"
+                      className={`to-board${board.nextEligible?.id === item.id ? ' next' : ''}`}
+                      aria-haspopup="dialog"
+                      title={
+                        board.counts.scopeItems >= board.scopeLimit
+                          ? t('Scope limit reached ({count}/{limit})', {
+                              count: board.counts.scopeItems,
+                              limit: board.scopeLimit,
+                            })
+                          : board.nextEligible?.id === item.id
+                            ? t('Add to {board} · next in priority', { board: board.name })
+                            : board.nextEligible
+                              ? t('Add to {board} · “{title}” is next in priority', {
+                                  board: board.name,
+                                  title: board.nextEligible.title,
+                                })
+                              : t('Add to {board}', { board: board.name })
+                      }
+                      onClick={() => setActivating({ boardId: board.id, itemId: item.id })}
+                      aria-label={t('Add {title} to Workboard', { title: item.title })}
                     >
-                      <path d="M3 8h10M9 4l4 4-4 4" />
-                    </svg>
-                  </button>
+                      {t('To Workboard')}
+                      <svg
+                        viewBox="0 0 16 16"
+                        width="16"
+                        height="16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M3 8h10M9 4l4 4-4 4" />
+                      </svg>
+                    </button>
+                  </>
                 )}
-            </div>
-            {activating === item.id && board && (
-              <div
-                className="confirm small"
-                role="group"
-                aria-label={t('Activate {title}', { title: item.title })}
-              >
-                <p>
-                  {tj(
-                    'Joins the scope of <1>{board}</1>; its unfinished tasks enter the To Do columns, and tasks added later in the Breakdown join the board too.',
-                    { board: board.name },
-                    { 1: (s) => <strong>{s}</strong> },
-                  )}
-                </p>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() =>
-                    void run(() => api.addToScope(project.id, board.id, item.id)).then(() =>
-                      setActivating(null),
-                    )
-                  }
-                >
-                  {t('Activate')}
-                </button>
-                <button type="button" onClick={() => setActivating(null)}>
-                  {t('Cancel')}
-                </button>
               </div>
-            )}
+            </div>
           </>
         )}
       />
+      {board && selected && (
+        <AddScopeDialog
+          key={selected.id}
+          board={board}
+          item={selected}
+          error={error}
+          onDismiss={() => setActivating(null)}
+          onAdd={() => run(() => api.addToScope(project.id, board.id, selected.id))}
+        />
+      )}
     </div>
+  );
+}
+
+function CategoryStamp({ category }: { category: MoscowCategory }) {
+  return (
+    <span aria-hidden="true" className={`stamp mark-${category}`}>
+      {category.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+function BacklogItemActions({
+  item,
+  lane,
+  filtering,
+  onShift,
+  onCategory,
+  detailsPath,
+}: {
+  item: BacklogItem;
+  lane: readonly BacklogItem[];
+  filtering: boolean;
+  onShift: (delta: -1 | 1) => void;
+  onCategory: (category: MoscowCategory) => void;
+  detailsPath: string;
+}) {
+  const [open, setOpen] = useState(false);
+  // Positions include hidden cards. Only look up the item whose menu is open.
+  const index = open ? lane.findIndex((entry) => entry.id === item.id) : -1;
+  return (
+    <ActionMenu
+      label={t('{title} actions', { title: item.title })}
+      popoverClassName="options-popover board-actions item-menu"
+      onOpen={() => setOpen(true)}
+      onClose={() => setOpen(false)}
+    >
+      {open && index >= 0 && (
+        <>
+          <div className="actions-head">
+            <CategoryStamp category={item.category} />
+            <div className="head-copy">
+              <strong>{t('Item actions')}</strong>
+              <span className="item-name">{item.title}</span>
+            </div>
+            <button
+              type="button"
+              className="quiet dismiss"
+              autoFocus
+              aria-label={t('Close')}
+              data-close-menu
+            >
+              <CardIcon name="close" size={18} />
+            </button>
+          </div>
+          <div className="actions-body">
+            <div className="subhead">
+              {t('Position in category')}
+              <span className="position-number">
+                {t('{position} of {total}', { position: index + 1, total: lane.length })}
+              </span>
+            </div>
+            <div className="item-grid">
+              <button
+                type="button"
+                className="shift"
+                data-close-menu
+                disabled={filtering || index === 0}
+                aria-label={t('Move {title} up', { title: item.title })}
+                onClick={() => onShift(-1)}
+              >
+                <span className="symbol">
+                  <CardIcon name="up" size={16} />
+                </span>
+                {t('Move up')}
+              </button>
+              <button
+                type="button"
+                className="shift"
+                data-close-menu
+                disabled={filtering || index === lane.length - 1}
+                aria-label={t('Move {title} down', { title: item.title })}
+                onClick={() => onShift(1)}
+              >
+                <span className="symbol">
+                  <CardIcon name="arrowDown" size={16} />
+                </span>
+                {t('Move down')}
+              </button>
+            </div>
+            {(filtering || lane.length === 1) && (
+              <div className="reason">
+                <span className="symbol">
+                  <CardIcon name="lock" />
+                </span>
+                <span>
+                  {filtering
+                    ? t('Clear filters and search to reorder items.')
+                    : t('This is the only item in this category.')}
+                </span>
+              </div>
+            )}
+            <div className="subhead category-caption">{t('MoSCoW category')}</div>
+            <div
+              className="item-grid"
+              role="group"
+              aria-label={t('Move {title} to category', { title: item.title })}
+            >
+              {MOSCOW_CATEGORIES.map((category) => {
+                const current = item.category === category;
+                return (
+                  <button
+                    type="button"
+                    key={category}
+                    className="category-option"
+                    data-close-menu
+                    aria-pressed={current}
+                    onClick={() => {
+                      if (!current) onCategory(category);
+                    }}
+                  >
+                    <CategoryStamp category={category} />
+                    <span>{t(CATEGORY_LABELS[category])}</span>
+                    {current && (
+                      <span className="symbol check">
+                        <CardIcon name="done" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="help">
+              {t('Changing the category moves this item to the end of the new list.')}
+            </div>
+          </div>
+          <Link className="go-to-item" to={detailsPath} data-close-menu>
+            <CardIcon name="breakdown" size={17} />
+            {t('Open in the Breakdown')}
+            <span className="symbol next">
+              <CardIcon name="next" size={16} />
+            </span>
+          </Link>
+        </>
+      )}
+    </ActionMenu>
   );
 }

@@ -43,14 +43,18 @@ test('a Developer requests out-of-scope work and a Director approves it', async 
     .getByRole('link', { name: /Flying enemy/ })
     .click();
   await expect(page.getByRole('heading', { name: 'Flying enemy', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add Swoop animation to Workboard' })).toHaveText(
-    'Place as exception',
-  );
+  const actions = page.getByRole('button', { name: 'Swoop animation actions', exact: true });
+  await actions.click();
+  await expect(
+    page.getByRole('button', { name: 'Add Swoop animation to Workboard' }),
+  ).toContainText('Place as exception');
+  await page.keyboard.press('Escape');
   const breakdownUrl = page.url();
 
   // Section 15 "Developer requests work on an inactive item".
   await switchPersona(page, 'developer');
   await page.goto(breakdownUrl);
+  await actions.click();
   await page.getByRole('button', { name: 'Request placement of Swoop animation' }).click();
   await page.getByLabel('Reason').fill('An artist is free this week.');
   await page.getByRole('button', { name: 'Send request' }).click();
@@ -109,12 +113,13 @@ test('a Developer asks for out-of-scope work from the Workboard, for a new task 
   // A Director places outside work directly, so the panel offers them nothing to ask for.
   const panel = page.getByTestId('requests');
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole('button', { name: '+ Request out-of-scope work' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'New request' })).toHaveCount(0);
 
   // A Developer asks for work nobody has written down yet: the task is created with the request.
   await switchPersona(page, 'developer');
   await page.goto(boardUrl);
-  await panel.getByRole('button', { name: '+ Request out-of-scope work' }).click();
+  await expect(panel).toHaveCount(1);
+  await panel.getByRole('button', { name: 'New request' }).click();
   const form = page.getByRole('form', { name: 'Request out-of-scope work' });
   await expect(form.getByRole('button', { name: 'Send request' })).toBeDisabled();
   // Only items outside the scope are offered.
@@ -137,7 +142,7 @@ test('a Developer asks for out-of-scope work from the Workboard, for a new task 
   await expect(page.getByTestId('item-card').filter({ hasText: 'Dive attack' })).toHaveCount(0);
 
   // A task that already waits in the Breakdown is asked for by name.
-  await panel.getByRole('button', { name: '+ Request out-of-scope work' }).click();
+  await panel.getByRole('button', { name: 'New request' }).click();
   await form.getByLabel('Backlog item').selectOption({ label: 'Flying enemy (Must Have)' });
   // Dive attack is already asked for, so it is not offered again.
   await expect(

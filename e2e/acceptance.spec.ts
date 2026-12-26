@@ -34,7 +34,8 @@ test('finish all tasks, accept the item, then reopen it by adding a task', async
   // Reject first, with a visible comment; the item stays Ready for Review.
   // The scope is behind the pill that counts it, which now marks an item waiting for review.
   const scopePill = page.getByRole('button', { name: /items in scope/ });
-  await expect(scopePill).toContainText('ready for review');
+  await expect(scopePill).toHaveAccessibleName(/1 ready for review/);
+  await expect(scopePill.locator('.dot.review')).toBeVisible();
   // The drag sensor can still consume the first click after a drop.
   // Retry only while the menu is closed, never toggle an open menu off.
   await expect

@@ -42,18 +42,38 @@ test('the label picker keeps names readable and all eight colours visible', asyn
   }
   expect.soft(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
-  // Both the new label form and the inline editor use the same palette.
-  await picker.getByRole('button', { name: 'Edit label Performance' }).click();
-  const palettes = picker.getByRole('radiogroup');
-  await expect(palettes).toHaveCount(2);
-  await expect(picker).toBeInViewport({ ratio: 1 });
-  for (const palette of await palettes.all()) {
+  const search = picker.getByRole('searchbox');
+  await search.fill('PERF');
+  await expect(chips).toHaveText(['Performance']);
+  await search.fill('missing');
+  await expect(picker.getByRole('status')).toHaveText('No matching labels');
+  await picker.getByRole('button', { name: 'Clear search' }).click();
+  await expect(chips).toHaveCount(2);
+
+  // The two forms use the same palette, one at a time.
+  for (const name of ['Add label', 'Edit label Performance']) {
+    await picker.getByRole('button', { name, exact: true }).click();
+    const palette = picker.getByRole('radiogroup');
+    await expect(palette).toHaveCount(1);
+    await expect(picker).toBeInViewport({ ratio: 1 });
     const colours = await palette
       .getByRole('radio')
       .evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).backgroundColor));
     expect.soft(new Set(colours).size).toBe(8);
     expect.soft(colours).not.toContain('rgba(0, 0, 0, 0)');
+    await picker.getByRole('textbox').fill('Revised');
+    await palette.getByRole('radio', { name: 'purple' }).click();
+    await expect(picker.locator('.label-preview .label-purple')).toHaveText('Revised');
+    await picker.getByRole('button', { name: 'Cancel' }).click();
   }
+  await picker.getByRole('button', { name: 'Edit label Performance' }).click();
+  await picker.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(picker).toContainText('This action cannot be undone.');
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+  await expect(picker.getByRole('textbox')).toHaveValue('Performance');
+  await picker.getByRole('button', { name: 'Delete', exact: true }).click();
+  await picker.getByRole('button', { name: 'Delete label', exact: true }).click();
+  await expect(chips).toHaveText(['W'.repeat(40)]);
 });
 
 test('a card carries labels, a date, and a blocked flag; the Workboard has an end date', async ({
@@ -64,7 +84,7 @@ test('a card carries labels, a date, and a blocked flag; the Workboard has an en
   await page.setViewportSize({ width: 1600, height: 900 });
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Labels project');
+  await page.getByLabel('Project name', { exact: true }).fill('Labels project');
   await page.getByRole('button', { name: 'Create project' }).click();
   const member = page.getByRole('form', { name: 'Add member' });
   await member.getByLabel('Email').fill('developer@gameweld.local');
@@ -95,9 +115,10 @@ test('a card carries labels, a date, and a blocked flag; the Workboard has an en
   await task.getByRole('button', { name: 'Labels', exact: true }).click();
   const labels = page.getByRole('group', { name: 'Labels', exact: true });
   await expect(labels).toContainText('No labels in this project yet.');
+  await labels.getByRole('button', { name: 'Add label' }).click();
   await labels.getByLabel('New label name').fill('Bug');
   await labels.getByRole('radio', { name: 'red' }).click();
-  await labels.getByRole('button', { name: 'Add label' }).click();
+  await labels.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(labels.getByRole('checkbox', { name: 'Bug' })).toBeChecked();
   // Renaming and deleting are a Director's.
   await expect(labels.getByRole('button', { name: 'Edit label Bug' })).toHaveCount(0);
@@ -105,14 +126,46 @@ test('a card carries labels, a date, and a blocked flag; the Workboard has an en
   await expect(task.locator('.label-field > .label-chip')).toHaveText(['Bug']);
 
   // Today is still due soon even though it is yesterday in UTC.
-  await task.getByLabel('Due date').fill('2026-03-07');
+  const due = task.getByRole('button', { name: 'Due date', exact: true });
+  const calendar = task.locator('.task-calendar:popover-open');
+  await due.click();
+  await calendar.getByRole('button', { name: 'Today', exact: true }).click();
   await expect(task.locator('.due-date')).toHaveClass(/soon/);
-  await task.getByLabel('Due date').fill('2026-03-06');
+  await expect(due.locator('.date-badge')).toHaveText('Today');
+  await due.click();
+  await calendar.getByRole('button', { name: 'In a week' }).click();
+  await expect(due.locator('.date-text')).toHaveText('Mar 14, 2026');
+  await due.click();
+  await calendar.getByRole('button', { name: 'Clear date' }).click();
+  await expect(due).toHaveText('Set due date');
+  await due.click();
+  const manual = calendar.getByRole('textbox');
+  await manual.fill('02/30/2026');
+  await manual.press('Enter');
+  await expect(manual).toHaveAttribute('aria-invalid', 'true');
+  await manual.fill('03/06/2026');
+  await manual.press('Enter');
+  await expect(due.locator('.date-badge')).toHaveText('1 day overdue');
   await expect(task.locator('.due-date')).toHaveClass(/overdue/);
-  await task.getByRole('button', { name: 'Flag as blocked…' }).click();
-  await task.getByLabel('Why the task is blocked').fill('Waiting for the rig');
-  await task.getByLabel('Why the task is blocked').press('Enter');
-  await expect(task.locator('.blocked-field')).toContainText('Waiting for the rig');
+  const block = task.getByRole('button', { name: 'Block…', exact: true });
+  const blocker = task.locator('.block-popover:popover-open');
+  const reason = blocker.getByRole('textbox', { name: 'Reason (optional)' });
+  await block.click();
+  await expect(reason).toBeFocused();
+  await reason.fill('Discard me');
+  await blocker.getByRole('button', { name: 'Cancel' }).click();
+  await expect(blocker).toBeHidden();
+  await block.click();
+  await expect(reason).toHaveValue('');
+  await expect(reason).toHaveAttribute('maxlength', '500');
+  await reason.fill('Waiting for the rig');
+  await reason.press('End');
+  await reason.press('Enter');
+  await reason.pressSequentially('Animation pending');
+  await expect(reason).toHaveValue('Waiting for the rig\nAnimation pending');
+  await expect(blocker.locator('.block-caption')).toContainText('37 / 500');
+  await blocker.getByRole('button', { name: 'Block task' }).click();
+  await expect(task.locator('.block-reason')).toHaveText('Waiting for the rig Animation pending');
   // Flagging did not submit or close anything around it.
   await expect(task.getByRole('heading', { name: 'Phase two' })).toBeVisible();
   await closeTask(page);
@@ -157,9 +210,15 @@ test('a card carries labels, a date, and a blocked flag; the Workboard has an en
   await labels.getByRole('button', { name: 'Save' }).click();
   await expect(labels.getByRole('checkbox', { name: 'Defect' })).toBeChecked();
   await page.keyboard.press('Escape');
+  await task.getByRole('button', { name: 'Unblock' }).click();
+  await expect(task.locator('.block-reason')).toHaveCount(0);
+  await block.click();
+  await reason.press('Control+Enter');
+  await expect(task.locator('.block-reason')).toHaveText('No reason provided.');
   // Finishing the task lifts the block.
   await task.getByRole('button', { name: 'Mark complete' }).click();
-  await expect(task.locator('.blocked-field')).toContainText('No');
+  await expect(task.locator('.block-status')).toHaveText('Not blocked');
+  await expect(block).toHaveCount(0);
   await closeTask(page);
   await expect(card.locator('.label-chip')).toHaveText(['Defect']);
   await expect(card.locator('.label-chip')).toHaveClass(/label-purple/);

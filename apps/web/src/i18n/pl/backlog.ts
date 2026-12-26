@@ -6,16 +6,27 @@ export const texts: Record<string, string> = {
   '{items} · {count} on the Workboard': '{items} · {count} na Tablicy',
   'Open {title} in the Breakdown': 'Otwórz „{title}” w Podziale',
   'Open in the Breakdown': 'Otwórz w Podziale',
+  'Item actions': 'Działania elementu',
+  'Position in category': 'Pozycja w kategorii',
+  '{position} of {total}': '{position} z {total}',
+  'MoSCoW category': 'Kategoria MoSCoW',
+  'Clear filters and search to reorder items.':
+    'Wyczyść filtry i wyszukiwanie, aby zmienić kolejność.',
+  'This is the only item in this category.': 'To jedyny element w tej kategorii.',
+  'Changing the category moves this item to the end of the new list.':
+    'Po zmianie kategorii element trafi na koniec nowej listy.',
   'Move {title} up': 'Przesuń „{title}” w górę',
-  'Move up': 'Przesuń w górę',
+  'Move up': 'W górę',
   'Move {title} down': 'Przesuń „{title}” w dół',
-  'Move down': 'Przesuń w dół',
+  'Move down': 'W dół',
   'Move {title} to category': 'Przenieś „{title}” do kategorii',
   'Completed tasks / all tasks': 'Ukończone zadania / wszystkie zadania',
   '{completed}/{total} tasks': '{completed}/{total} zadań',
   'No tasks yet': 'Brak zadań',
   'On {name}': 'Na tablicy {name}',
-  'Awaiting acceptance': 'Czeka na akceptację',
+  'Awaiting acceptance': 'Do akceptacji',
+  Next: 'Następny',
+  'To Workboard': 'Na Tablicę',
   Accepted: 'Zaakceptowany',
   'Uploading…': 'Przesyłanie…',
   'Scope limit reached ({count}/{limit})': 'Osiągnięto limit zakresu ({count}/{limit})',
@@ -24,12 +35,33 @@ export const texts: Record<string, string> = {
     'Dodaj do tablicy {board} · następny według priorytetu jest „{title}”',
   'Add to {board}': 'Dodaj do tablicy {board}',
   'Add {title} to Workboard': 'Dodaj „{title}” do Tablicy',
-  'Activate {title}': 'Aktywuj „{title}”',
-  'Joins the scope of <1>{board}</1>; its unfinished tasks enter the To Do columns, and tasks added later in the Breakdown join the board too.':
-    'Dołącza do zakresu tablicy <1>{board}</1>; jego nieukończone zadania trafiają do kolumn „To Do”, a zadania dodane później w Podziale również dołączą do tablicy.',
-  Activate: 'Aktywuj',
+  'Add {title} to scope': 'Dodaj „{title}” do zakresu',
+  'Add to scope?': 'Dodać do zakresu?',
+  'Add to scope': 'Dodaj do zakresu',
+  'Adding…': 'Dodawanie…',
+  'Scope is full': 'Zakres jest pełny',
+  'To add this item, first remove another item from the Workboard scope.':
+    'Aby dodać ten element, najpierw usuń inny z zakresu Tablicy.',
+  'This is the last available slot.': 'To ostatnie wolne miejsce w zakresie.',
+  'Next in priority order': 'Następny element według priorytetu',
+  '“{title}” has higher priority.': 'Wyższy priorytet ma „{title}”.',
+  'New cards': 'Nowe karty',
+  'Each will go to the To Do column for its category.':
+    'Każda trafi do kolumny „To Do” swojej kategorii.',
+  'Already on the Workboard': 'Już na Tablicy',
+  'The card will stay in its column and lose the “Out of scope” label.':
+    'Karta zostanie w swojej kolumnie i straci oznaczenie „Poza zakresem”.',
+  'The cards will stay in their columns and lose the “Out of scope” label.':
+    'Karty zostaną w swoich kolumnach i stracą oznaczenie „Poza zakresem”.',
+  'This item has no tasks yet.': 'Ten element nie ma jeszcze zadań.',
+  'The pending request to add a task will be approved automatically.':
+    'Wniosek o dodanie zadania zostanie automatycznie zatwierdzony.',
+  'Pending requests will be approved automatically ({count}).':
+    'Oczekujące wnioski zostaną automatycznie zatwierdzone ({count}).',
+  'Tasks added later in Breakdown will also appear on the Workboard.':
+    'Zadania dodane później w Podziale też trafią na Tablicę.',
   'Add item to {category}': 'Dodaj element do kategorii {category}',
-  'New backlog item': 'Nowy element backlogu',
+  'New item': 'Nowy element',
   'New item in {category}': 'Nowy element w kategorii {category}',
 
   // Breakdown: the list of items and an item's page
@@ -42,8 +74,12 @@ export const texts: Record<string, string> = {
   'Could not load the Backlog': 'Nie udało się wczytać Backlogu',
   'Could not load the tasks': 'Nie udało się wczytać zadań',
   Archived: 'Zarchiwizowany',
-  '{completed}/{total} tasks complete': 'Ukończono {completed}/{total} zadań',
+  'Completed tasks': 'Ukończone zadania',
+  'History [item]': 'Historia elementu',
+  '{completed}/{total} tasks complete': 'Ukończono {completed} z {total}',
   Tasks: 'Zadania',
+  'New task': 'Nowe zadanie',
+  'How are tasks grouped?': 'Jak grupujemy zadania?',
   'Grouped by nature; any combination is fine and no category is required. While the item is on the Workboard, new tasks go straight to its To Do columns.':
     'Pogrupowane według rodzaju; każda kombinacja jest dobra i żadna kategoria nie jest wymagana. Gdy element jest na Tablicy, nowe zadania trafiają od razu do jego kolumn „To Do”.',
   'Item resources': 'Zasoby elementu',
@@ -53,8 +89,25 @@ export const texts: Record<string, string> = {
   'Archived item': 'Zarchiwizowany element',
   'This item is hidden from the Backlog. Restore it to plan it again.':
     'Ten element jest ukryty w Backlogu. Przywróć go, aby znów go planować.',
-  'Archiving hides the item from the Backlog. Tasks placed on a Workboard must be returned or finished first.':
-    'Archiwizacja ukrywa element w Backlogu. Zadania umieszczone na Tablicy trzeba najpierw z niej zdjąć lub ukończyć.',
+  'Archive item?': 'Zarchiwizować element?',
+  'Archiving blocked': 'Archiwizacja zablokowana',
+  'Archiving…': 'Archiwizowanie…',
+  '{action} {title}': '{action} {title}',
+  'Show tasks': 'Pokaż zadania',
+  'First, finish these tasks or remove them from the “<1>{board}</1>” Workboard.':
+    'Najpierw ukończ te zadania lub zdejmij je z Tablicy „<1>{board}</1>”.',
+  'This item will be hidden from the Backlog.': 'Element zniknie z Backlogu.',
+  'The item and its cards will be removed from the “<1>{board}</1>” Workboard.':
+    'Z Tablicy „<1>{board}</1>” znikną też wszystkie karty tego elementu.',
+  'Any cards still on the active Workboard will be removed.':
+    'Jeśli na aktywnej Tablicy są jeszcze karty tego elementu, znikną z niej.',
+  'The request to add a task to the “<1>{board}</1>” Workboard will be rejected.':
+    'Wniosek o dodanie zadania do Tablicy „<1>{board}</1>” zostanie odrzucony.',
+  'All pending requests for these tasks will be rejected ({count}).':
+    'Wszystkie oczekujące wnioski dotyczące tych zadań zostaną odrzucone ({count}).',
+  'You can restore this item with its tasks and history.':
+    'Możesz przywrócić element wraz z zadaniami i historią.',
+  'You can restore this item with its history.': 'Możesz przywrócić element wraz z historią.',
   'Click to edit the title': 'Kliknij, aby edytować tytuł',
   'Edit item': 'Edytuj element',
   'No description yet.': 'Brak opisu.',
@@ -73,8 +126,8 @@ export const texts: Record<string, string> = {
   'Could not add the task': 'Nie udało się dodać zadania',
   'This item is accepted. Adding or reopening a task returns it to Open; the acceptance stays in history.':
     'Ten element jest zaakceptowany. Dodanie lub ponowne otwarcie zadania przywraca mu stan Otwarty; akceptacja pozostaje w historii.',
-  'This item is Ready for Review. Adding or reopening a task returns it to Open.':
-    'Ten element jest w stanie Do przeglądu. Dodanie lub ponowne otwarcie zadania przywraca mu stan Otwarty.',
+  'Adding or reopening a task will return this item to Open.':
+    'Dodanie lub ponowne otwarcie zadania przywróci element do stanu „Otwarty”.',
   '{category} tasks': 'Zadania: {category}',
   'Expand {category} tasks': 'Rozwiń zadania: {category}',
   'Collapse {category} tasks': 'Zwiń zadania: {category}',
@@ -88,11 +141,18 @@ export const texts: Record<string, string> = {
   'Placement requested': 'Prośba o pracę poza zakresem',
   'Could not withdraw the request': 'Nie udało się wycofać prośby',
   'Request placement of {title}': 'Poproś o pracę poza zakresem: „{title}”',
-  'Request placement on Workboard': 'Poproś o pracę poza zakresem',
+  'Open Workboard': 'Otwórz Tablicę',
+  'Place this task on “{board}”.': 'Zadanie trafi na Tablicę „{board}”.',
+  'Add to “{board}” outside the current scope.': 'Dodaj do Tablicy „{board}” poza zakresem.',
+  'Finish this task outside the Workboard.': 'Zakończ zadanie poza Tablicą.',
+  'Out-of-scope work': 'Praca poza zakresem',
+  'The Game Director will review your request.': 'Prośba trafi do dyrektora gry.',
+  'Ask the Game Director to add this task to “{board}” outside the current scope.':
+    'Poproś dyrektora gry o dodanie zadania do Tablicy „{board}” poza bieżącym zakresem.',
+  'Withdraw request': 'Wycofaj prośbę',
+  'Awaiting the Game Director’s decision.': 'Prośba czeka na decyzję dyrektora gry.',
+  '(optional)': '(opcjonalnie)',
   'Could not send the request': 'Nie udało się wysłać prośby',
-  'Asks a Game Director to place this task on the Workboard although its item is outside the scope.':
-    'Prosi Dyrektora gry o umieszczenie tego zadania na Tablicy, mimo że jego element jest poza zakresem.',
-  'Why now? (optional)': 'Dlaczego teraz? (opcjonalnie)',
   Reason: 'Powód',
   'Send request': 'Wyślij prośbę',
   'Hide deleted tasks': 'Ukryj usunięte zadania',
@@ -102,8 +162,8 @@ export const texts: Record<string, string> = {
 
   // Review and acceptance
   Review: 'Przegląd',
-  '<1>Ready for Review.</1> Every task is complete; the item awaits acceptance.':
-    '<1>Do przeglądu.</1> Wszystkie zadania są ukończone; element czeka na akceptację.',
+  'Every task is complete. This item is ready for approval.':
+    'Wszystkie zadania ukończone. Element czeka na akceptację.',
   ' A Game Director or a member with the acceptance permission accepts it.':
     ' Akceptuje go Dyrektor gry lub osoba z uprawnieniem do akceptacji.',
   'Accept as Done': 'Zaakceptuj jako Gotowe',
@@ -130,10 +190,21 @@ export const texts: Record<string, string> = {
   'Depends on': 'Zależy od',
   'Nothing. Dependencies are informational: they never block work.':
     'Od niczego. Zależności mają charakter informacyjny: nigdy nie blokują pracy.',
+  'Remove dependency?': 'Usunąć zależność?',
+  'Remove dependency': 'Usuń zależność',
+  'Only the dependency will be removed.': 'Usuniesz tylko powiązanie.',
+  'Both items will stay in the backlog.': 'Oba elementy pozostaną w Backlogu.',
+  'Couldn’t remove the dependency. Please try again.':
+    'Nie udało się usunąć zależności. Spróbuj ponownie.',
   'Remove dependency on {title}': 'Usuń zależność od „{title}”',
   'Add dependency': 'Dodaj zależność',
   'Item this one depends on': 'Element, od którego zależy ten',
-  'Add a dependency…': 'Dodaj zależność…',
+  'Select a backlog item': 'Wybierz element Backlogu',
+  'No items available': 'Brak dostępnych elementów',
+  'This dependency won’t block work.': 'Ta zależność nie blokuje pracy.',
+  'There are no other items to link.': 'Nie ma innych elementów do powiązania.',
+  'Couldn’t add the dependency. Please try again.':
+    'Nie udało się dodać zależności. Spróbuj ponownie.',
   'Needed by': 'Wymagany przez',
 
   // My tasks
@@ -141,8 +212,13 @@ export const texts: Record<string, string> = {
   'Priority {place} of {total}': 'Priorytet {place} z {total}',
   'No unfinished tasks are assigned to you in this project.':
     'W tym projekcie nie masz przypisanych nieukończonych zadań.',
-  '{count} {tasks}. Drag the cards into the order you mean to work in; the order is yours alone.':
-    '{count} {tasks}. Ułóż karty w kolejności, w jakiej chcesz pracować; tę kolejność widzisz tylko ty.',
+  'Drag cards or use the card menu to set your own order. Only you can see it.':
+    'Ustal kolejność, przeciągając karty lub korzystając z ich menu. Tylko Ty ją widzisz.',
+  'Only you can see this order.': 'Tylko Ty widzisz tę kolejność.',
+  'My order': 'Moja kolejność',
+  'Move up [priority]': 'Wyżej',
+  'Move down [priority]': 'Niżej',
+  'This task will leave your list.': 'Zadanie zniknie z Twojej listy.',
   'My tasks, in my order': 'Moje zadania, w mojej kolejności',
 
   // Lanes of cards

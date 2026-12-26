@@ -1,12 +1,15 @@
 import { useLatestRequest } from '../useLatestRequest.ts';
-import type { BacklogItem, TaskCategory, TaskDetail } from '@gameweld/domain';
+import type { TaskDetail, UpdateTaskInput } from '@gameweld/domain';
+import { CATEGORY_LABELS, STATE_LABELS, TASK_CATEGORY_LABELS } from '@gameweld/domain';
 import {
-  CATEGORY_LABELS,
-  STATE_LABELS,
-  TASK_CATEGORIES,
-  TASK_CATEGORY_LABELS,
-} from '@gameweld/domain';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api, ApiError } from '../api.ts';
 import { assignable } from '../assignees.ts';
@@ -27,7 +30,12 @@ import { Comments } from './Comments.tsx';
 import { History } from './History.tsx';
 import { LinksList } from './LinksList.tsx';
 import { MentionTextarea } from './MentionTextarea.tsx';
+import { DeleteTaskDialog } from './DeleteTaskDialog.tsx';
+import { MoveTaskMenu } from './MoveTaskMenu.tsx';
+import { AssigneePicker } from './AssigneePicker.tsx';
+import { CardIcon } from './CardIcon.tsx';
 import { TaskFlags } from './TaskBadges.tsx';
+import { TaskCategoryPicker } from './TaskCategoryPicker.tsx';
 import { TaskMeta } from './TaskMeta.tsx';
 import { TaskStatus } from './TaskStatus.tsx';
 import { WritingPrompt } from './WritingPrompt.tsx';
@@ -80,12 +88,12 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
   const dialog = useRef<HTMLDialogElement>(null);
   const changed = useRef(false);
   const [taskDirty, setTaskDirty] = useState<DraftHandle | null>(null);
+  const [checklistDirty, setChecklistDirty] = useState(false);
   const [commentDirty, setCommentDirty] = useState<DraftHandle | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const canWork = project.permissions['task.work'];
   const canDirect = project.permissions['backlog.manage'];
   const canComplete = project.permissions['task.complete'];
-  const [deleting, setDeleting] = useState(false);
   const [task, setTask] = useState<TaskDetail | null>(null);
   const [error, setError] = useErrorMessage();
 
@@ -127,11 +135,16 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
   }, [navigate, background, direct]);
 
   useEffect(() => {
-    if (!commentDirty && !taskDirty) setDiscarding(false);
-  }, [commentDirty, taskDirty]);
+    if (!commentDirty && !taskDirty && !checklistDirty) setDiscarding(false);
+  }, [commentDirty, taskDirty, checklistDirty]);
+
+  const discardNotice = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (discarding) discardNotice.current?.scrollIntoView({ block: 'center' });
+  }, [discarding]);
 
   function requestClose() {
-    if (taskDirty || commentDirty) setDiscarding(true);
+    if (taskDirty || commentDirty || checklistDirty) setDiscarding(true);
     else close();
   }
 
@@ -157,48 +170,27 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
 
   const editable = canWork && !(task?.archived ?? true);
 
+  const complete = task && !task.completed && !task.archived && canComplete && (
+    <button
+      type="button"
+      className="complete-task"
+      aria-label={t('Mark complete')}
+      title={
+        task.placement
+          ? t('Marks the task complete and moves its card to Done on {board}', {
+              board: task.placement.boardName,
+            })
+          : t('Marks the task complete')
+      }
+      onClick={() => void run(() => api.completeTask(project.id, task.id))}
+    >
+      <CardIcon name="done" />
+      <span className="mark-full">{t('Mark complete')}</span>
+      <span className="mark-short">{t('Complete', undefined, 'action')}</span>
+    </button>
+  );
   const body = task && (
     <>
-      <div className="item-status">
-        <span className="badge neutral">
-          {t('{category} task', { category: t(TASK_CATEGORY_LABELS[task.category]) })}
-        </span>
-        <TaskStatus task={task} />
-        <TaskFlags task={task} />
-        {task.completedAt && (
-          <span className="muted">
-            {t('completed {date}', { date: formatDateTime(task.completedAt) })}
-          </span>
-        )}
-        {/* Dragging a card into Done is one way to finish a task; a task that waits in the
-            Breakdown has no card to drag, and this works for both. */}
-        {!task.completed && !task.archived && canComplete && (
-          <button
-            type="button"
-            className="complete-task"
-            title={
-              task.placement
-                ? t('Marks the task complete and moves its card to Done on {board}', {
-                    board: task.placement.boardName,
-                  })
-                : t('Marks the task complete')
-            }
-            onClick={() => void run(() => api.completeTask(project.id, task.id))}
-          >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-              <path
-                d="m3.5 8.5 3 3 6-7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {t('Mark complete')}
-          </button>
-        )}
-      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -213,82 +205,88 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
         onSave={(input) =>
           run(() => api.updateTask(project.id, task.id, { version: task.version, ...input }))
         }
-        onAssign={(assigneeId) =>
-          run(() => api.updateTask(project.id, task.id, { version: task.version, assigneeId }))
-        }
         onDirty={setTaskDirty}
-      />
+        complete={complete}
+        resources={
+          <aside className="task-sheet task-resources" aria-label={t('Task resources')}>
+            <h2>
+              <CardIcon name="folder" size={17} />
+              {t('Resources')}
+            </h2>
+            <ResourcePanel icon="attach" title="Attachments" count={task.attachments.length}>
+              <Attachments
+                owner={{ taskId: task.id }}
+                ownerTitle={task.title}
+                attachments={task.attachments}
+                canWork={editable}
+                coverId={task.coverAttachmentId}
+                canPickCover={editable}
+                onSetCover={(coverAttachmentId) =>
+                  run(() =>
+                    api.updateTask(project.id, task.id, {
+                      version: task.version,
+                      coverAttachmentId,
+                    }),
+                  )
+                }
+                onChanged={reloadChanged}
+              />
+            </ResourcePanel>
 
-      <div className="detail-bottom">
-        <div>
-          <Checklist
-            items={task.checklistItems}
-            canEdit={editable}
-            onAdd={(titles) =>
-              run(async () => {
-                for (const title of titles) await api.addChecklistItem(project.id, task.id, title);
-              })
+            <ResourcePanel icon="link" title="Links" count={task.links.length}>
+              <LinksList
+                owner="task"
+                ownerTitle={task.title}
+                links={task.links}
+                canEdit={editable}
+                onAdd={(url, label) =>
+                  api.addTaskLink(project.id, task.id, { url, label }).then(reloadChanged)
+                }
+                onRemove={(linkId) =>
+                  api.removeTaskLink(project.id, task.id, linkId).then(reloadChanged)
+                }
+              />
+            </ResourcePanel>
+          </aside>
+        }
+      >
+        <Checklist
+          items={task.checklistItems}
+          canEdit={editable}
+          onAdd={async (titles) => {
+            // A pasted list can be partially saved before a later request fails.
+            let added = false;
+            try {
+              for (const title of titles) {
+                await api.addChecklistItem(project.id, task.id, title);
+                added = true;
+              }
+            } finally {
+              if (added) await reloadChanged();
             }
-            onUpdate={(id, input) =>
-              run(() => api.updateChecklistItem(project.id, task.id, id, input))
-            }
-            onRemove={(id) => run(() => api.removeChecklistItem(project.id, task.id, id))}
-          />
-          <section className="panel" aria-labelledby="task-comments-heading">
-            <h2 id="task-comments-heading">{t('Comments')}</h2>
-            <Comments
-              owner={{ taskId: task.id }}
-              comments={task.comments}
-              onDirty={setCommentDirty}
-              canComment={canWork}
-              onChanged={reloadChanged}
-            />
-          </section>
+          }}
+          onUpdate={(id, input) =>
+            run(() => api.updateChecklistItem(project.id, task.id, id, input))
+          }
+          onDirty={setChecklistDirty}
+          onRename={(id, title) =>
+            api.updateChecklistItem(project.id, task.id, id, { title }).then(reloadChanged)
+          }
+          onRemove={(id) => api.removeChecklistItem(project.id, task.id, id).then(reloadChanged)}
+        />
+        <Comments
+          owner={{ taskId: task.id }}
+          ownerTitle={task.title}
+          comments={task.comments}
+          onDirty={setCommentDirty}
+          canComment={canWork}
+          onChanged={reloadChanged}
+        />
 
-          {project.permissions['project.history'] && (
-            <History query={{ entityType: 'task', entityId: task.id }} />
-          )}
-        </div>
-        <aside className="detail-resources" aria-label={t('Task resources')}>
-          {/* Beside the checklist and the comments, which are long, rather than beside the
-              description, which is often short. */}
-          <div className="form task-meta">
-            <TaskMeta
-              task={task}
-              readOnly={!editable}
-              onPatch={(input) =>
-                run(() => api.updateTask(project.id, task.id, { version: task.version, ...input }))
-              }
-            />
-          </div>
-          <ResourcePanel title="Attachments" count={task.attachments.length}>
-            <Attachments
-              owner={{ taskId: task.id }}
-              attachments={task.attachments}
-              canWork={editable}
-              coverId={task.coverAttachmentId}
-              canPickCover={editable}
-              onSetCover={(coverAttachmentId) =>
-                run(() =>
-                  api.updateTask(project.id, task.id, { version: task.version, coverAttachmentId }),
-                )
-              }
-              onChanged={reloadChanged}
-            />
-          </ResourcePanel>
-
-          <ResourcePanel title="Links" count={task.links.length}>
-            <LinksList
-              links={task.links}
-              canEdit={editable}
-              onAdd={(url, label) =>
-                run(() => api.addTaskLink(project.id, task.id, { url, label }))
-              }
-              onRemove={(linkId) => run(() => api.removeTaskLink(project.id, task.id, linkId))}
-            />
-          </ResourcePanel>
-        </aside>
-      </div>
+        {project.permissions['project.history'] && (
+          <History query={{ entityType: 'task', entityId: task.id }} />
+        )}
+      </TaskForm>
 
       {task.completed && canComplete && !task.archived && (
         <section className="panel" aria-labelledby="reopen-heading">
@@ -305,49 +303,55 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
       )}
 
       {canDirect && (
-        <section className="panel" aria-labelledby="task-admin-heading">
-          <h2 id="task-admin-heading">{t('Game Director actions')}</h2>
-          <ReparentForm
+        <section className="task-sheet task-admin" aria-labelledby="task-admin-heading">
+          <h2 id="task-admin-heading">
+            <CardIcon name="priority" size={16} />
+            {t('Game Director actions')}
+          </h2>
+          <MoveTaskMenu
             task={task}
             projectId={project.id}
             onMove={(itemId) =>
               run(() => api.updateTask(project.id, task.id, { version: task.version, itemId }))
             }
           />
-          <p className="muted">
-            {task.archived
-              ? t(
+          {task.archived ? (
+            <>
+              <p className="muted">
+                {t(
                   'This task is deleted and excluded from its item’s completion check. Restoring an unfinished task adds it back to the active Workboard when its item is in scope.',
-                )
-              : t(
-                  'Deleting removes the task from the Workboard and its item’s completion checks without counting it as done. History is kept and the task can be restored.',
                 )}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              if (!task.archived && !deleting) {
-                setDeleting(true);
-                return;
-              }
-              void run(() =>
-                api.updateTask(project.id, task.id, {
-                  version: task.version,
-                  archived: !task.archived,
-                }),
-              ).then((ok) => ok && !task.archived && close());
-            }}
-          >
-            {task.archived
-              ? t('Restore task')
-              : deleting
-                ? t('Confirm deletion')
-                : t('Delete task')}
-          </button>
-          {deleting && !task.archived && (
-            <button type="button" onClick={() => setDeleting(false)}>
-              {t('Cancel')}
-            </button>
+              </p>
+              <div className="row">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run(() =>
+                      api.updateTask(project.id, task.id, {
+                        version: task.version,
+                        archived: false,
+                      }),
+                    )
+                  }
+                >
+                  <CardIcon name="reset" size={15} />
+                  {t('Restore task')}
+                </button>
+              </div>
+            </>
+          ) : (
+            <DeleteTaskDialog
+              key={task.id}
+              task={task}
+              error={error}
+              onDelete={async () => {
+                const ok = await run(() =>
+                  api.updateTask(project.id, task.id, { version: task.version, archived: true }),
+                );
+                if (ok) close();
+                return ok;
+              }}
+            />
           )}
         </section>
       )}
@@ -373,16 +377,22 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
           <p>
             {task && (
               <>
+                <CardIcon name="parent" size={17} />
                 <Link to={`/projects/${project.id}/breakdown/${task.item.id}`}>
                   {task.item.title}
                 </Link>
-                <span className="muted">
-                  {' '}
-                  · {t(CATEGORY_LABELS[task.item.category])} · {t(STATE_LABELS[task.item.state])}
+                <span className="item-status">
+                  <span className={`badge group-${task.item.category}`}>
+                    {t(CATEGORY_LABELS[task.item.category])}
+                  </span>
+                  <span className={`badge group-${task.item.state}`}>
+                    {t(STATE_LABELS[task.item.state])}
+                  </span>
                 </span>
               </>
             )}
           </p>
+          {complete}
           <button
             type="button"
             className="quiet modal-close"
@@ -403,15 +413,25 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
         </header>
         <ConnectionStatus inDialog />
         {discarding && (
-          <div className="confirm small" role="group" aria-label={t('Unsaved changes')}>
-            <p>{t('Unsaved changes')}</p>
-            {taskDirty?.saved !== false && commentDirty?.saved !== false && (
+          <div
+            ref={discardNotice}
+            className="task-discard"
+            role="group"
+            aria-label={t('Unsaved changes')}
+          >
+            <p>
+              <CardIcon name="warning" size={17} />
+              <strong>{t('Unsaved changes')}</strong>
+            </p>
+            {checklistDirty && <span>{t('Close without saving the checklist changes?')}</span>}
+            {!checklistDirty && taskDirty?.saved !== false && commentDirty?.saved !== false && (
               <button type="button" className="primary" onClick={close}>
                 {t('Keep draft and close')}
               </button>
             )}
             <button
               type="button"
+              className="discard-button"
               onClick={() => {
                 taskDirty?.discard();
                 commentDirty?.discard();
@@ -420,7 +440,17 @@ export function TaskModal({ taskId, background, direct }: OpenTask) {
             >
               {t('Discard and close')}
             </button>
-            <button type="button" onClick={() => setDiscarding(false)}>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                setDiscarding(false);
+                if (checklistDirty)
+                  dialog.current
+                    ?.querySelector<HTMLTextAreaElement>('.checklist-entry:not([hidden]) textarea')
+                    ?.focus();
+              }}
+            >
               {t('Keep editing')}
             </button>
           </div>
@@ -436,21 +466,18 @@ function TaskForm({
   readOnly,
   members,
   onSave,
-  onAssign,
+  complete,
+  resources,
+  children,
   onDirty,
 }: {
   task: TaskDetail;
   readOnly: boolean;
-  members: { userId: string; displayName: string }[];
-  onSave: (
-    input: Partial<{
-      title: string;
-      description: string;
-      category: TaskCategory;
-    }>,
-  ) => Promise<boolean>;
-  /** Assignment applies on its own, the moment a person is picked. */
-  onAssign: (assigneeId: string | null) => Promise<boolean>;
+  members: { userId: string; displayName: string; avatarUrl: string | null }[];
+  onSave: (input: Omit<UpdateTaskInput, 'version'>) => Promise<boolean>;
+  complete: ReactNode;
+  resources: ReactNode;
+  children: ReactNode;
   /** Whether the title, description, or category differ from what is saved. */
   onDirty: (draft: DraftHandle | null) => void;
 }) {
@@ -478,6 +505,12 @@ function TaskForm({
   };
   const [saving, setSaving] = useState(false);
   const [assigning, setAssigning] = useState(false);
+  const member = members.find((m) => m.userId === assigneeId);
+  const assignee = member
+    ? { ...member, id: member.userId }
+    : task.assignee?.id === assigneeId
+      ? task.assignee
+      : null;
   const [assigned, setAssigned] = useState<{ name: string | undefined } | null>(null);
 
   useEffect(() => setAssigneeId(task.assignee?.id ?? null), [task.assignee?.id]);
@@ -501,7 +534,7 @@ function TaskForm({
     setAssigneeId(next);
     setAssigned(null);
     setAssigning(true);
-    const ok = await onAssign(next);
+    const ok = await onSave({ assigneeId: next });
     setAssigning(false);
     if (!ok) {
       setAssigneeId(task.assignee?.id ?? null);
@@ -512,208 +545,186 @@ function TaskForm({
   }
 
   return (
-    <form className="task-editor" onSubmit={submit}>
-      {editing && (
-        <WritingPrompt id="task-description">
-          {t('What is the desired result, and how could someone check it?')}
-        </WritingPrompt>
-      )}
-      <div className="task-copy">
-        {editing ? (
-          <div className="form">
-            <label>
-              {t('Title')}
-              <input
-                value={title}
-                onChange={(e) => change('title', e.target.value)}
-                readOnly={readOnly || saving}
-                required
-                maxLength={500}
-                autoFocus={editing === 'title'}
-              />
-            </label>
-            <label>
-              {t('Description')}
-              <MentionTextarea
-                value={description}
-                onChange={(value) => change('description', value)}
-                readOnly={readOnly || saving}
-                autoFocus={editing === 'description'}
-                // The caret goes to the end of what is there, ready to go on writing.
-                onFocus={(e) =>
-                  e.currentTarget.setSelectionRange(description.length, description.length)
-                }
-                rows={8}
-                placeholder={t('Free-form notes, links to references, anything useful.')}
-              />
-            </label>
+    <div className="task-grid">
+      <div className="task-main">
+        <form className={`task-sheet task-copy hue-${category}`} id="task-editor" onSubmit={submit}>
+          <div className="item-status">
+            <span className="badge task-category">
+              <CardIcon name={category} />
+              {t(TASK_CATEGORY_LABELS[category])}
+            </span>
+            <TaskStatus task={task} />
+            <TaskFlags task={task} />
+            {task.completedAt && (
+              <span className="muted">
+                {t('completed {date}', { date: formatDateTime(task.completedAt) })}
+              </span>
+            )}
           </div>
-        ) : (
-          <>
-            <div className="row between">
-              <h1>
-                {readOnly ? (
-                  task.title
-                ) : (
-                  <EditableTitle
-                    label={t('Click to edit the title')}
-                    onEdit={() => startEditing('title')}
-                  >
-                    {task.title}
-                  </EditableTitle>
-                )}
-              </h1>
-              {!readOnly && (
-                <button type="button" className="quiet" onClick={() => startEditing('title')}>
-                  {t('Edit task')}
+          {((!readOnly && !editing) || complete) && (
+            <div className="task-actions">
+              {!readOnly && !editing && (
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={t('Edit task')}
+                  onClick={() => startEditing('title')}
+                >
+                  <CardIcon name="edit" />
+                  {t('Edit')}
                 </button>
               )}
+              {complete}
             </div>
-            {readOnly ? (
-              task.description ? (
-                <RichText text={task.description} className="description-text" />
-              ) : (
-                <p className="description-text">{t('No description yet.')}</p>
-              )
-            ) : (
-              <EditableText
-                label={t('Click to edit the description')}
-                onEdit={() => startEditing('description')}
-              >
-                {task.description ? (
-                  <RichText text={task.description} className="description-text" />
-                ) : (
-                  <p className="description-text">{t('No description yet. Click to add one.')}</p>
-                )}
-              </EditableText>
-            )}
-          </>
-        )}
-        {dirty && !readOnly && <DraftStatus draft={local} />}
-        <DraftConflicts conflicts={conflicts} />
-        {!readOnly && (editing || dirty) && (
-          <div className="row editor-actions">
-            <button
-              type="submit"
-              className="primary"
-              disabled={
-                !dirty || conflicts.length > 0 || title.trim() === '' || assigning || saving
-              }
-            >
-              {t('Save')}
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => {
-                reset();
-                setEditing(false);
-              }}
-            >
-              {t('Cancel')}
-            </button>
-          </div>
-        )}
-        {saved && !dirty && (
-          <span className="ok" role="status">
-            {t('Saved.')}
-          </span>
-        )}
-      </div>
-      <div className="form task-properties">
-        <label>
-          {t('Category')}
-          <select
-            value={category}
-            onChange={(e) => change('category', e.target.value as TaskCategory)}
-            disabled={readOnly || saving || task.placement !== null}
-            title={
-              task.placement
-                ? t('Category cannot be changed while the task is on a Workboard')
-                : undefined
-            }
-          >
-            {TASK_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {t(TASK_CATEGORY_LABELS[c])}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t('Assignee')}
-          <select
-            value={assigneeId ?? ''}
-            onChange={(e) => void assign(e.target.value || null)}
-            // Each write carries the task's version, so the two never race each other.
-            disabled={readOnly || assigning || saving}
-          >
-            <option value="">{t('Unassigned')}</option>
-            {/* Whoever holds the task without being offered (an Observer by now) is still shown. */}
-            {task.assignee && !members.some((m) => m.userId === task.assignee!.id) && (
-              <option value={task.assignee.id}>{task.assignee.displayName}</option>
-            )}
-            {members.map((m) => (
-              <option key={m.userId} value={m.userId}>
-                {m.displayName}
-              </option>
-            ))}
-          </select>
-          {assigning ? (
-            <span className="hint">{t('Saving…')}</span>
-          ) : (
-            assigned && (
-              <span className="hint ok" role="status">
-                {assigned.name
-                  ? t('Assigned to {name}.', { name: assigned.name })
-                  : t('Unassigned.')}
-              </span>
-            )
           )}
-        </label>
+          {editing && (
+            <WritingPrompt id="task-description">
+              {t('What is the desired result, and how could someone check it?')}
+            </WritingPrompt>
+          )}
+          <div className="task-text">
+            {editing ? (
+              <div className="form">
+                <label>
+                  {t('Title')}
+                  <input
+                    value={title}
+                    onChange={(e) => change('title', e.target.value)}
+                    readOnly={readOnly || saving}
+                    required
+                    maxLength={500}
+                    autoFocus={editing === 'title'}
+                  />
+                </label>
+                <label>
+                  {t('Description')}
+                  <MentionTextarea
+                    value={description}
+                    onChange={(value) => change('description', value)}
+                    readOnly={readOnly || saving}
+                    autoFocus={editing === 'description'}
+                    // The caret goes to the end of what is there, ready to go on writing.
+                    onFocus={(e) =>
+                      e.currentTarget.setSelectionRange(description.length, description.length)
+                    }
+                    rows={8}
+                    placeholder={t('Free-form notes, links to references, anything useful.')}
+                  />
+                </label>
+              </div>
+            ) : (
+              <>
+                <h1>
+                  {readOnly ? (
+                    task.title
+                  ) : (
+                    <EditableTitle
+                      label={t('Click to edit the title')}
+                      onEdit={() => startEditing('title')}
+                    >
+                      {task.title}
+                    </EditableTitle>
+                  )}
+                </h1>
+                {readOnly ? (
+                  task.description ? (
+                    <RichText text={task.description} className="description-text" />
+                  ) : (
+                    <p className="description-text">{t('No description yet.')}</p>
+                  )
+                ) : (
+                  <EditableText
+                    label={t('Click to edit the description')}
+                    onEdit={() => startEditing('description')}
+                  >
+                    {task.description ? (
+                      <RichText text={task.description} className="description-text" />
+                    ) : (
+                      <p className="description-text">
+                        {t('No description yet. Click to add one.')}
+                      </p>
+                    )}
+                  </EditableText>
+                )}
+              </>
+            )}
+            {dirty && !readOnly && <DraftStatus draft={local} />}
+            <DraftConflicts conflicts={conflicts} />
+            {!readOnly && (editing || dirty) && (
+              <div className="row editor-actions">
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={
+                    !dirty || conflicts.length > 0 || title.trim() === '' || assigning || saving
+                  }
+                >
+                  {t('Save')}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    reset();
+                    setEditing(false);
+                  }}
+                >
+                  {t('Cancel')}
+                </button>
+              </div>
+            )}
+            {saved && !dirty && (
+              <span className="ok" role="status">
+                {t('Saved.')}
+              </span>
+            )}
+          </div>
+        </form>
+        {children}
       </div>
-    </form>
-  );
-}
-
-function ReparentForm({
-  task,
-  projectId,
-  onMove,
-}: {
-  task: TaskDetail;
-  projectId: string;
-  onMove: (itemId: string) => Promise<boolean>;
-}) {
-  const [items, setItems] = useState<BacklogItem[]>([]);
-  const [target, setTarget] = useState('');
-  useEffect(() => {
-    api.backlog(projectId).then(setItems);
-  }, [projectId, task.item.id]);
-  const others = items.filter((i) => i.id !== task.item.id);
-  return (
-    <form
-      className="form inline"
-      aria-label={t('Move task to another item')}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (target) void onMove(target).then((ok) => ok && setTarget(''));
-      }}
-    >
-      <label>
-        {t('Move to another backlog item')}
-        <select value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">{t('Choose an item…')}</option>
-          {others.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.title} ({t(CATEGORY_LABELS[i.category])})
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="submit" disabled={!target}>
-        {t('Move task')}
-      </button>
-    </form>
+      <div className="task-side">
+        <section className="task-sheet task-fields" aria-labelledby="properties-heading">
+          <h2 id="properties-heading">
+            <CardIcon name="tune" size={17} />
+            {t('Properties')}
+          </h2>
+          <div className="form task-properties">
+            <TaskCategoryPicker
+              title={title.trim() || task.title}
+              value={category}
+              placed={task.placement !== null}
+              disabled={readOnly || saving}
+              onChange={(next) => change('category', next)}
+            />
+            <div className="assignee-property">
+              <span className="field-label">{t('Assignee')}</span>
+              <AssigneePicker
+                field
+                taskTitle={task.title}
+                people={members}
+                assignee={assignee}
+                onAssign={readOnly ? undefined : assign}
+                disabled={assigning || saving}
+              />
+              {assigning ? (
+                <span className="hint">{t('Saving…')}</span>
+              ) : (
+                assigned && (
+                  <span className="hint ok" role="status">
+                    {assigned.name
+                      ? t('Assigned to {name}.', { name: assigned.name })
+                      : t('Unassigned.')}
+                  </span>
+                )
+              )}
+            </div>
+          </div>
+          <div className="form task-meta">
+            <TaskMeta task={task} readOnly={readOnly} onPatch={onSave} />
+          </div>
+        </section>
+        {resources}
+      </div>
+    </div>
   );
 }

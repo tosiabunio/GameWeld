@@ -12,7 +12,7 @@ test('a guest can override the browser language before signing in with a provide
     }),
   );
   await page.goto('/?auth_error=not_invited&email=guest%40example.com');
-  await expect(page.getByTestId('sign-in-google')).toHaveText('Zaloguj się przez: Google');
+  await expect(page.getByTestId('sign-in-google')).toHaveText('Zaloguj się przez Google');
   await expect(page.getByRole('alert')).toContainText('guest@example.com nie ma zaproszenia');
   await page.locator('summary').click();
   await page.getByLabel('Kod potwierdzający adres e-mail', { exact: true }).fill('draft');
@@ -38,7 +38,7 @@ test('the interface is in Polish for a Polish browser, and English again on requ
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
   await page.getByTestId('persona-director').click();
-  await expect(page.getByTestId('current-user')).toBeVisible();
+  await expect(page.getByTestId('profile-trigger')).toBeVisible();
   await page.getByRole('link', { name: 'Demo project' }).click();
 
   // The sections carry their Polish names; the project's own data stays as it was written.
@@ -68,7 +68,7 @@ test('the interface is in Polish for a Polish browser, and English again on requ
   await page.keyboard.press('Escape');
 
   // Switching updates the profile and the existing Workboard underneath it.
-  await page.getByTestId('current-user').click();
+  await page.getByTestId('profile-trigger').click();
   const profile = page.getByRole('dialog', { name: 'Twój profil' });
   const opened = await profile.elementHandle();
   const board = await page.getByTestId('board-counts').elementHandle();
@@ -79,10 +79,13 @@ test('the interface is in Polish for a Polish browser, and English again on requ
     buffer: Buffer.from('text'),
   });
   await expect(profile.getByRole('alert')).toContainText('Wybierz obraz');
-  await profile.getByRole('combobox', { name: 'Język' }).selectOption('en');
+  await profile.getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const english = page.getByRole('dialog', { name: 'Your profile' });
-  await expect(english.getByRole('combobox', { name: 'Language' })).toHaveValue('en');
+  await expect(english.getByRole('button', { name: 'English' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   await expect(english.getByRole('alert')).toContainText('Choose a PNG');
   await expect(english.locator('.token-form input')).toHaveValue('Unfinished name');
   expect(await opened.evaluate((el) => el.isConnected && el.matches('dialog[open]'))).toBe(true);
@@ -100,21 +103,21 @@ test('switching back and forth keeps unsaved cards and translates cached lane la
   await page.goto('/');
   await page.getByTestId('persona-director').click();
   await page.getByRole('link', { name: 'Demo project' }).click();
-  const draft = page.getByTestId('lane-must').locator('.add-item input');
+  const draft = page.getByTestId('lane-must').locator('.add-item').getByRole('textbox');
   await draft.fill('Draft in progress');
   const done = page.getByTestId('lane-done').locator('h3');
   await expect(done).toContainText('Gotowe');
   const before = page.url();
-  await page.getByTestId('current-user').click();
-  const language = page.getByRole('dialog').getByRole('combobox', { name: /Language|Język/ });
-  await language.selectOption('en');
+  await page.getByTestId('profile-trigger').click();
+  const language = page.getByRole('dialog').getByRole('navigation', { name: /Language|Język/ });
+  await language.getByRole('button', { name: 'English' }).click();
   await expect(done).toContainText('Done');
-  await expect(draft).toHaveAttribute('placeholder', 'New backlog item');
+  await expect(draft).toHaveAttribute('placeholder', 'New item');
   await expect(draft).toHaveValue('Draft in progress');
-  await language.selectOption('pl');
+  await language.getByRole('button', { name: 'Polski' }).click();
   await expect(done).toContainText('Gotowe');
   await page.keyboard.press('Escape');
-  await expect(draft).toHaveAttribute('placeholder', 'Nowy element backlogu');
+  await expect(draft).toHaveAttribute('placeholder', 'Nowy element');
   await expect(draft).toHaveValue('Draft in progress');
   await expect(page).toHaveURL(before);
 });

@@ -100,8 +100,10 @@ export interface ArchiveBoardInput {
 
 export interface CreateColumnInput {
   name: string;
-  /** Insert after this intermediate column; omit to append before Done. */
+  /** Neighbouring intermediate columns. Null denotes the start or end of the range. */
   afterColumnId?: string | null;
+  /** Omit to keep the original append behaviour. */
+  beforeColumnId?: string | null;
 }
 
 export interface UpdateColumnInput {

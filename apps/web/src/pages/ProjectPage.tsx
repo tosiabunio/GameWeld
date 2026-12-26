@@ -3,6 +3,7 @@ import { isObserver, type ProjectDetail } from '@gameweld/domain';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useParams } from 'react-router';
 import { api, ApiError } from '../api.ts';
+import { CardIcon } from '../components/CardIcon.tsx';
 import { LoadError } from '../components/LoadError.tsx';
 import { TaskModal, type OpenTask } from '../components/TaskModal.tsx';
 import { t } from '../i18n/index.ts';
@@ -162,21 +163,26 @@ export function ProjectPage({ openTask }: { openTask: OpenTask | null }) {
         <nav className="tabs" aria-label={t('Project sections')}>
           {!observer && (
             <NavLink to="my-tasks" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>
+              <CardIcon name="checklist" size={16} />
               {t('My tasks')}
             </NavLink>
           )}
           <NavLink to="backlog" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>
+            <CardIcon name="list" size={16} />
             {t('Backlog')}
           </NavLink>
           {!observer && (
             <NavLink to="breakdown" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>
+              <CardIcon name="parent" size={16} />
               {t('Breakdown')}
             </NavLink>
           )}
           <NavLink to="board" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>
+            <CardIcon name="board" size={16} />
             {t('Workboard')}
           </NavLink>
           <NavLink to="overview" className={({ isActive }) => `tab${isActive ? ' active' : ''}`}>
+            <CardIcon name="overview" size={16} />
             {t('Overview')}
           </NavLink>
         </nav>

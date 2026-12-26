@@ -22,7 +22,7 @@ const trello = {
 test('a Director imports a Trello board and exports the project', async ({ page }) => {
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Transfer project');
+  await page.getByLabel('Project name', { exact: true }).fill('Transfer project');
   await page.getByRole('button', { name: 'Create project' }).click();
   const member = page.getByRole('form', { name: 'Add member' });
   await member.getByLabel('Email').fill('developer@gameweld.local');
@@ -31,6 +31,8 @@ test('a Director imports a Trello board and exports the project', async ({ page 
   const settings = page.url();
 
   const form = page.getByRole('form', { name: 'Import from Trello' });
+  await expect(page.locator('.settings-transfer details')).not.toHaveAttribute('open');
+  await page.locator('summary').filter({ hasText: 'Import from Trello' }).click();
   await expect(form.getByRole('button', { name: 'Import' })).toBeDisabled();
   // A file that is not JSON says what to do instead.
   await form.getByLabel('Trello export').setInputFiles({
@@ -63,14 +65,14 @@ test('a Director imports a Trello board and exports the project', async ({ page 
   await page.goto(settings);
   const [json] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('link', { name: 'Export the project (JSON)' }).click(),
+    page.getByRole('link', { name: 'Project (JSON)' }).click(),
   ]);
   expect(json.suggestedFilename()).toBe('gameweld-Transfer-project.json');
   const data = JSON.parse((await (await json.createReadStream()).toArray()).join(''));
   expect(data.items.map((i: { title: string }) => i.title)).toEqual(['Combat', 'Menus']);
   const [csv] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('link', { name: 'Export the tasks (CSV)' }).click(),
+    page.getByRole('link', { name: 'Tasks (CSV)' }).click(),
   ]);
   expect(csv.suggestedFilename()).toBe('gameweld-Transfer-project-tasks.csv');
 

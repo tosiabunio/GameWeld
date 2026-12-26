@@ -6,7 +6,7 @@ test('the bell tells a member what concerns them and shows a Director what waits
 }) => {
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Bell project');
+  await page.getByLabel('Project name', { exact: true }).fill('Bell project');
   await page.getByRole('button', { name: 'Create project' }).click();
   const member = page.getByRole('form', { name: 'Add member' });
   await member.getByLabel('Email').fill('developer@gameweld.local');
@@ -52,7 +52,11 @@ test('the bell tells a member what concerns them and shows a Director what waits
   await expect(panel).toBeHidden();
   // Finishing the item's only task, from its window, makes the item ready for review.
   await taskModal(page).getByRole('button', { name: 'Mark complete' }).click();
-  await expect(taskModal(page).getByText('Complete', { exact: true })).toBeVisible();
+  await expect(
+    taskModal(page)
+      .locator('.badge.done')
+      .filter({ hasText: /^Complete$/ }),
+  ).toBeVisible();
   await expect(taskModal(page).getByRole('button', { name: 'Mark complete' })).toHaveCount(0);
   await closeTask(page);
   await bell.click();

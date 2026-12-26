@@ -16,7 +16,7 @@ export function pauseDownload() {
  */
 async function pickPersona(page: Page, persona: string) {
   await page.getByTestId(`persona-${persona}`).click();
-  await expect(page.getByTestId('current-user')).toBeVisible();
+  await expect(page.getByTestId('profile-trigger')).toBeVisible();
 }
 
 export async function signIn(page: Page, persona: string) {
@@ -36,9 +36,9 @@ export async function activateFromBacklog(page: Page, title: string) {
     .click();
   const card = page.getByTestId('item-card').filter({ hasText: title });
   await card.getByRole('button', { name: `Add ${title} to Workboard` }).click();
-  await card
-    .getByRole('group', { name: `Activate ${title}` })
-    .getByRole('button', { name: 'Activate' })
+  await page
+    .getByRole('dialog', { name: `Add ${title} to scope` })
+    .getByRole('button', { name: 'Add to scope', exact: true })
     .click();
   await expect(card).toContainText('On ');
   await page.getByRole('link', { name: 'Workboard' }).click();
@@ -167,7 +167,10 @@ export async function openLivePage(page: Page, path: string) {
  * answers finds no active board elsewhere, and the Backlog then offers no "Add to Workboard".
  */
 export async function createWorkboard(page: Page, name: string) {
-  await page.getByRole('form', { name: 'Create Workboard' }).getByLabel('Name').fill(name);
+  await page
+    .getByRole('form', { name: 'Create Workboard' })
+    .getByLabel('Workboard name')
+    .fill(name);
   await page.getByRole('button', { name: 'Create Workboard' }).click();
   await expect(page.getByTestId('workboard')).toBeVisible();
 }

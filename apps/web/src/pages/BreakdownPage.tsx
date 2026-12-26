@@ -1,3 +1,4 @@
+import { CardIcon } from '../components/CardIcon.tsx';
 import { useLatestRequest } from '../useLatestRequest.ts';
 import type { BacklogItem, BacklogLane } from '@gameweld/domain';
 import { BACKLOG_LANES, LANE_LABELS, laneOf } from '@gameweld/domain';
@@ -41,6 +42,9 @@ export function BreakdownPage() {
 
   // The list scrolls on its own, so an item opened from elsewhere may sit out of sight in it.
   const nav = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => setExpanded(false), [itemId]);
   useEffect(() => {
     const list = nav.current;
     const active = list?.querySelector<HTMLElement>('a.active');
@@ -48,7 +52,7 @@ export function BreakdownPage() {
     const [outer, inner] = [list.getBoundingClientRect(), active.getBoundingClientRect()];
     if (inner.top < outer.top || inner.bottom > outer.bottom)
       list.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
-  }, [itemId, items]);
+  }, [itemId, items, expanded]);
 
   const grouped = useMemo(() => {
     const map = new Map<BacklogLane, BacklogItem[]>(BACKLOG_LANES.map((l) => [l, []]));
@@ -58,7 +62,28 @@ export function BreakdownPage() {
 
   return (
     <div className="breakdown-layout">
-      <nav className="item-nav" aria-label={t('Backlog items')} data-testid="item-nav" ref={nav}>
+      {itemId && (
+        <button
+          type="button"
+          className="item-nav-toggle"
+          ref={toggle}
+          aria-expanded={expanded}
+          aria-controls="breakdown-items"
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <CardIcon name="list" size={16} />
+          {t('Backlog items')}
+          {items && <span className="count">{items.length}</span>}
+          <CardIcon name="down" size={16} />
+        </button>
+      )}
+      <nav
+        id="breakdown-items"
+        className="item-nav"
+        aria-label={t('Backlog items')}
+        data-testid="item-nav"
+        ref={nav}
+      >
         {items === null ? (
           loadFailed ? (
             <LoadError
@@ -76,13 +101,27 @@ export function BreakdownPage() {
             const laneItems = grouped.get(lane)!;
             if (laneItems.length === 0) return null;
             return (
-              <section key={lane}>
-                <h4>{t(LANE_LABELS[lane])}</h4>
+              <section key={lane} className={`group-${lane}`}>
+                <h4>
+                  {t(LANE_LABELS[lane])} <span className="count">{laneItems.length}</span>
+                </h4>
                 <ul>
                   {laneItems.map((item) => (
                     <li key={item.id}>
                       <NavLink
                         to={`/projects/${project.id}/breakdown/${item.id}`}
+                        onClick={(event) => {
+                          if (
+                            expanded &&
+                            !event.metaKey &&
+                            !event.ctrlKey &&
+                            !event.shiftKey &&
+                            !event.altKey
+                          ) {
+                            setExpanded(false);
+                            toggle.current?.focus({ preventScroll: true });
+                          }
+                        }}
                         className={({ isActive }) => (isActive ? 'active' : '')}
                       >
                         <span className="item-nav-title">{item.title}</span>
@@ -100,7 +139,12 @@ export function BreakdownPage() {
       </nav>
       <div className="breakdown-main">
         {itemId ? (
-          <ItemBreakdown key={itemId} itemId={itemId} onChanged={reload} />
+          <ItemBreakdown
+            key={itemId}
+            itemId={itemId}
+            backlog={items ?? (loadFailed ? 'error' : 'loading')}
+            onChanged={reload}
+          />
         ) : (
           <p className="muted">{t('Choose a backlog item to see its breakdown.')}</p>
         )}

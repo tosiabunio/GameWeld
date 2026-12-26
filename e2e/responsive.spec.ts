@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { BoardView } from '@gameweld/domain';
 import { expectScrollableTable, pauseDownload, signIn, taskModal } from './helpers.ts';
 
 async function demoProject(page: Page) {
@@ -34,7 +35,19 @@ test('the project members table keeps the last role and actions reachable on a p
   const project = await demoProject(page);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(project + '/settings');
-  await expectScrollableTable(page.getByTestId('members-table'));
+  const members = page.getByTestId('members-table');
+  await expect(members).toBeVisible();
+  expect(
+    await members.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
+    ),
+  ).toBe(true);
+  for (const card of await members.locator('tbody tr').all()) {
+    await expect(card.getByText('Observer', { exact: true })).toBeVisible();
+    await expect(card.getByText('May accept items', { exact: true })).toBeVisible();
+    await expect(card.getByRole('button', { name: /^Remove / })).toBeVisible();
+    expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
 });
 
 test('the Trello file picker and category shrink to the available form width', async ({ page }) => {
@@ -42,6 +55,8 @@ test('the Trello file picker and category shrink to the available form width', a
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(project + '/settings');
   const form = page.getByRole('form', { name: 'Import from Trello' });
+  await expect(page.locator('.settings-transfer details')).not.toHaveAttribute('open');
+  await page.locator('summary').filter({ hasText: 'Import from Trello' }).click();
   await expect(form.getByLabel('Trello export')).toBeVisible();
   expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   for (const control of await form.locator('select, input[type=file], fieldset').all()) {
@@ -73,19 +88,68 @@ async function createTask(page: Page) {
   return project + '/tasks/' + task.id;
 }
 
+test('a Director can cancel or confirm item archiving on a phone', async ({ page }) => {
+  const path = await createTask(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(path);
+  await taskModal(page).getByRole('link', { name: 'Flight', exact: true }).click();
+  const trigger = page.getByRole('button', { name: 'Archive item', exact: true });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: /Archive item.*Flight/ });
+  await expect(dialog).toContainText('0 of 1');
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await trigger.click();
+  await dialog.getByRole('button', { name: 'Archive item', exact: true }).click();
+  await expect(page).toHaveURL(/\/backlog$/);
+  await expect(
+    page
+      .getByTestId('lane-could')
+      .getByRole('link', { name: 'A very long destination item for the task', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByTestId('lane-must').getByRole('link', { name: 'Flight', exact: true }),
+  ).toHaveCount(0);
+});
+
 test('moving a task with long destination names does not widen the dialog', async ({ page }) => {
   const path = await createTask(page);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(path);
   const dialog = taskModal(page);
-  const target = dialog.getByLabel('Move to another backlog item');
-  await expect(target.locator('option')).toHaveCount(2);
-  await target.selectOption({ index: 1 });
-  await target.focus();
+  const move = dialog.getByRole('button', { name: 'Move task…', exact: true });
+  await move.click();
+  const picker = dialog.locator('.move-popover:popover-open');
+  const target = picker.getByRole('radio', { name: /A very long destination item for the task/ });
+  const confirm = picker.getByRole('button', { name: 'Move task', exact: true });
+  await expect(picker.getByRole('radio')).toHaveCount(1);
+  await expect(confirm).toBeDisabled();
+  await target.check();
+  await expect(confirm).toBeEnabled();
   expect(
     await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollLeft === 0),
   ).toBe(true);
   expect(await target.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+  const search = picker.getByRole('searchbox');
+  await search.fill('Nonexistent');
+  await expect(picker.getByText('No matching items')).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await picker.getByRole('button', { name: 'Clear search' }).click();
+  await expect(target).not.toBeChecked();
+  await target.check();
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+  await expect(picker).toBeHidden();
+  await expect(dialog.locator('.move-origin strong')).toHaveText('Flight');
+  await move.click();
+  await expect(target).not.toBeChecked();
+  await search.fill('LONG DESTINATION');
+  await target.check();
+  await confirm.click();
+  await expect(dialog.locator('.move-origin strong')).toHaveText(
+    'A very long destination item for the task',
+  );
+  await expect(picker).toBeHidden();
 });
 
 test('loading Markdown preserves the anchored label picker, scrolling the task dismisses it', async ({
@@ -119,6 +183,33 @@ test('loading Markdown preserves the anchored label picker, scrolling the task d
   await expect(picker).toBeHidden();
 });
 
+test('long Workboard titles wrap and the full assignee name stays accessible', async ({ page }) => {
+  const project = await demoProject(page);
+  const name = 'Developer' + 'W'.repeat(48);
+  await page.route('/api' + project + '/board', async (route) => {
+    const response = await route.fetch();
+    const board: BoardView = await response.json();
+    board.name = 'Sprint'.repeat(12);
+    const column = board.columns[0]!;
+    column.name = 'Column'.repeat(10);
+    const task = board.cards[column.id]![0]!;
+    task.assignee = { id: 'dev', displayName: name, avatarUrl: null };
+    task.itemTitle = 'Feature'.repeat(12);
+    await route.fulfill({ response, json: board });
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(project + '/board');
+  const card = page.getByTestId('item-card').first();
+  const picker = card.getByTestId('card-assignee');
+  await expect(picker).toHaveAccessibleName(new RegExp(name));
+  await expect(picker.locator('.assignee-name')).toHaveCSS('text-overflow', 'ellipsis');
+  for (const element of [page.locator('html'), page.locator('.lane-head').first(), card, picker]) {
+    expect(await element.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await picker.click();
+  await expect(page.getByRole('menuitemradio', { name: 'Unassigned' })).toBeVisible();
+});
+
 test('Escape clears the scope confirmation and preserves the Workboard header layout', async ({
   page,
 }) => {
@@ -131,9 +222,11 @@ test('Escape clears the scope confirmation and preserves the Workboard header la
   await pill.click();
   const remove = page.getByRole('button', { name: 'Remove Ranged enemy from scope' });
   await remove.click();
-  await expect(page.getByTestId('scope').getByRole('button', { name: 'Cancel' })).toBeVisible();
+  const confirmation = page.getByRole('dialog', { name: 'Remove Ranged enemy from scope' });
+  await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await expect.poll(() => header.boundingBox()).toEqual(initial);
   await page.keyboard.press('Escape');
+  await expect(confirmation).toBeHidden();
   await expect(page.getByTestId('scope')).toBeHidden();
   await expect.poll(() => header.boundingBox()).toEqual(initial);
   await pill.click();

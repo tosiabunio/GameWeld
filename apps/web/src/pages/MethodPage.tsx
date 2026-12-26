@@ -3,7 +3,7 @@ import { BrandLink, SOURCE_URL } from '../components/Brand.tsx';
 import { LanguageSwitcher } from '../components/LanguageSwitcher.tsx';
 import { LocaleContext, t, type Lang } from '../i18n/index.ts';
 
-const RichTextMarkdown = lazy(() => import('../components/RichTextMarkdown.tsx'));
+const MethodArticle = lazy(() => import('../components/MethodArticle.tsx'));
 
 // Each language is a chunk of its own, so nobody downloads the text they do not read.
 const TEXTS: Record<Lang, () => Promise<{ default: string }>> = {
@@ -38,7 +38,7 @@ export function MethodPage() {
   }, [lang]);
 
   return (
-    <div className="method-page">
+    <div className="method-page" id="top">
       <header className="method-head">
         <BrandLink />
         <LanguageSwitcher />
@@ -52,7 +52,7 @@ export function MethodPage() {
           </p>
         ) : (
           <Suspense fallback={<p className="muted">{t('Loading…')}</p>}>
-            <RichTextMarkdown text={article.text} />
+            <MethodArticle key={lang} text={article.text} />
           </Suspense>
         )}
       </main>

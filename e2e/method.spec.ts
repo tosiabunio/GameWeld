@@ -27,7 +27,7 @@ test('the method is open to anyone, from the sign-in page and from the top bar',
   await page.getByRole('link', { name: 'Method', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'The GameWeld Method' })).toBeVisible();
   await page.getByRole('link', { name: 'GameWeld' }).click();
-  await expect(page.getByTestId('current-user')).toBeVisible();
+  await expect(page.getByTestId('profile-trigger')).toBeVisible();
 });
 
 test('sign-in and the method share the language selected before signing in', async ({ page }) => {

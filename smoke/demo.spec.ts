@@ -159,7 +159,8 @@ test(`gameweld.eu ${version} saves a draft offline and restores live updates`, a
       await expect.poll(light).not.toBe(connected);
       await expect.poll(light).toMatch(/^rgb\(/);
       await field.fill(text);
-      await expect(draft).toContainText('Draft saved in this browser');
+      await expect(draft.getByText('Draft saved', { exact: true })).toBeVisible();
+      await expect(draft.getByText('Locally for 7 days', { exact: true })).toBeVisible();
       await expect.poll(stored).toBe(true);
     });
 
@@ -181,7 +182,8 @@ test(`gameweld.eu ${version} saves a draft offline and restores live updates`, a
     await test.step('Reload to recover the draft, then clear it locally', async () => {
       await page.reload();
       await expect(field).toHaveValue(text);
-      await expect(draft).toContainText('Draft restored from this browser');
+      await expect(draft.getByText('Draft restored', { exact: true })).toBeVisible();
+      await expect(draft.getByText('Only in this browser', { exact: true })).toBeVisible();
       await field.clear();
       await expect(draft).toHaveCount(0);
       await expect.poll(stored).toBe(false);
@@ -198,7 +200,7 @@ async function checkQuickDraft(group: Locator, label: string) {
   const status = group.getByTestId('draft-status');
   const { text, stored } = draftMarker(page);
   await field.fill(text);
-  // Quick entry only shows a message on recovery or storage failure.
+  // Wait for the local write before reloading either quick entry form.
   await expect.poll(stored).toBe(true);
   await page.reload();
   await expect(field).toHaveValue(text);

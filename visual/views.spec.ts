@@ -1,4 +1,5 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import type { ProjectSummary } from '@gameweld/domain';
 import type { BoardView } from '@gameweld/domain';
 import manifest from '../package.json' with { type: 'json' };
 import { taskModal } from '../e2e/helpers.ts';
@@ -97,8 +98,26 @@ test.describe('public pages', () => {
   });
 });
 
-test('projects and new project form', async ({ page }) => {
+// The card colour is derived from the project's randomly generated ID. Give the
+// demo card a stable ID only in screenshots that never follow the project link.
+async function openProjectList(page: Page) {
+  await page.route('**/api/projects', async (route) => {
+    const response = await route.fetch();
+    const list: ProjectSummary[] = await response.json();
+    await route.fulfill({
+      response,
+      json: list.map((project) =>
+        project.name === 'Demo project'
+          ? { ...project, id: '00000000-0000-4000-8000-000000000000' }
+          : project,
+      ),
+    });
+  });
   await projects(page);
+}
+
+test('projects and new project form', async ({ page }) => {
+  await openProjectList(page);
   await snapshot(page, 'projects');
   await page.locator('a[href="/projects/new"]').click();
   await expect(page.locator('form input[required]').first()).toBeFocused();
@@ -107,7 +126,7 @@ test('projects and new project form', async ({ page }) => {
 });
 
 test('user profile, picture and language preference', async ({ page }) => {
-  await projects(page);
+  await openProjectList(page);
   await Promise.all([
     expect(loadedJson(page, '**/api/me/avatar')).resolves.toBeNull(),
     expect(loadedJson(page, '**/api/me/tokens')).resolves.toEqual([]),
@@ -115,25 +134,22 @@ test('user profile, picture and language preference', async ({ page }) => {
   ]);
   const profile = page.getByRole('dialog');
   await expect(profile.locator('.profile-card strong')).toHaveText('Dana Director');
-  const language = profile.getByRole('combobox', { name: /^(Language|Język)$/ });
-  await expect(language).toHaveValue('auto');
+  const language = profile.getByRole('navigation', { name: /^(Language|Język)$/ });
+  await expect(language.getByRole('button', { name: /^Auto/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await fits(profile);
   await fits(profile.locator('.token-form'));
-  // A native select can clip the selected label without reporting any scrollWidth overflow.
-  const clipped = await language.evaluate((select) => {
-    const probe = select.cloneNode(true) as HTMLSelectElement;
-    probe.style.cssText = 'position:absolute; visibility:hidden; width:max-content; max-width:none';
-    select.after(probe);
-    const missing = probe.getBoundingClientRect().width - select.getBoundingClientRect().width;
-    probe.remove();
-    return missing;
-  });
-  expect(clipped).toBeLessThanOrEqual(0);
+  await fits(language);
+  const choices = language.getByRole('button');
+  await expect(choices).toHaveText(['Auto', 'English', 'Polski']);
+  for (const choice of await choices.all()) await fits(choice);
   await snapshot(page, 'profile');
 });
 
 test('notification panel', async ({ page }) => {
-  await projects(page);
+  await openProjectList(page);
   await Promise.all([
     expect(loadedJson(page, '**/api/notifications')).resolves.toMatchObject({
       unread: 0,
@@ -145,7 +161,12 @@ test('notification panel', async ({ page }) => {
   const panel = page.getByTestId('notifications');
   await expect(panel.locator('p.muted')).toBeVisible();
   await fits(panel);
-  await expect(panel).toBeInViewport({ ratio: 1 });
+  // WebKit rounds the scrollport of a panel with fractional line heights. Check the
+  // entire outer box and verify that none of the empty state needs scrolling.
+  const popover = page.locator('.notifications-popover');
+  await expect(popover).toBeInViewport({ ratio: 1 });
+  await fits(popover);
+  expect(await popover.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
   await snapshot(page, 'notifications');
 });
 
@@ -176,7 +197,9 @@ test('Breakdown navigation, selected item and task details', async ({ page }) =>
 
   const item = nav.getByRole('link', { name: /Ranged enemy/ });
   await item.click();
-  await expect(item).toHaveAttribute('aria-current', 'page');
+  // On narrow screens the navigation collapses after selection.
+  await expect(nav.locator('a[aria-current="page"]')).toContainText('Ranged enemy');
+  if (await page.locator('.item-nav-toggle').isVisible()) await expect(nav).toBeHidden();
   await expect(page.locator('.item-intro .description-text p')).toBeVisible();
   await expect(page.getByTestId('task-row')).toHaveCount(3);
   await expect(page.getByTestId('dependencies').locator('select option')).toHaveCount(4);
@@ -184,11 +207,39 @@ test('Breakdown navigation, selected item and task details', async ({ page }) =>
   await fits(page.locator('.breakdown-tasks'));
   await snapshot(page, 'breakdown', { fullPage: true });
 
+  // This page alone gets a checklist item. No writes to the shared project.
+  await page.route(/[/]api[/]projects[/][^/]+[/]tasks[/][^/?]+$/, async (route) => {
+    const response = await route.fetch();
+    const task = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...task,
+        checklist: { total: 1, done: 0 },
+        checklistItems: [{ id: 'aim', title: 'Check aim', done: false }],
+      },
+    });
+  });
   await page.getByTestId('tasks-code').getByRole('link', { name: 'Targeting' }).click();
   const dialog = taskModal(page);
   await expect(dialog.locator('.description-text li')).toHaveCount(2);
   await fits(dialog);
   await snapshot(page, 'task');
+  const list = dialog.getByTestId('checklist');
+  await fits(list.locator('form'));
+  await list.getByRole('button', { name: 'Check aim', exact: true }).click();
+  const edit = list.locator('li form');
+  await edit.getByRole('textbox').fill('Check aim '.repeat(24));
+  await fits(edit);
+  await fits(edit.locator('.edit-actions'));
+  await expect(edit.getByRole('button')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(edit).toHaveCount(0);
+  await list.locator('.checklist-remove').click();
+  const confirmation = dialog.locator('.step-delete-dialog');
+  await fits(confirmation);
+  await fits(confirmation.locator('.action-foot'));
+  await expect(confirmation).toBeInViewport({ ratio: 1 });
 });
 
 test('My tasks before and after assignment', async ({ page }) => {

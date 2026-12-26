@@ -15,7 +15,7 @@ test('what one member does shows up for another without a reload', async ({ brow
   try {
     await signIn(director, 'director');
     await director.getByRole('link', { name: 'New project' }).click();
-    await director.getByLabel('Name', { exact: true }).fill('Live project');
+    await director.getByLabel('Project name', { exact: true }).fill('Live project');
     await director.getByRole('button', { name: 'Create project' }).click();
     const member = director.getByRole('form', { name: 'Add member' });
     await member.getByLabel('Email').fill('developer@gameweld.local');
@@ -84,7 +84,8 @@ test('what one member does shows up for another without a reload', async ({ brow
     const before = waiting.length + unread;
     if (before) await expect(count).toHaveText(String(before));
     else await expect(count).toHaveCount(0);
-    await taskModal(director).getByLabel('Assignee').selectOption({ label: 'Devin Developer' });
+    await taskModal(director).getByTestId('task-assignee').click();
+    await taskModal(director).getByRole('menuitemradio', { name: 'Devin Developer' }).click();
     await expect(count).toHaveText(String(before + 1));
     await taskModal(developer).getByRole('button', { name: 'Close task' }).click();
     await expect(theirCards.filter({ hasText: 'Phase two, enraged' })).toBeVisible();

@@ -5,7 +5,7 @@ test('a member makes API tokens, uses them, sees their changes in history, and r
   page,
 }) => {
   await signIn(page, 'director');
-  await page.getByTestId('current-user').click();
+  await page.getByTestId('profile-trigger').click();
   const profile = page.getByRole('dialog', { name: 'Your profile' });
   const tokens = profile.getByRole('region', { name: 'API tokens' });
   await expect(tokens).toBeVisible();
@@ -65,7 +65,7 @@ test('a member makes API tokens, uses them, sees their changes in history, and r
   await expect(entry.getByTestId('history-via')).toHaveText(' · via Claude');
 
   // Revoked, it stops working at once.
-  await page.getByTestId('current-user').click();
+  await page.getByTestId('profile-trigger').click();
   const claude = row('Claude');
   await expect(claude).toContainText('last used');
   await tokens.getByRole('button', { name: 'Revoke Claude' }).click();

@@ -27,7 +27,7 @@ const colourOf = (img: Locator) =>
 
 test('a user uploads a picture, chooses its circle, and is shown by it', async ({ page }) => {
   await signIn(page, 'tester');
-  await page.getByTestId('current-user').click();
+  await page.getByTestId('profile-trigger').click();
   const profile = page.getByRole('dialog', { name: 'Your profile' });
   await expect(profile).toBeVisible();
   const me = page.locator('.topbar .me .avatar');
@@ -89,7 +89,7 @@ test('a user uploads a picture, chooses its circle, and is shown by it', async (
   // Removing it brings the initials back. The profile opens over the Workboard, and closing it
   // leaves the viewer there.
   const board = page.url();
-  await page.getByTestId('current-user').click();
+  await page.getByTestId('profile-trigger').click();
   await profile.getByRole('button', { name: 'Remove picture' }).click();
   await expect(profile.getByRole('status')).toContainText('Picture removed');
   await expect(me).toHaveText('TT');

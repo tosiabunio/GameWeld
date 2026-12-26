@@ -3,13 +3,13 @@ import { useState, type SubmitEvent } from 'react';
 import { api } from '../api.ts';
 import { formatDateTime, t, tj } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
-import { Comments } from './Comments.tsx';
+import { CardIcon } from './CardIcon.tsx';
 import { useProject } from '../pages/ProjectPage.tsx';
 
 /**
  * Section 11: acceptance is an explicit action separate from task completion. Shows the accept
  * and reject controls while the item is Ready for Review, the current acceptance while Done, the
- * acceptance history, and the item's comments (rejections are comments).
+ * acceptance history, and the consequences of changing tasks.
  */
 export function ReviewPanel({
   item,
@@ -20,7 +20,7 @@ export function ReviewPanel({
 }) {
   const { project } = useProject();
   const canAccept = project.permissions['item.accept'];
-  const canComment = project.permissions['task.work'];
+  const canReopen = project.permissions['task.work'] && !item.archived;
   const [mode, setMode] = useState<'idle' | 'accept' | 'reject'>('idle');
   const [note, setNote] = useState('');
   const [error, setError] = useErrorMessage();
@@ -40,16 +40,15 @@ export function ReviewPanel({
     }
   }
 
-  const showPanel =
-    item.state !== 'open' ||
-    item.acceptanceHistory.length > 0 ||
-    item.comments.length > 0 ||
-    canComment;
-  if (!showPanel) return null;
+  const hasHistory = item.acceptanceHistory.some((a) => a.invalidatedAt);
+  if (item.state === 'open' && !hasHistory && !error) return null;
 
   return (
-    <section className="panel review" aria-labelledby="review-heading" data-testid="review">
-      <h2 id="review-heading">{t('Review')}</h2>
+    <section
+      className={`panel review group-${item.state}`}
+      aria-label={t('Review')}
+      data-testid="review"
+    >
       {error && (
         <p className="error" role="alert">
           {error}
@@ -58,18 +57,26 @@ export function ReviewPanel({
 
       {item.state === 'ready_for_review' && (
         <div className="review-state">
-          <p>
-            {tj(
-              '<1>Ready for Review.</1> Every task is complete; the item awaits acceptance.',
-              undefined,
-              { 1: (s) => <strong>{s}</strong> },
-            )}
-            {!canAccept &&
-              t(' A Game Director or a member with the acceptance permission accepts it.')}
-          </p>
+          <div className="review-message">
+            <CardIcon name="review" size={18} />
+            <div>
+              <strong>{t('Every task is complete. This item is ready for approval.')}</strong>
+              {!canAccept && (
+                <p>
+                  {t(' A Game Director or a member with the acceptance permission accepts it.')}
+                </p>
+              )}
+              {canReopen && (
+                <p data-testid="reopen-warning">
+                  {t('Adding or reopening a task will return this item to Open.')}
+                </p>
+              )}
+            </div>
+          </div>
           {canAccept && mode === 'idle' && (
             <div className="row">
               <button type="button" className="primary" onClick={() => setMode('accept')}>
+                <CardIcon name="done" />
                 {t('Accept as Done')}
               </button>
               <button type="button" onClick={() => setMode('reject')}>
@@ -150,7 +157,14 @@ export function ReviewPanel({
         </p>
       )}
 
-      {item.acceptanceHistory.some((a) => a.invalidatedAt) && (
+      {item.state === 'done' && canReopen && (
+        <p className="muted small" data-testid="reopen-warning">
+          {t(
+            'This item is accepted. Adding or reopening a task returns it to Open; the acceptance stays in history.',
+          )}
+        </p>
+      )}
+      {hasHistory && (
         <details className="history">
           <summary>{t('Acceptance history')}</summary>
           <ul className="links">
@@ -176,14 +190,6 @@ export function ReviewPanel({
           </ul>
         </details>
       )}
-
-      <h3>{t('Comments')}</h3>
-      <Comments
-        owner={{ itemId: item.id }}
-        comments={item.comments}
-        canComment={canComment}
-        onChanged={onChanged}
-      />
     </section>
   );
 }

@@ -72,7 +72,11 @@ test('quick open finds tasks, items, sections, and projects from the keyboard', 
   expect(empty.ok()).toBe(true);
   expect(await empty.json()).toMatchObject({ tasks: [], items: [] });
   await expect(field).toHaveValue('zzzz-nothing');
-  await expect(palette).toContainText('Nothing found.');
+  await expect(palette).toContainText('No results for “zzzz-nothing”');
+  await palette.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('');
+  await expect(results.first()).toHaveText('Backlog');
   await page.keyboard.press('Escape');
   await expect(palette).toHaveCount(0);
 });

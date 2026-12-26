@@ -77,6 +77,8 @@ export interface CardRenderContext {
 
 export interface CardLanesProps<T extends { id: string; title: string }> {
   lanes: Lane<T>[];
+  /** On phones, open the first populated lane once, leaving later navigation to the user. */
+  startWithCards?: boolean;
   /** Whether the current user may drag at all. */
   canDrag: boolean;
   /** Per-card override, for example to pin cards that are not open. */
@@ -142,6 +144,7 @@ export function useCollapsedLanes(key: string | undefined) {
 
 export function CardLanes<T extends { id: string; title: string }>({
   lanes,
+  startWithCards = false,
   canDrag,
   isDraggable,
   canDrop,
@@ -250,7 +253,26 @@ export function CardLanes<T extends { id: string; title: string }>({
     window.addEventListener('resize', measureTop);
     return () => window.removeEventListener('resize', measureTop);
   }, [measureTop]);
-  const [mobileLane, setMobileLane] = useState(lanes[0]?.id ?? '');
+  const [initialIndex] = useState(() =>
+    startWithCards && window.matchMedia('(max-width: 560px)').matches
+      ? Math.max(
+          0,
+          lanes.findIndex((lane) => lane.items.length > 0),
+        )
+      : 0,
+  );
+  const [mobileLane, setMobileLane] = useState(lanes[initialIndex]?.id ?? '');
+  useLayoutEffect(() => {
+    if (initialIndex) showMobileLane(initialIndex);
+  }, [initialIndex]);
+
+  function showMobileLane(index: number) {
+    const container = laneStrip.current;
+    const lane = container?.children[index];
+    if (container && lane)
+      container.scrollLeft +=
+        lane.getBoundingClientRect().left - container.getBoundingClientRect().left;
+  }
   const [hidden, setHidden] = useState({ left: 0, right: 0 });
   const shownIndex = Math.max(
     0,
@@ -584,12 +606,7 @@ export function CardLanes<T extends { id: string; title: string }>({
           onChange={(event) => {
             const id = event.target.value;
             setMobileLane(id);
-            const index = lanes.findIndex((lane) => lane.id === id);
-            const container = laneStrip.current;
-            const lane = container?.children[index];
-            if (container && lane)
-              container.scrollLeft +=
-                lane.getBoundingClientRect().left - container.getBoundingClientRect().left;
+            showMobileLane(lanes.findIndex((lane) => lane.id === id));
           }}
         >
           {lanes.map((lane) => (

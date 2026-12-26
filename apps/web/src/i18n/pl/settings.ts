@@ -4,17 +4,19 @@ export const texts: Record<string, string> = {
   // The heading of the section, where common's „Archiwizuj” is the button.
   'Archive [heading]': 'Archiwizacja',
   // Settings form
+  General: 'Ogólne',
   'Only a Game Director can change settings.': 'Tylko Dyrektor gry może zmieniać ustawienia.',
   'Workboard scope limit': 'Limit zakresu Tablicy',
   'Restrict moving tasks into Done to Testers':
-    'Tylko Testerzy mogą przenosić zadania do kolumny „Gotowe”',
+    'Tylko testerzy mogą przenosić zadania do kolumny „Gotowe”.',
   'Save settings': 'Zapisz ustawienia',
   'Settings saved.': 'Ustawienia zapisano.',
   'Could not save': 'Nie udało się zapisać',
 
   // Members
-  Members: 'Członkowie',
-  Member: 'Członek',
+  Team: 'Zespół',
+  You: 'Ty',
+  'Item approval': 'Akceptacja elementów',
   'May accept items': 'Może akceptować elementy',
   '(you)': '(ty)',
   '{name} is {role}': '{name} – rola: {role}',
@@ -27,16 +29,16 @@ export const texts: Record<string, string> = {
   'Could not remove the member': 'Nie udało się usunąć członka projektu',
 
   // Adding a member
-  'Add member': 'Dodaj członka',
+  'Add member': 'Dodaj osobę',
   Email: 'E-mail',
   'name@example.com': 'imie@example.com',
-  'Anyone with a Google account. For mailboxes outside Gmail or Google Workspace, ask the instance administrator to send a confirmation code.':
-    'Każdy, kto ma konto Google. Jeśli poczta działa poza Gmailem lub Google Workspace, poproś administratora instancji o wysłanie kodu potwierdzającego.',
+  'A Google account is required. For mailboxes outside Gmail or Google Workspace, ask the instance administrator to send a confirmation code.':
+    'Wymagane jest konto Google. Jeśli poczta działa poza Gmailem lub Google Workspace, poproś administratora o wysłanie kodu potwierdzającego.',
   '{email} is invited. GameWeld sends no e-mail: tell them to sign in at {address} with that address.':
     'Zaproszono {email}. GameWeld nie wysyła e-maili: przekaż tej osobie, żeby zalogowała się na {address} tym adresem.',
 
   // Invitations
-  'Invited, not signed in yet': 'Zaproszeni, jeszcze niezalogowani',
+  'Pending invitations': 'Oczekujące zaproszenia',
   'Invited by': 'Zaprasza',
   'Cancel invitation': 'Anuluj zaproszenie',
   'Cancel the invitation for {email}': 'Anuluj zaproszenie dla: {email}',
@@ -48,24 +50,23 @@ export const texts: Record<string, string> = {
   'Archived project': 'Projekt zarchiwizowany',
   'This project is archived and hidden from the active list. Nothing was deleted.':
     'Ten projekt jest zarchiwizowany i ukryty na liście aktywnych. Nic nie zostało usunięte.',
-  'Archiving hides the project from the active list. Nothing is deleted, and it can be restored later.':
-    'Archiwizacja ukrywa projekt na liście aktywnych. Nic nie jest usuwane, a projekt można później przywrócić.',
+  'The project will disappear from the active list. You can restore it with all its data at any time.':
+    'Projekt zniknie z listy aktywnych. Możesz go w każdej chwili przywrócić wraz ze wszystkimi danymi.',
   'Restore project': 'Przywróć projekt',
   'Archive project': 'Archiwizuj projekt',
   'Could not change the archive state': 'Nie udało się zmienić stanu archiwizacji',
 
   // Export
   'Import and export': 'Import i eksport',
-  Export: 'Eksport',
-  'Everything in the project as one JSON document: settings, members, labels, items, tasks with their checklists, comments and links, Workboards, requests, and the whole activity history. Attachments are listed by name; the files stay here. Or the tasks alone, one per row, for a spreadsheet.':
-    'Cały projekt w jednym dokumencie JSON: ustawienia, członkowie, etykiety, elementy, zadania z listami kontrolnymi, komentarzami i linkami, Tablice, prośby oraz cała historia aktywności. Załączniki są wymienione z nazwy; pliki zostają tutaj. Albo same zadania, po jednym w wierszu, do arkusza kalkulacyjnego.',
-  'Export the project (JSON)': 'Eksportuj projekt (JSON)',
-  'Export the tasks (CSV)': 'Eksportuj zadania (CSV)',
+  'Download the project or a list of tasks for a spreadsheet. The JSON export includes attachment names only.':
+    'Pobierz dane projektu lub listę zadań do arkusza. Eksport JSON zawiera nazwy załączników, bez samych plików.',
+  'Project (JSON)': 'Projekt (JSON)',
+  'Tasks (CSV)': 'Zadania (CSV)',
 
   // Import from Trello. The menu entries are quoted as Trello shows them, with a gloss.
   'Import from Trello': 'Import z Trello',
-  'In Trello, open the board’s menu, then “Print, export, and share”, then “Export as JSON”. Archived lists and cards are left out. Everything arrives in the Backlog under Should Have, unplaced: what enters a Workboard is decided here. Card members are not brought over.':
-    'W Trello otwórz menu tablicy, potem „Print, export, and share” (Drukuj, eksportuj i udostępnij), a następnie „Export as JSON” (Eksportuj jako JSON). Zarchiwizowane listy i karty są pomijane. Wszystko trafia do Backlogu jako Should Have, poza tablicą: o tym, co wchodzi na Tablicę, decyduje się tutaj. Członkowie kart nie są przenoszeni.',
+  'In the Trello board menu, choose “Print, export, and share”, then “Export as JSON”. The import skips archived lists and cards, and ignores assignments. Items go to the Backlog as Should Have, outside the Workboard.':
+    'W menu tablicy Trello wybierz „Print, export, and share”, a następnie „Export as JSON”. Import pomija zarchiwizowane listy i karty oraz przypisania osób. Dane trafią do Backlogu jako Should Have, poza Tablicą.',
   'That file is not JSON. In Trello: board menu → Print, export, and share → Export as JSON.':
     'Ten plik nie jest w formacie JSON. W Trello: menu tablicy → Print, export, and share → Export as JSON.',
   'A Trello card becomes': 'Karta Trello staje się',
