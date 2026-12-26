@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Keep the merge history and push credentials, but skip historical screenshot blobs.
           fetch-depth: 0
+          sparse-checkout: scripts
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -54,9 +56,16 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://gameweld:gameweld@localhost:5433/gameweld_test
     steps:
-      - uses: actions/checkout@v7
+      # Keep all sources, configs and tests. Only visual jobs compare the reference images.
+      - &source-checkout
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.sha || github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/visual/baselines/
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -93,9 +102,7 @@ jobs:
       - &start-timer
         name: Record start of browser job steps
         run: echo "BROWSER_STEPS_START=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.version.outputs.sha || github.sha }}
+      - *source-checkout
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -152,6 +159,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.sha || github.sha }}
+          persist-credentials: false
+          # Chromium keeps its viewport folders directly under baselines.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/visual/baselines/*/
+            /visual/baselines/${{ matrix.browser == 'chromium' && '[0-9]*' || matrix.browser }}/
       - name: Compare screenshots and check responsive layouts in ${{ matrix.browser }}
         shell: bash scripts/browser-step.sh {0}
         env:
@@ -185,9 +199,11 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v7
+      - &report-checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
+          sparse-checkout: scripts
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -270,9 +286,7 @@ jobs:
     env:
       PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.version.outputs.sha || github.sha }}
+      - *source-checkout
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         if: env.PUBLISH == 'true'
@@ -319,9 +333,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
+      - *report-checkout
       - uses: actions/setup-node@v7
         with:
           node-version: 22
