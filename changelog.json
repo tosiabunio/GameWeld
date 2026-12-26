@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.165",
+    "sha": "cade4a50bb1ee7506355de973cdf810f8d4cd390",
+    "mergedAt": "2026-12-26T23:11:02Z",
+    "pr": 55,
+    "title": "Szybsze przygotowanie testów przed wydaniem aplikacji",
+    "body": "Przyspieszyliśmy przygotowanie automatycznych testów przed wydaniem aplikacji. Każda przeglądarka pobiera teraz tylko potrzebne jej obrazy wzorcowe. Nadal sprawdzamy te same widoki w obu językach i motywach na czterech rozmiarach ekranu."
+  },
+  {
     "version": "1.0.164",
     "sha": "ed47aaf0ff254e258a2e11337ca6eba5611f7af5",
     "mergedAt": "2026-12-26T22:19:37Z",
