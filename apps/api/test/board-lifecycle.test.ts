@@ -112,6 +112,30 @@ describe('board lifecycle regressions', () => {
     ).toBe(201);
   });
 
+  it('inserts a column in the previewed gap and rejects a stale preview', async () => {
+    const { boardUrl } = await fixture();
+    const url = `${boardUrl}/columns`;
+    const add = async (name: string, neighbours: object = {}) => {
+      const response = await post(url, { name, ...neighbours });
+      expect(response.statusCode).toBe(201);
+      return response.json<BoardView>().columns.filter((column) => column.kind === 'intermediate');
+    };
+    const last = (await add('Review'))[0]!;
+    const start = { afterColumnId: null, beforeColumnId: last.id };
+    const first = (await add('In progress', start))[0]!;
+    const gap = { afterColumnId: first.id, beforeColumnId: last.id };
+    expect((await add('Testing', gap)).map((c) => c.name)).toEqual([
+      'In progress',
+      'Testing',
+      'Review',
+    ]);
+    expect((await post(url, { name: 'Stale gap', ...gap })).statusCode).toBe(409);
+    expect((await post(url, { name: 'Stale start', ...start })).statusCode).toBe(409);
+    const end = { afterColumnId: last.id, beforeColumnId: null };
+    expect((await add('Release', end)).at(-1)?.name).toBe('Release');
+    expect((await post(url, { name: 'Stale end', ...end })).statusCode).toBe(409);
+  });
+
   it('deletes an empty column while preserving returned placements and rejecting stale column IDs', async () => {
     const f = await fixture();
     await post(`${f.boardUrl}/scope`, { itemId: f.itemId });

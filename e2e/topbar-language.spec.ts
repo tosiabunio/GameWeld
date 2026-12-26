@@ -13,7 +13,7 @@ test('the top bar switches the whole page in place and shares the profile prefer
   await expect(english).toHaveAttribute('aria-current', 'true');
   await expect(polish).toHaveText('PL');
   await page.getByRole('link', { name: 'Demo project' }).click();
-  const draft = page.getByTestId('lane-must').locator('.add-item input');
+  const draft = page.getByTestId('lane-must').locator('.add-item').getByRole('textbox');
   await draft.fill('Keep this draft');
   const original = await draft.elementHandle();
   const url = page.url();
@@ -26,7 +26,7 @@ test('the top bar switches the whole page in place and shares the profile prefer
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(bar.getByRole('link', { name: 'Podział' })).toBeVisible();
   await expect(page.getByTestId('lane-done').locator('h3')).toContainText('Gotowe');
-  await expect(draft).toHaveAttribute('placeholder', 'Nowy element backlogu');
+  await expect(draft).toHaveAttribute('placeholder', 'Nowy element');
   await expect(draft).toHaveValue('Keep this draft');
   expect(await original.evaluate((el) => el.isConnected)).toBe(true);
   await expect(page).toHaveURL(url);
@@ -38,10 +38,13 @@ test('the top bar switches the whole page in place and shares the profile prefer
   await dialog.getByRole('button', { name: 'English' }).click();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(polish).toHaveAttribute('aria-current', 'true');
-  await page.getByTestId('current-user').click();
-  const language = dialog.getByRole('combobox', { name: 'Język' });
-  await expect(language).toHaveValue('pl');
-  await language.selectOption('en');
+  await page.getByTestId('profile-trigger').click();
+  const language = dialog.getByRole('navigation', { name: 'Język' });
+  await expect(language.getByRole('button', { name: 'Polski' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await language.getByRole('button', { name: 'English' }).click();
   await dialog.getByRole('button', { name: 'Close profile' }).click();
   await expect(english).toHaveAttribute('aria-current', 'true');
   await expect(draft).toHaveValue('Keep this draft');
@@ -58,23 +61,27 @@ test('restoring the browser language in the profile keeps the profile and draft 
 }) => {
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'Demo project' }).click();
-  const draft = page.getByTestId('lane-must').locator('.add-item input');
+  const draft = page.getByTestId('lane-must').locator('.add-item').getByRole('textbox');
   await draft.fill('Keep this draft');
   const original = await draft.elementHandle();
   const bar = page.getByRole('banner');
   await bar.getByRole('button', { name: 'Polski' }).click();
-  await page.getByTestId('current-user').click();
+  await page.getByTestId('profile-trigger').click();
   const dialog = page.getByRole('dialog');
-  const language = dialog.getByRole('combobox', { name: /Język|Language/ });
-  await expect(language).toHaveValue('pl');
-  await language.selectOption({ label: 'Automatycznie (język przeglądarki)' });
-  await expect(language).toHaveValue('auto');
+  const language = dialog.getByRole('navigation', { name: /Język|Language/ });
+  await expect(language.getByRole('button', { name: 'Polski' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  const automatic = language.getByRole('button', { name: /^Auto/ });
+  await automatic.click();
+  await expect(automatic).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog).toHaveAccessibleName('Your profile');
   await dialog.getByRole('button', { name: 'Close profile' }).click();
   await expect(bar.getByRole('button', { name: /^Auto/ })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => localStorage.getItem('gameweld:lang'))).toBeNull();
   await expect(draft).toHaveValue('Keep this draft');
-  await expect(draft).toHaveAttribute('placeholder', 'New backlog item');
+  await expect(draft).toHaveAttribute('placeholder', 'New item');
   expect(await original.evaluate((el) => el.isConnected)).toBe(true);
 });
 

@@ -54,6 +54,7 @@ const archiveSchema = z.object({ returnUnfinished: z.boolean().default(false) })
 const createColumnSchema = z.object({
   name: z.string().trim().min(1).max(100),
   afterColumnId: uuid.nullish(),
+  beforeColumnId: uuid.nullish(),
 });
 const updateColumnSchema = z.object({
   version: z.number().int(),
@@ -650,7 +651,8 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
     projectRoute('board.manage', {
       id: 'createColumn',
       summary: 'Add an intermediate column',
-      description: 'After afterColumnId, or else just before Done.',
+      description:
+        'Insert between adjacent intermediate columns. Omit beforeColumnId to append before Done.',
       body: createColumnSchema,
       response: { status: 201, schema: schema.BoardView },
     }),
@@ -665,7 +667,7 @@ export const boardRoutes: FastifyPluginAsync = async (app) => {
           tx,
           boardId,
           parsed.data.afterColumnId ?? null,
-          null,
+          parsed.data.beforeColumnId,
           null,
         );
         const created = await tx.query<{ id: string }>(
@@ -1146,7 +1148,7 @@ async function intermediateRank(
   tx: Queryable,
   boardId: string,
   afterId: string | null,
-  beforeId: string | null,
+  beforeId: string | null | undefined,
   selfId: string | null,
 ): Promise<string> {
   const cols = (
@@ -1155,6 +1157,13 @@ async function intermediateRank(
       [boardId],
     )
   ).rows;
+  // A creation preview also pins the outer edges. rankForMove normally allows an
+  // unspecified neighbour to shift when another user inserts at the start or end.
+  if (selfId === null && beforeId !== undefined) {
+    const index = afterId ? cols.findIndex((column) => column.id === afterId) + 1 : 0;
+    if ((cols[index]?.id ?? null) !== beforeId)
+      throw conflict('The column order changed. Reload and try again.');
+  }
   return rankForMove(cols, selfId, afterId, beforeId, (id, key) =>
     tx.query('UPDATE board_columns SET rank=$2 WHERE id=$1', [id, key]),
   );

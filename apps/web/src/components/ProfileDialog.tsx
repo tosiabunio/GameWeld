@@ -1,13 +1,15 @@
 import type { AvatarCrop, MyAvatar } from '@gameweld/domain';
 import { PREVIEW_IMAGE_TYPES } from '@gameweld/domain';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.ts';
-import { LANGUAGES, LocaleContext, t, type Lang } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
 import { useCurrentUser, useSession } from '../session.tsx';
 import { ApiTokens } from './ApiTokens.tsx';
 import { AvatarCropper } from './AvatarCropper.tsx';
 import { Avatar } from './Brand.tsx';
+import { CardIcon } from './CardIcon.tsx';
+import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 
 type Editing = { src: string; file: File } | { src: string; initial: AvatarCrop };
 
@@ -19,7 +21,6 @@ type Editing = { src: string; file: File } | { src: string; initial: AvatarCrop 
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const user = useCurrentUser();
-  const { lang, setLang, browser, pending, error: languageError } = useContext(LocaleContext);
   const { refresh } = useSession();
   const [avatar, setAvatar] = useState<MyAvatar | null | undefined>(undefined);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -109,20 +110,68 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
           </svg>
         </button>
       </header>
-      <section className="panel" aria-labelledby="picture-heading">
-        <h2 id="picture-heading">{t('Picture')}</h2>
+
+      <section className="panel profile-picture" aria-labelledby="picture-heading">
+        <h2 id="picture-heading">
+          <CardIcon name="picture" size={17} />
+          {t('Profile picture')}
+        </h2>
         <div className="profile-card">
-          <Avatar name={user.displayName} url={user.avatarUrl} size={96} />
-          <div>
+          <Avatar name={user.displayName} url={user.avatarUrl} size={60} />
+          <div className="profile-identity">
             <strong>{user.displayName}</strong>
             {user.email && <p className="muted small">{user.email}</p>}
-            <p className="muted small">
-              {t(
-                'Shown in the top bar, on the cards assigned to you, and when someone picks an assignee. Without a picture, your initials are used.',
-              )}
-            </p>
           </div>
+          {!editing && (
+            <div className="row">
+              <label className="button primary">
+                <CardIcon name="upload" size={15} />
+                {avatar ? t('Upload a new picture') : t('Upload a picture')}
+                <input
+                  type="file"
+                  className="sr-only"
+                  accept={[...PREVIEW_IMAGE_TYPES].join(',')}
+                  onChange={(e) => {
+                    choose(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              {avatar && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      // The source keeps its URL, so ask past the cache for the current one.
+                      setEditing({
+                        src: `${avatar.sourceUrl}?v=${encodeURIComponent(avatar.avatarUrl)}`,
+                        initial: avatar.crop,
+                      })
+                    }
+                  >
+                    {t('Change the circle')}
+                  </button>
+                  <button
+                    type="button"
+                    className="quiet"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await api.deleteAvatar();
+                        return null;
+                      }, 'Picture removed; your initials are shown instead.')
+                    }
+                  >
+                    {t('Remove picture')}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
+        <p className="muted small">
+          {t('Your picture or initials appear in the top bar and on task cards.')}
+        </p>
         {error && (
           <p className="error" role="alert">
             {error}
@@ -133,7 +182,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
             {t(status)}
           </p>
         )}
-        {editing ? (
+        {editing && (
           <AvatarCropper
             key={editing.src}
             src={editing.src}
@@ -148,77 +197,16 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
               )
             }
           />
-        ) : (
-          <div className="row">
-            <label className="button primary">
-              {avatar ? t('Upload a new picture') : t('Upload a picture')}
-              <input
-                type="file"
-                className="sr-only"
-                accept={[...PREVIEW_IMAGE_TYPES].join(',')}
-                onChange={(e) => {
-                  choose(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </label>
-            {avatar && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    // The source keeps its URL, so ask past the cache for the current one.
-                    setEditing({
-                      src: `${avatar.sourceUrl}?v=${encodeURIComponent(avatar.avatarUrl)}`,
-                      initial: avatar.crop,
-                    })
-                  }
-                >
-                  {t('Change the circle')}
-                </button>
-                <button
-                  type="button"
-                  className="quiet"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await api.deleteAvatar();
-                      return null;
-                    }, 'Picture removed; your initials are shown instead.')
-                  }
-                >
-                  {t('Remove picture')}
-                </button>
-              </>
-            )}
-          </div>
         )}
       </section>
-      <section className="panel" aria-labelledby="language-heading">
-        <h2 id="language-heading">{t('Language')}</h2>
-        <select
-          aria-label={t('Language')}
-          value={browser?.active ? 'auto' : (pending ?? lang)}
-          aria-busy={!!pending}
-          onChange={(e) => {
-            if (e.target.value === 'auto') browser?.select();
-            else setLang(e.target.value as Lang);
-          }}
-        >
-          <option value="auto">{t('Automatic (browser language)')}</option>
-          {Object.entries(LANGUAGES).map(([code, name]) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </select>
-        {languageError && (
-          <p role="alert" className="error small">
-            {languageError}
-          </p>
-        )}
+      <section className="panel profile-language" aria-labelledby="language-heading">
+        <h2 id="language-heading">
+          <CardIcon name="globe" size={17} />
+          {t('App language')}
+        </h2>
+        <LanguageSwitcher />
         <p className="muted small">
-          {t('Choose Automatic to follow your browser again. This clears your saved language.')}
+          {t('Auto follows your browser language and clears your saved choice.')}
         </p>
       </section>
       <ApiTokens />

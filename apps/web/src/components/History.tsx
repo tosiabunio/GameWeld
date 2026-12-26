@@ -1,9 +1,11 @@
-import type { ActivityEntry, ActivityQuery } from '@gameweld/domain';
+import type { ActivityEntry, ActivityQuery, BoardColumn } from '@gameweld/domain';
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { formatDateTime, t, tj } from '../i18n/index.ts';
 import { clientId, subscribeLive } from '../live.ts';
 import { useProject } from '../pages/ProjectPage.tsx';
+import { BoardTimeline } from './BoardTimeline.tsx';
+import { CardIcon } from './CardIcon.tsx';
 import { LoadError } from './LoadError.tsx';
 import { formatDay } from './TaskBadges.tsx';
 
@@ -130,9 +132,11 @@ function detail(e: ActivityEntry): string | null {
 /** Activity history (Section 14) for an item, a task, or a board, newest first. */
 export function History({
   query,
+  columns,
   open: initiallyOpen = false,
 }: {
   query: ActivityQuery;
+  columns?: BoardColumn[];
   open?: boolean;
 }) {
   const { project, dataVersion } = useProject();
@@ -170,20 +174,38 @@ export function History({
     };
   }, [open, project.id, query.entityType, query.entityId, dataVersion, retries, ownChanges]);
 
+  const board = query.entityType === 'workboard';
   return (
     <section
-      className="panel history-panel"
+      className={'panel history-panel' + (board ? ' board-history' : '')}
       aria-labelledby="history-heading"
       data-testid="history"
     >
       <h3 id="history-heading">
         <button
           type="button"
-          className="link"
+          className={board ? 'timeline-head' : 'link'}
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
         >
-          {open ? '▾' : '▸'} {t('History')}
+          {board ? (
+            <>
+              <CardIcon name="reset" size={19} />
+              <strong>{t('Workboard history')}</strong>
+              {open && entries && <span className="timeline-count">{entries.length}</span>}
+              <CardIcon name="down" size={16} />
+            </>
+          ) : query.entityType === 'task' || query.entityType === 'backlog_item' ? (
+            <>
+              <CardIcon name="reset" size={16} />
+              {query.entityType === 'task' ? t('Task history') : t('History', undefined, 'item')}
+              <CardIcon name="down" />
+            </>
+          ) : (
+            <>
+              {open ? '▾' : '▸'} {t('History')}
+            </>
+          )}
         </button>
       </h3>
       {open &&
@@ -200,6 +222,8 @@ export function History({
           ) : (
             <p className="muted small">{t('Loading…')}</p>
           )
+        ) : board ? (
+          <BoardTimeline entries={entries} columns={columns ?? []} />
         ) : entries.length === 0 ? (
           <p className="muted small">{t('Nothing recorded yet.')}</p>
         ) : (

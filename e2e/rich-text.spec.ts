@@ -6,7 +6,7 @@ test('descriptions and comments are Markdown with mentions, and a task has a che
 }) => {
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Rich text project');
+  await page.getByLabel('Project name', { exact: true }).fill('Rich text project');
   await page.getByRole('button', { name: 'Create project' }).click();
   const member = page.getByRole('form', { name: 'Add member' });
   await member.getByLabel('Email').fill('developer@gameweld.local');
@@ -59,10 +59,24 @@ test('descriptions and comments are Markdown with mentions, and a task has a che
   await checklist.getByRole('checkbox', { name: 'Spawn adds' }).check();
   await expect(checklist.getByTestId('checklist-count')).toHaveText('1/3');
   await checklist.getByRole('button', { name: 'Tune damage', exact: true }).click();
+  const editor = checklist.getByRole('form', { name: 'Rename Tune damage' });
+  await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await editor.getByLabel('Item text').fill('Discard this');
+  await editor.getByLabel('Item text').press('Escape');
+  await expect(editor).toHaveCount(0);
+  await checklist.getByRole('button', { name: 'Tune damage', exact: true }).click();
   await checklist.getByLabel('Item text').fill('Tune the damage');
   await checklist.getByLabel('Item text').press('Enter');
   await expect(checklist.getByRole('checkbox', { name: 'Tune the damage' })).toBeVisible();
-  await checklist.getByRole('button', { name: 'Remove Telegraph the attack' }).click();
+  const remove = checklist.getByRole('button', { name: 'Remove Telegraph the attack' });
+  await remove.click();
+  const confirm = page.getByRole('dialog', { name: 'Remove Telegraph the attack' });
+  await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toHaveCount(0);
+  await expect(checklist.getByTestId('checklist-count')).toHaveText('1/3');
+  await remove.click();
+  await confirm.getByRole('button', { name: 'Remove item' }).click();
   await expect(checklist.getByTestId('checklist-count')).toHaveText('1/2');
   await expect(task.getByRole('button', { name: 'Mark complete' })).toBeVisible();
 
@@ -93,7 +107,7 @@ test('a title or a description is edited by clicking it; a link inside keeps its
 }) => {
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Click to edit project');
+  await page.getByLabel('Project name', { exact: true }).fill('Click to edit project');
   await page.getByRole('button', { name: 'Create project' }).click();
   await page.getByRole('link', { name: 'Backlog', exact: true }).click();
   const must = page.getByTestId('lane-must');

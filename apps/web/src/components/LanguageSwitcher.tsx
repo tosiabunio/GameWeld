@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { LANGUAGES, LocaleContext, type Lang } from '../i18n/index.ts';
 
-export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
+export function LanguageSwitcher({ compact = false }: { compact?: boolean | 'mobile' }) {
   const { lang, setLang, browser, t, pending, error } = useContext(LocaleContext);
   const selected = pending ?? lang;
   const choice = browser?.active ? 'auto' : selected;
@@ -34,7 +34,16 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
           tabIndex={code === choice ? -1 : 0}
           onClick={() => code !== choice && setLang(code)}
         >
-          {compact ? code.toUpperCase() : LANGUAGES[code]}
+          {compact === 'mobile' ? (
+            <>
+              <span className="language-name">{LANGUAGES[code]}</span>
+              <span className="language-code">{code.toUpperCase()}</span>
+            </>
+          ) : compact ? (
+            code.toUpperCase()
+          ) : (
+            LANGUAGES[code]
+          )}
         </button>
       ))}
       {error && (

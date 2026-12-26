@@ -84,6 +84,14 @@ test('attachments, comments, dependencies, and history on items and tasks', asyn
   await expect(task.getByRole('form', { name: 'Edit comment' })).toHaveCount(0);
   await expect(task.getByTestId('comments')).toContainText('Lock-on feels sticky at range.');
   await expect(task.getByTestId('comments')).toContainText('edited');
-  await task.getByRole('button', { name: 'Delete comment' }).click();
+  const remove = task.getByTestId('comments').getByRole('button', { name: 'Delete comment' });
+  const confirmation = page.getByRole('dialog', { name: 'Delete comment', exact: true });
+  await remove.click();
+  await expect(confirmation).toContainText('Lock-on feels sticky at range.');
+  await confirmation.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirmation).toHaveCount(0);
+  await expect(task.getByTestId('comments')).toContainText('Lock-on feels sticky at range.');
+  await remove.click();
+  await confirmation.getByRole('button', { name: 'Delete comment' }).click();
   await expect(task.getByTestId('comments-block')).toContainText('No comments yet.');
 });

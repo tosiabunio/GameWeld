@@ -30,7 +30,7 @@ test('My tasks is always first in the navigation, and its cards take the viewerâ
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('My tasks project');
+  await page.getByLabel('Project name', { exact: true }).fill('My tasks project');
   await page.getByRole('button', { name: 'Create project' }).click();
   const tabs = page.getByRole('navigation', { name: 'Project sections' });
   await tabs.getByRole('link', { name: 'Backlog' }).click();
@@ -61,6 +61,21 @@ test('My tasks is always first in the navigation, and its cards take the viewerâ
   const cards = board.getByTestId('my-task-card');
   await expect(cards).toHaveText([/Alpha/, /Beta/, /Gamma/, /Delta/]);
   await expect(cards.first()).toContainText('Ranged enemy');
+
+  // The menu changes the same private order, without opening the task or dragging it.
+  const alphaActions = board.getByRole('button', { name: 'Alpha actions', exact: true });
+  await alphaActions.click();
+  await expect(board.getByRole('button', { name: 'Move Alpha up' })).toBeDisabled();
+  await expect(board.getByRole('button', { name: 'Mark complete' })).toBeVisible();
+  await saveMove(page, () => board.getByRole('button', { name: 'Move Alpha down' }).click());
+  await expect(cards).toHaveText([/Beta/, /Alpha/, /Gamma/, /Delta/]);
+  await page.reload();
+  await expect(cards).toHaveText([/Beta/, /Alpha/, /Gamma/, /Delta/]);
+  await expect(cards.nth(1).getByLabel('Priority 2 of 4')).toHaveText('2');
+  await alphaActions.click();
+  await saveMove(page, () => board.getByRole('button', { name: 'Move Alpha up' }).click());
+  await expect(cards).toHaveText([/Alpha/, /Beta/, /Gamma/, /Delta/]);
+  await expect(taskModal(page)).toHaveCount(0);
 
   // Four cards do not stretch across a wide window: a card keeps to its range of widths.
   await page.setViewportSize({ width: 2400, height: 900 });
@@ -121,7 +136,7 @@ test('My tasks is always first in the navigation, and its cards take the viewerâ
   // handed on in that window is gone from the board when the window closes.
   await page.reload();
   await expect(cards).toHaveText([/Gamma/, /Beta/, /Alpha/, /Delta/]);
-  await cards.filter({ hasText: 'Alpha' }).locator('.card-meta').click();
+  await cards.filter({ hasText: 'Alpha' }).locator('.card-parent').click();
   await expect(taskModal(page).getByRole('heading', { name: 'Alpha' })).toBeVisible();
   await closeTask(page);
   await expect(page).toHaveURL(/\/my-tasks$/);
@@ -134,6 +149,11 @@ test('My tasks is always first in the navigation, and its cards take the viewerâ
   await activateFromBacklog(page, 'Ranged enemy');
   await tabs.getByRole('link', { name: 'My tasks' }).click();
   await expect(cards.first()).toContainText('A production cycle');
+  await board.getByRole('button', { name: 'Delta actions', exact: true }).click();
+  await expect(board.getByRole('button', { name: 'Move Delta down' })).toBeDisabled();
+  await expect(board.getByRole('button', { name: 'Open Workboard' })).toBeVisible();
+  await expect(board.getByRole('button', { name: 'Mark complete' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   for (const card of await cards.all())
     expect(await card.evaluate((li) => li.scrollWidth - li.clientWidth)).toBe(0);
 

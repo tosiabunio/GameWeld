@@ -53,7 +53,7 @@ test('Director creates a board, activates the next item, hits the limit, renames
   await expect(page.getByTestId('board-counts')).toContainText('1/1 items in scope');
 
   // Section 15 "User exceeds the configured scope limit".
-  await expect(page.getByTestId('scope')).toContainText('Scope limit reached');
+  await expect(page.getByTestId('scope')).toContainText('Scope is full');
 
   // Section 15 "Team renames an intermediate column".
   await page.getByRole('button', { name: 'To Do · Content column actions', exact: true }).click();
@@ -70,6 +70,21 @@ test('Director creates a board, activates the next item, hits the limit, renames
     .click();
   await expect(page.getByRole('region', { name: 'In progress' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Done' })).toBeVisible();
+
+  const openColumnMenu = page.getByRole('button', { name: 'In progress column actions' });
+  const removeColumn = page.getByRole('button', { name: 'Delete column In progress' });
+  const deletion = page.getByRole('dialog', { name: /Delete column.*In progress/ });
+  await openColumnMenu.click();
+  await removeColumn.click();
+  await expect(deletion).toContainText('Sprint 1');
+  await expect(deletion.locator('.column-neighbor')).toHaveText(['To Do · Content', 'Done']);
+  await expect(deletion.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(deletion).toBeHidden();
+  await openColumnMenu.click();
+  await removeColumn.click();
+  await deletion.getByRole('button', { name: 'Delete column', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'In progress' })).toHaveCount(0);
 
   // A click anywhere on a card opens its task in a window over the board, under the task's own
   // address. The close button, Escape, and a click outside the window all lead back to the board.
@@ -190,7 +205,7 @@ test('Developer creates cards: default parent with one item in scope, choice wit
   await codeColumn.getByRole('button', { name: 'New Code task' }).click();
   const form = page.getByRole('form', { name: 'New Code task' });
   await expect(form.getByLabel('Parent backlog item')).toHaveValue(/.+/);
-  await expect(form.getByText('The only item in scope, selected by default.')).toBeVisible();
+  await expect(form.getByText('Only one item in scope. Selected automatically.')).toBeVisible();
   await form.getByLabel('Title').fill('Hit reaction');
   await form.getByRole('button', { name: 'Add to board' }).click();
   await expect(
@@ -298,11 +313,11 @@ test('every Workboard card shows its assignee, and the avatar picks a new one', 
   await createWorkboard(page, 'Sprint 1');
   await activateFromBacklog(page, 'Ranged enemy');
 
-  // Unassigned cards show a "?" in the assignee's place.
+  // The card names the assignee even when two people share the same initials.
   const card = page.getByTestId('item-card').filter({ hasText: 'Targeting' });
   const avatar = card.getByTestId('card-assignee');
   await expect(avatar).toHaveAccessibleName('Assignee of Targeting: nobody');
-  await expect(avatar).toHaveText('?');
+  await expect(avatar).toHaveText('Unassigned');
   // It sits in the card footer, on the category's row, instead of adding a row of its own.
   const [avatarBox, labelBox, titleBox] = [
     await avatar.boundingBox(),
@@ -324,20 +339,30 @@ test('every Workboard card shows its assignee, and the avatar picks a new one', 
   await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveAccessibleName(
     'Unassigned',
   );
+  const search = page.getByRole('searchbox', { name: 'Search people' });
+  await search.fill('no matching person');
+  await expect(page.getByText('No matching people')).toBeVisible();
+  await expect(choices).toHaveCount(0);
+  await page.getByText('Clear search', { exact: true }).click();
+  await expect(choices).toHaveCount(3);
+  await search.fill('deVIn');
+  await expect(choices).toHaveCount(1);
   await menu.getByRole('menuitemradio', { name: 'Devin Developer' }).click();
   await expect(menu).toHaveCount(0);
   await expect(avatar).toHaveAccessibleName('Assignee of Targeting: Devin Developer');
-  await expect(avatar).toHaveText('DD');
+  await expect(avatar.locator('.avatar')).toHaveText('DD');
+  await expect(avatar.locator('.assignee-name')).toHaveText('Devin Developer');
   await expect(
     page
       .getByTestId('item-card')
       .filter({ hasText: 'Attack animation' })
       .getByTestId('card-assignee'),
-  ).toHaveText('?');
+  ).toHaveText('Unassigned');
 
   // The keyboard works too: the menu opens on the current choice, arrows move, Escape closes.
   await avatar.focus();
   await page.keyboard.press('Enter');
+  await expect(search).toHaveValue('');
   await expect(menu.getByRole('menuitemradio', { name: 'Devin Developer' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
@@ -347,6 +372,7 @@ test('every Workboard card shows its assignee, and the avatar picks a new one', 
   await expect(menu.getByRole('menuitemradio', { name: 'Dana Director' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(avatar).toHaveAccessibleName('Assignee of Targeting: Dana Director');
+  await expect(avatar.locator('.assignee-name')).toHaveText('Dana Director');
 
   // A click outside dismisses without a change, and picking Unassigned clears the card.
   await avatar.click();
@@ -361,13 +387,16 @@ test('every Workboard card shows its assignee, and the avatar picks a new one', 
   const task = taskModal(page);
   await task.getByRole('button', { name: 'Edit task' }).click();
   await task.getByLabel('Description').fill('Lead the target by its speed.');
-  await task.getByLabel('Assignee').selectOption({ label: 'Dana Director' });
+  await task.getByTestId('task-assignee').click();
+  await task.getByRole('menuitemradio', { name: 'Dana Director' }).click();
   await expect(task.getByRole('status')).toHaveText('Assigned to Dana Director.');
   await expect(task.getByLabel('Description')).toHaveValue('Lead the target by its speed.');
   await expect(task.getByRole('button', { name: 'Save' })).toBeEnabled();
   // Assignment reached the server. The description returns only as a local draft.
   await page.reload();
-  await expect(task.getByLabel('Assignee').locator('option:checked')).toHaveText('Dana Director');
+  await expect(task.getByTestId('task-assignee').locator('.assignee-name')).toHaveText(
+    'Dana Director',
+  );
   await expect(page.getByTestId('workboard')).toBeVisible();
   await expect(task.getByTestId('draft-status')).toContainText('Draft restored');
   await expect(task.getByLabel('Description')).toHaveValue('Lead the target by its speed.');
@@ -436,8 +465,9 @@ test('the scope sits behind the pill that counts it, with each item’s state an
   const scope = page.getByTestId('scope');
   await expect(scope).toBeHidden();
   await pill.click();
-  await expect(scope).toContainText('Next in priority: Ranged enemy');
-  await expect(scope).toContainText('No items in scope yet');
+  await expect(scope.getByText('Next in priority')).toBeVisible();
+  await expect(scope.getByText('Ranged enemy')).toBeVisible();
+  await expect(scope).toContainText('No items in scope');
   await page.keyboard.press('Escape');
   await expect(scope).toBeHidden();
 
@@ -447,17 +477,30 @@ test('the scope sits behind the pill that counts it, with each item’s state an
   const item = scope.getByTestId('scope-item');
   await expect(item).toContainText('Ranged enemy');
   await expect(item).toContainText('Open');
-  await expect(item).toContainText('Must Have · 0/2 tasks complete');
-  await expect(scope).toContainText('Scope limit reached');
+  await expect(item.getByTitle('Must Have')).toHaveText('M');
+  await expect(item).toContainText('0/2 tasks');
+  await expect(scope).toContainText('Scope is full');
 
   // Removing asks what becomes of the item's cards; kept, they turn into out-of-scope work.
   await item.getByRole('button', { name: 'Remove Ranged enemy from scope' }).click();
-  await item
-    .getByRole('group', { name: 'Remove Ranged enemy from scope' })
-    .getByRole('button', { name: 'Keep them as out-of-scope work' })
-    .click();
-  await expect(scope.getByTestId('scope-item')).toHaveCount(0);
+  const dialog = page.getByRole('dialog', { name: 'Remove Ranged enemy from scope' });
+  const confirm = dialog.getByRole('button', { name: 'Remove from scope', exact: true });
+  await expect(confirm).toBeDisabled();
+  await expect(dialog.locator('.scope-new')).toHaveText('0/1');
+  await expect(dialog.locator('.scope-qty')).toHaveText('2');
+  await dialog.getByRole('radio', { name: 'Return to Breakdown' }).check();
+  await expect(confirm).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await pill.click();
+  await item.getByRole('button', { name: 'Remove Ranged enemy from scope' }).click();
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('radio', { name: 'Keep on the Workboard' }).check();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
   await expect(pill).toHaveText(/0\/1 items in scope/);
+  await pill.click();
+  await expect(scope.getByTestId('scope-item')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('item-card').filter({ hasText: 'Targeting' })).toContainText(
     'Out of scope',
@@ -510,9 +553,18 @@ test('an archived Workboard can be opened and looked at, and nothing on it chang
 
   await page.getByRole('button', { name: 'Workboard actions', exact: true }).click();
   await page.getByRole('button', { name: 'Archive Workboard' }).click();
-  await page.getByRole('button', { name: 'Return tasks and archive' }).click();
+  const confirmation = page.getByRole('dialog', { name: /Archive Workboard.*Sprint 1/ });
+  await expect(confirmation).toContainText('1 of 2');
+  await expect(confirmation).toContainText('Unfinished tasks');
+  await expect(confirmation).not.toContainText('Pending requests');
+  await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toBeHidden();
+  await page.getByRole('button', { name: 'Workboard actions', exact: true }).click();
+  await page.getByRole('button', { name: 'Archive Workboard' }).click();
+  await confirmation.getByRole('button', { name: 'Return tasks and archive' }).click();
   // Under the active board's address there is no board now; the archived one is a link.
-  await expect(page.getByRole('heading', { name: 'No active Workboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New Workboard' })).toBeVisible();
   await page
     .getByRole('region', { name: 'Archived Workboards' })
     .getByRole('link', { name: 'Sprint 1' })
@@ -520,7 +572,7 @@ test('an archived Workboard can be opened and looked at, and nothing on it chang
   await expect(page).toHaveURL(/\/board\/[0-9a-f-]+$/);
 
   // It shows the cards as they stood: the finished task in Done, the returned one gone.
-  await expect(page.getByTestId('archived-notice')).toContainText('This Workboard was archived');
+  await expect(page.getByTestId('archived-notice')).toContainText('Read-only');
   await expect(page.getByRole('heading', { name: 'Sprint 1' })).toBeVisible();
   const cards = page.getByTestId('workboard').getByTestId('item-card');
   await expect(cards).toHaveText([/Targeting/]);
@@ -541,7 +593,7 @@ test('an archived Workboard can be opened and looked at, and nothing on it chang
   // A new board does not take the old one away; it is listed under it.
   await page
     .getByTestId('archived-notice')
-    .getByRole('link', { name: 'The active Workboard' })
+    .getByRole('link', { name: 'Back to Workboard' })
     .click();
   await createWorkboard(page, 'Sprint 2');
   await expect(

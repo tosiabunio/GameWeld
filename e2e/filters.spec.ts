@@ -34,7 +34,7 @@ test('the Backlog and the Workboard filter their cards by title, assignee, type,
   await page.setViewportSize({ width: 1600, height: 900 });
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Filter project');
+  await page.getByLabel('Project name', { exact: true }).fill('Filter project');
   await page.getByRole('button', { name: 'Create project' }).click();
   const member = page.getByRole('form', { name: 'Add member' });
   await member.getByLabel('Email').fill('developer@gameweld.local');
@@ -132,9 +132,12 @@ test('the Backlog and the Workboard filter their cards by title, assignee, type,
     .getByTestId('item-nav')
     .getByRole('link', { name: /Flying enemy/ })
     .click();
+  const swoop = page.getByTestId('task-row').filter({ hasText: 'Swoop animation' });
+  await swoop.getByRole('button', { name: 'Swoop animation actions' }).click();
   const addSwoop = page.getByRole('button', { name: 'Add Swoop animation to Workboard' });
   await addSwoop.click();
   // Leaving before the placement lands would open a Workboard without it.
+  await expect(swoop.getByText(/Out of scope/)).toBeVisible();
   await expect(addSwoop).toHaveCount(0);
   await tabs.getByRole('link', { name: 'Workboard' }).click();
   const cards = page.getByTestId('workboard').getByTestId('item-card');
@@ -175,4 +178,7 @@ test('the Backlog and the Workboard filter their cards by title, assignee, type,
   await saveMove(page, () => page.mouse.up());
   await expect(making.getByTestId('item-card')).toHaveText([/Targeting/]);
   await expect(page.getByTestId('board-counts')).toContainText('1/3 tasks done');
+  const progress = page.getByTestId('board-counts').locator('progress');
+  await expect(progress).toHaveJSProperty('value', 1);
+  await expect(progress).toHaveJSProperty('max', 3);
 });

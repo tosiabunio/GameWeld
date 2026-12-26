@@ -10,7 +10,7 @@ test('the application version stays visible across pages and on a phone', async 
   await expect(page.getByText(version, { exact: true })).toBeVisible();
 
   await page.getByTestId('persona-director').click();
-  await expect(page.getByTestId('current-user')).toBeVisible();
+  await expect(page.getByTestId('profile-trigger')).toBeVisible();
   await expect(headerVersion).toBeVisible();
 
   await page.setViewportSize({ width: 320, height: 640 });

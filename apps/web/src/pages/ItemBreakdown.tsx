@@ -1,11 +1,15 @@
+import { CardIcon } from '../components/CardIcon.tsx';
 import { useDraftGuard } from '../useDraftGuard.ts';
 import { useLatestRequest } from '../useLatestRequest.ts';
 import type { BacklogItemDetail } from '@gameweld/domain';
 import { CATEGORY_LABELS, STATE_LABELS } from '@gameweld/domain';
-import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, ApiError } from '../api.ts';
 import { assignable } from '../assignees.ts';
+import { Comments } from '../components/Comments.tsx';
+import { useBreakdownTasks } from '../useBreakdownTasks.ts';
+import { ArchiveItemDialog } from '../components/ArchiveItemDialog.tsx';
 import { Breakdown } from '../components/Breakdown.tsx';
 import { EditableText, EditableTitle } from '../components/ClickToEdit.tsx';
 import { DraftStatus } from '../components/DraftStatus.tsx';
@@ -15,7 +19,7 @@ import { RichText } from '../components/RichText.tsx';
 import { ReviewPanel } from '../components/ReviewPanel.tsx';
 import { ResourcePanel } from '../components/ResourcePanel.tsx';
 import { Attachments } from '../components/Attachments.tsx';
-import { Dependencies } from '../components/Dependencies.tsx';
+import { Dependencies, type DependencyOptions } from '../components/Dependencies.tsx';
 import { History } from '../components/History.tsx';
 import { LinksList } from '../components/LinksList.tsx';
 import { WritingPrompt } from '../components/WritingPrompt.tsx';
@@ -25,13 +29,18 @@ import { useProject } from './ProjectPage.tsx';
 
 export function ItemBreakdown({
   itemId,
+  backlog,
   onChanged,
 }: {
   itemId: string;
+  backlog: DependencyOptions;
   onChanged: () => Promise<void>;
 }) {
   const { project, dataVersion } = useProject();
   const navigate = useNavigate();
+  const taskList = useBreakdownTasks(project.id, itemId);
+  const tasksHeading = useRef<HTMLHeadingElement>(null);
+  const [archiving, setArchiving] = useState(false);
   const canManage = project.permissions['backlog.manage'];
   const [item, setItem] = useState<BacklogItemDetail | null>(null);
   const [error, setError] = useErrorMessage();
@@ -76,50 +85,57 @@ export function ItemBreakdown({
 
   if (error && !item) return <p className="error">{error}</p>;
   if (!item) return <p>{t('Loading…')}</p>;
+  const { completed, total } = item.taskCounts;
+  const canComment = project.permissions['task.work'];
 
   return (
     <article className="item-page">
-      <div className="item-status">
-        <span className="badge">{t(CATEGORY_LABELS[item.category])}</span>
-        <span className="badge">{t(STATE_LABELS[item.state])}</span>
-        {item.activeBoard && (
-          <span className="badge">{t('On {name}', { name: item.activeBoard.name })}</span>
-        )}
-        {item.archived && <span className="badge warn">{t('Archived')}</span>}
-        <span className="muted">
-          {t('{completed}/{total} tasks complete', {
-            completed: item.taskCounts.completed,
-            total: item.taskCounts.total,
-          })}
-        </span>
-      </div>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
 
-      <ItemForm
-        key={item.id}
-        item={item}
-        readOnly={!canManage}
-        onSave={(input) =>
-          run(() => api.updateItem(project.id, item.id, { version: item.version, ...input }))
-        }
-      />
+      <div className={`item-summary group-${item.category}`}>
+        <div className="summary-copy">
+          <ItemForm
+            key={item.id}
+            item={item}
+            readOnly={!canManage}
+            onSave={(input) =>
+              run(() => api.updateItem(project.id, item.id, { version: item.version, ...input }))
+            }
+          />
+        </div>
+        {total > 0 && (
+          <div className="item-metric">
+            <strong>{t('Completed tasks')}</strong>
+            <span className="item-count">
+              {completed === total ? 100 : Math.min(99, Math.round((completed / total) * 100))}%
+            </span>
+            <progress aria-hidden="true" max={total} value={completed} />
+            <small>{t('{completed}/{total} tasks complete', { completed, total })}</small>
+          </div>
+        )}
+      </div>
+      <ReviewPanel key={item.id} item={item} onChanged={changed} />
 
       <section className="breakdown-tasks" aria-labelledby="tasks-heading">
-        <h2 id="tasks-heading">
-          {t('Tasks')}{' '}
-          <span className="muted small">
-            {item.taskCounts.completed} / {item.taskCounts.total}
-          </span>
-        </h2>
-        <p className="muted small">
-          {t(
-            'Grouped by nature; any combination is fine and no category is required. While the item is on the Workboard, new tasks go straight to its To Do columns.',
-          )}
-        </p>
+        <div className="breakdown-heading">
+          <h2 id="tasks-heading" ref={tasksHeading} tabIndex={-1}>
+            <CardIcon name="checklist" size={18} />
+            {t('Tasks')}
+            <span className="item-count">{total}</span>
+          </h2>
+          <details>
+            <summary>{t('How are tasks grouped?')}</summary>
+            <p>
+              {t(
+                'Grouped by nature; any combination is fine and no category is required. While the item is on the Workboard, new tasks go straight to its To Do columns.',
+              )}
+            </p>
+          </details>
+        </div>
         <Breakdown
           projectId={project.id}
           people={assignable(project.members)}
@@ -127,32 +143,119 @@ export function ItemBreakdown({
           canWork={project.permissions['task.work']}
           canPlaceOutside={project.permissions['out_of_scope.approve']}
           activeBoard={item.activeBoard}
+          taskList={taskList}
           itemArchived={item.archived}
-          itemState={item.state}
           onChanged={changed}
         />
       </section>
 
       <div className="detail-bottom">
         <div>
-          <ReviewPanel item={item} onChanged={changed} />
+          {(canComment ||
+            item.comments.length > 0 ||
+            item.state !== 'open' ||
+            item.acceptanceHistory.length > 0) && (
+            <Comments
+              key={item.id}
+              owner={{ itemId: item.id }}
+              ownerTitle={item.title}
+              comments={item.comments}
+              canComment={canComment}
+              onChanged={changed}
+            />
+          )}
           {project.permissions['project.history'] && (
             <History query={{ entityType: 'backlog_item', entityId: item.id }} />
           )}
+          {canManage &&
+            (item.archived ? (
+              <details className="panel resource-disclosure">
+                <summary>
+                  <CardIcon name="reset" size={16} />
+                  {t('Restore item')}
+                  <CardIcon name="down" />
+                </summary>
+                <h2 id="archive-item-heading">{t('Archived item')}</h2>
+                <p className="muted">
+                  {t('This item is hidden from the Backlog. Restore it to plan it again.')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run(() =>
+                      api.updateItem(project.id, item.id, {
+                        version: item.version,
+                        archived: false,
+                      }),
+                    )
+                  }
+                >
+                  {t('Restore item')}
+                </button>
+              </details>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="panel resource-disclosure archive-item-trigger"
+                  aria-haspopup="dialog"
+                  onClick={() => setArchiving(true)}
+                >
+                  <CardIcon name="archive" size={16} />
+                  {t('Archive item')}
+                  <CardIcon name="next" />
+                </button>
+                {archiving && (
+                  <ArchiveItemDialog
+                    item={item}
+                    taskList={taskList}
+                    error={error}
+                    onDismiss={() => setArchiving(false)}
+                    onShowTasks={() => {
+                      setArchiving(false);
+                      requestAnimationFrame(() => {
+                        tasksHeading.current?.focus({ preventScroll: true });
+                        tasksHeading.current?.scrollIntoView({ block: 'center' });
+                      });
+                    }}
+                    onArchive={async () => {
+                      const ok = await run(() =>
+                        api.updateItem(project.id, item.id, {
+                          version: item.version,
+                          archived: true,
+                        }),
+                      );
+                      if (ok) {
+                        setArchiving(false);
+                        void navigate(`/projects/${project.id}/backlog`);
+                      }
+                      return ok;
+                    }}
+                  />
+                )}
+              </>
+            ))}
         </div>
-        <aside className="detail-resources" aria-label={t('Item resources')}>
-          <ResourcePanel title="Links" count={item.links.length}>
+        <aside className="task-sheet task-resources" aria-label={t('Item resources')}>
+          <h2>
+            <CardIcon name="folder" size={17} />
+            {t('Resources')}
+          </h2>
+          <ResourcePanel icon="link" title="Links" count={item.links.length}>
             <LinksList
+              owner="item"
+              ownerTitle={item.title}
               links={item.links}
               canEdit={canManage}
-              onAdd={(url, label) => run(() => api.addLink(project.id, item.id, { url, label }))}
-              onRemove={(linkId) => run(() => api.removeLink(project.id, item.id, linkId))}
+              onAdd={(url, label) => api.addLink(project.id, item.id, { url, label }).then(changed)}
+              onRemove={(linkId) => api.removeLink(project.id, item.id, linkId).then(changed)}
             />
           </ResourcePanel>
 
-          <ResourcePanel title="Attachments" count={item.attachments.length}>
+          <ResourcePanel icon="attach" title="Attachments" count={item.attachments.length}>
             <Attachments
               owner={{ itemId: item.id }}
+              ownerTitle={item.title}
               attachments={item.attachments}
               canWork={project.permissions['task.work'] && !item.archived}
               coverId={item.coverAttachmentId}
@@ -167,46 +270,46 @@ export function ItemBreakdown({
           </ResourcePanel>
 
           <ResourcePanel
+            icon="dependency"
             title="Dependencies"
             count={item.dependsOn.length + item.dependents.length}
           >
-            <Dependencies
-              itemId={item.id}
-              dependsOn={item.dependsOn}
-              dependents={item.dependents}
-              onChanged={changed}
-            />
+            <Dependencies item={item} backlog={backlog} onChanged={changed} />
           </ResourcePanel>
         </aside>
       </div>
-
-      {canManage && (
-        <details className="panel resource-disclosure">
-          <summary>{item.archived ? t('Restore item') : t('Archive item')}</summary>
-          <h2 id="archive-item-heading">{item.archived ? t('Archived item') : t('Archive')}</h2>
-          <p className="muted">
-            {item.archived
-              ? t('This item is hidden from the Backlog. Restore it to plan it again.')
-              : t(
-                  'Archiving hides the item from the Backlog. Tasks placed on a Workboard must be returned or finished first.',
-                )}
-          </p>
-          <button
-            type="button"
-            onClick={() =>
-              void run(() =>
-                api.updateItem(project.id, item.id, {
-                  version: item.version,
-                  archived: !item.archived,
-                }),
-              ).then((ok) => ok && !item.archived && navigate(`/projects/${project.id}/backlog`))
-            }
-          >
-            {item.archived ? t('Restore item') : t('Archive item')}
-          </button>
-        </details>
-      )}
     </article>
+  );
+}
+
+function ItemStatus({
+  item,
+  onEdit,
+}: {
+  item: BacklogItemDetail;
+  onEdit?: (() => void) | undefined;
+}) {
+  return (
+    <div className="item-status">
+      <span className={`badge group-${item.category}`}>
+        <CardIcon name="priority" size={13} />
+        {t(CATEGORY_LABELS[item.category])}
+      </span>
+      <span className={`badge group-${item.state}`}>{t(STATE_LABELS[item.state])}</span>
+      {item.activeBoard && (
+        <span className="badge board-badge">
+          <CardIcon name="board" />
+          {t('On {name}', { name: item.activeBoard.name })}
+        </span>
+      )}
+      {item.archived && <span className="badge warn">{t('Archived')}</span>}
+      {onEdit && (
+        <button type="button" className="quiet" aria-label={t('Edit item')} onClick={onEdit}>
+          <CardIcon name="edit" />
+          {t('Edit')}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -259,25 +362,19 @@ function ItemForm({
   if (!editing)
     return (
       <div className="item-intro">
-        <div className="row between">
-          <h1>
-            {readOnly ? (
-              item.title
-            ) : (
-              <EditableTitle
-                label={t('Click to edit the title')}
-                onEdit={() => startEditing('title')}
-              >
-                {item.title}
-              </EditableTitle>
-            )}
-          </h1>
-          {!readOnly && (
-            <button type="button" className="quiet" onClick={() => startEditing('title')}>
-              {t('Edit item')}
-            </button>
+        <ItemStatus item={item} onEdit={readOnly ? undefined : () => startEditing('title')} />
+        <h1>
+          {readOnly ? (
+            item.title
+          ) : (
+            <EditableTitle
+              label={t('Click to edit the title')}
+              onEdit={() => startEditing('title')}
+            >
+              {item.title}
+            </EditableTitle>
           )}
-        </div>
+        </h1>
         {readOnly ? (
           item.description ? (
             <RichText text={item.description} className="description-text" />
@@ -305,7 +402,8 @@ function ItemForm({
     );
 
   return (
-    <form className="form wide" onSubmit={submit}>
+    <form className="form item-edit" onSubmit={submit}>
+      <ItemStatus item={item} />
       <WritingPrompt id="item-description">
         {t('What should players experience? How will the team know this is ready?')}
       </WritingPrompt>

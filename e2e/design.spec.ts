@@ -7,7 +7,7 @@ test('production views use the window width and only collapse columns on request
   await page.setViewportSize({ width: 1920, height: 1080 });
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Design review layout');
+  await page.getByLabel('Project name', { exact: true }).fill('Design review layout');
   await page.getByRole('button', { name: 'Create project' }).click();
   await page.getByRole('link', { name: 'Backlog', exact: true }).click();
   const lanes = page.locator('.lanes > .lane');
@@ -62,10 +62,17 @@ test('production views use the window width and only collapse columns on request
   await must.getByRole('button', { name: 'Add', exact: true }).click();
   await must.getByRole('link', { name: 'Flight behavior', exact: true }).click();
   // The backlog list is a column on the left of the item, not a strip above it.
-  const [list, item] = [
-    (await page.getByTestId('item-nav').boundingBox())!,
-    (await page.locator('.breakdown-main').boundingBox())!,
-  ];
+  // Compare both columns in the same frame at the top, before sticky positioning applies.
+  await expect(page.getByRole('heading', { name: 'Flight behavior' })).toBeVisible();
+  const [list, item] = await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const measure = (selector: string) => {
+      const { x, y, width } = document.querySelector(selector)!.getBoundingClientRect();
+      return { x, y, width };
+    };
+    return [measure('.item-nav'), measure('.breakdown-main')] as const;
+  });
   expect(list.x + list.width).toBeLessThanOrEqual(item.x);
   expect(Math.abs(list.y - item.y)).toBeLessThan(4);
   const code = page.getByTestId('tasks-code');

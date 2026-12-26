@@ -89,7 +89,9 @@ test('live refresh cannot rebase a pending date edit onto another writer’s ver
 }) => {
   await page.clock.install({ time: new Date('2026-03-01T10:00:00Z') });
   const { modal, url } = await openTask(page);
-  const date = modal.getByLabel('Due date');
+  const picker = modal.getByRole('button', { name: 'Due date' });
+  await picker.click();
+  const date = modal.getByRole('textbox', { name: 'Due date' });
   const original = await (await page.request.get(url)).json();
   const gate = pauseDownload();
   const started = pauseDownload();
@@ -109,11 +111,11 @@ test('live refresh cannot rebase a pending date edit onto another writer’s ver
     expect(remote.ok()).toBe(true);
     await started.pending;
     await page.clock.pauseAt(new Date('2026-03-01T10:01:00Z'));
-    await date.fill('2026-03-10');
+    await date.fill('03/10/2026');
   } finally {
     gate.resume();
   }
-  await expect(date).toHaveValue('2026-03-12');
+  await expect(date).toHaveValue('03/12/2026');
   const response = page.waitForResponse(
     (r) => r.request().method() === 'PATCH' && r.url().endsWith(url),
   );
@@ -122,6 +124,39 @@ test('live refresh cannot rebase a pending date edit onto another writer’s ver
   expect(saved.request().postDataJSON().version).toBe(original.version);
   expect(saved.status()).toBe(409);
   await expect(modal.getByRole('alert')).toBeVisible();
-  await expect(date).toHaveValue('2026-03-12');
+  await expect(picker.locator('.date-text')).toHaveText('Mar 12, 2026');
   expect((await (await page.request.get(url)).json()).dueDate).toBe('2026-03-12');
+});
+
+test('checklist edits survive failed saves and closing protects unsaved text', async ({ page }) => {
+  const { modal, url } = await openTask(page);
+  const list = modal.getByTestId('checklist');
+  const draft = list.getByLabel('New checklist item');
+  await draft.fill('Check controls');
+  await draft.press('Enter');
+  const step = list.getByRole('button', { name: 'Check controls', exact: true });
+  await expect(step).toBeVisible();
+  await draft.fill('A second step');
+  await step.click();
+  const field = list.getByLabel('Item text');
+  await expect(draft).toBeHidden();
+  await field.fill('Check the gamepad');
+  await page.route('**' + url + '/checklist/*', (route) => route.abort(), { times: 1 });
+  const save = list.getByRole('button', { name: 'Save', exact: true });
+  await save.click();
+  await expect(list.getByRole('alert')).toBeVisible();
+  await expect(field).toHaveValue('Check the gamepad');
+  await save.click();
+  await expect(list.getByRole('checkbox', { name: 'Check the gamepad' })).toBeVisible();
+  await expect(draft).toHaveValue('A second step');
+  await modal.getByRole('button', { name: 'Close task' }).click();
+  const prompt = modal.getByRole('group', { name: 'Unsaved changes' });
+  await expect(prompt.getByRole('button', { name: 'Keep draft and close' })).toHaveCount(0);
+  await expect(prompt.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+  await prompt.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue('A second step');
+  await draft.fill('');
+  await modal.getByRole('button', { name: 'Close task' }).click();
+  await expect(modal).toHaveCount(0);
 });

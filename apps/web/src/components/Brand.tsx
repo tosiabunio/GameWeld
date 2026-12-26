@@ -102,6 +102,35 @@ const AVATAR_COLOURS = [
   '#475569',
 ];
 
+export function initialsFor(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0] ?? '')
+    .join('')
+    .toUpperCase();
+}
+
+/** FNV-1a spreads similar names apart and keeps the colour independent of list order. */
+export function colourFor(key: string, palette: readonly string[]) {
+  let hash = 0x811c9dc5;
+  for (const ch of key) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  return palette[hash % palette.length];
+}
+
+const PROJECT_COLOURS = [
+  'var(--accent)',
+  'var(--content)',
+  'var(--code)',
+  'var(--assets)',
+  'var(--muted)',
+];
+
+export function projectColour(id: string) {
+  return colourFor(id, PROJECT_COLOURS);
+}
+
 /**
  * The person's picture when they have one, otherwise initials on a colour derived from the name,
  * so a person looks the same everywhere. A picture that fails to load falls back to initials.
@@ -117,15 +146,6 @@ export function Avatar({
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const picture = url && failed !== url ? url : null;
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join('');
-  // FNV-1a spreads similar names apart.
-  let hash = 0x811c9dc5;
-  for (const ch of name) hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
   return (
     <span
       aria-hidden="true"
@@ -134,10 +154,14 @@ export function Avatar({
         width: size,
         height: size,
         fontSize: size * 0.4,
-        ['--avatar' as string]: AVATAR_COLOURS[hash % AVATAR_COLOURS.length],
+        ['--avatar' as string]: colourFor(name, AVATAR_COLOURS),
       }}
     >
-      {picture ? <img src={picture} alt="" onError={() => setFailed(picture)} /> : initials}
+      {picture ? (
+        <img src={picture} alt="" onError={() => setFailed(picture)} />
+      ) : (
+        initialsFor(name)
+      )}
     </span>
   );
 }

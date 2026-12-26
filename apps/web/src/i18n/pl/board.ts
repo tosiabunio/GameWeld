@@ -17,20 +17,27 @@ export const texts: Record<string, string> = {
   'That Workboard does not exist.': 'Ta Tablica nie istnieje.',
   'Could not load the Workboard': 'Nie udało się wczytać Tablicy',
   '← The active Workboard': '← Aktywna Tablica',
-  'The active Workboard': 'Aktywna Tablica',
+  'Active Workboard': 'Aktywna Tablica',
   'No active Workboard': 'Brak aktywnej Tablicy',
-  'A Game Director creates the Workboard when the team is ready to plan work.':
-    'Dyrektor gry tworzy Tablicę, gdy zespół jest gotowy do planowania pracy.',
-  'This Workboard was archived on {date}. It is history: it shows the cards as they stood, and nothing on it can be changed.':
-    'Ta Tablica została zarchiwizowana {date}. To historia: pokazuje karty w stanie z tamtej chwili i niczego nie można na niej zmienić.',
-  'This Workboard was archived. It is history: it shows the cards as they stood, and nothing on it can be changed.':
-    'Ta Tablica została zarchiwizowana. To historia: pokazuje karty w stanie z tamtej chwili i niczego nie można na niej zmienić.',
+  'The Game Director will create a Workboard when the team is ready to plan.':
+    'Dyrektor gry utworzy Tablicę, gdy zespół będzie gotowy do planowania pracy.',
+  'Back to Workboard': 'Wróć do Tablicy',
+  Archives: 'Archiwum',
+  'Read-only': 'Tylko do odczytu',
+  'End date · {date}': 'Termin · {date}',
+  Completed: 'Ukończone',
+  'No cards': 'Brak kart',
   'Create Workboard': 'Utwórz Tablicę',
-  'A Workboard holds the current portion of work: a sprint, a week, a milestone, or a continuous period. The product does not infer deadlines or rules from its name.':
-    'Tablica zawiera bieżącą porcję pracy: sprint, tydzień, kamień milowy albo okres ciągły. Produkt nie wyprowadza z jej nazwy żadnych terminów ani reguł.',
-  'September production': 'Produkcja wrześniowa',
+  'New Workboard': 'Nowa Tablica',
+  'Plan a sprint, a milestone or ongoing work.': 'Zaplanuj sprint, etap projektu lub pracę ciągłą.',
+  'e.g. Level prototype': 'Np. Prototyp poziomu',
+  'The name doesn’t set a deadline. You can add an end date later.':
+    'Nazwa nie wyznacza terminu. Możesz go ustawić później.',
   'Archived Workboards': 'Zarchiwizowane Tablice',
-  'archived {date}': 'zarchiwizowano {date}',
+  'Archived on {date}': 'Zarchiwizowano {date}',
+  'Read-only snapshots from the day of archiving': 'Stan z dnia archiwizacji · tylko do odczytu',
+  'Could not load archived Workboards': 'Nie udało się wczytać zarchiwizowanych Tablic',
+  Undated: 'Bez daty',
 
   // The board's header
   'Rename Workboard': 'Zmień nazwę Tablicy',
@@ -40,12 +47,21 @@ export const texts: Record<string, string> = {
   '{done}/{placed} tasks done': 'ukończone zadania: {done}/{placed}',
   'Workboard actions': 'Działania Tablicy',
   'Archive Workboard': 'Archiwizuj Tablicę',
-  '{n} unfinished {tasks} will return to Breakdown. Nothing is marked complete.':
-    'Nieukończone zadania, które wrócą do Podziału: {n}. Nic nie zostanie oznaczone jako ukończone.',
-  'The board becomes read-only history.': 'Tablica stanie się historią tylko do odczytu.',
+  'The whole team will see the new name.': 'Nową nazwę zobaczy cały zespół.',
+  'The Workboard will become read-only.': 'Tablica będzie tylko do odczytu.',
+  'Archive Workboard?': 'Zarchiwizować Tablicę?',
+  'There are no tasks on this Workboard.': 'Na tej Tablicy nie ma zadań.',
+  'Completed cards will stay on the Workboard. The archived Workboard will be read-only.':
+    'W archiwum Tablica będzie tylko do odczytu. Zostaną na niej karty ukończonych zadań.',
+  'After archiving, the Workboard will be read-only.':
+    'Po archiwizacji Tablicę będzie można tylko przeglądać.',
+  'Unfinished tasks': 'Nieukończone zadania',
+  'These will return to Breakdown without being marked complete.':
+    'Wrócą do Podziału i pozostaną nieukończone.',
+  'Pending requests': 'Oczekujące wnioski',
   // The note itself is written by the server, in English, and is shown as it was kept.
-  'Pending placement requests will be rejected with the note “Workboard archived”.':
-    'Oczekujące prośby o pracę poza zakresem zostaną odrzucone z notatką „Workboard archived”.',
+  'These will be rejected with the note “Workboard archived”.':
+    'Zostaną odrzucone z notatką „Workboard archived”.',
   'Return tasks and archive': 'Zwróć zadania i archiwizuj',
 
   // The end date
@@ -64,22 +80,32 @@ export const texts: Record<string, string> = {
   '<1>{n}</1>/{limit} items in scope': '<1>{n}</1>/{limit} elementów w zakresie',
   ', {n} ready for review': ', do przeglądu: {n}',
   Scope: 'Zakres',
-  'Scope limit reached. Remove an item to make room.':
-    'Osiągnięto limit zakresu. Usuń element, aby zrobić miejsce.',
-  'Next in priority: <1>{title}</1>. Add items from their <2>Backlog cards</2>.':
-    'Następny według priorytetu: <1>{title}</1>. Dodawaj elementy z ich <2>kart w Backlogu</2>.',
-  'No open item waits outside the scope. Add items from the Backlog when there are some.':
-    'Poza zakresem nie czeka żaden otwarty element. Dodaj elementy z Backlogu, gdy się pojawią.',
-  'No items in scope yet. Use “Add to Workboard” on a Backlog card.':
-    'W zakresie nie ma jeszcze elementów. Użyj „Dodaj do Tablicy” na karcie w Backlogu.',
+  'Workboard scope': 'Zakres Tablicy',
+  'Ready for Review [scope]': 'Do akceptacji',
+  'Next in priority': 'Następny według priorytetu',
+  'There are no more eligible items in the Backlog.':
+    'W Backlogu nie ma kolejnych elementów do dodania.',
+  'No items in scope': 'Zakres jest pusty',
+  'Choose “To Workboard” on a Backlog card.': 'W Backlogu wybierz „Na Tablicę” na karcie elementu.',
+  'Remove an item from scope to make room.': 'Usuń element z zakresu, aby zwolnić miejsce.',
+  'Added {date}': 'Dodano {date}',
   'Open in Breakdown': 'Otwórz w Podziale',
-  '{category} · {done}/{total} tasks complete · added {date}':
-    '{category} · ukończone zadania: {done}/{total} · dodano {date}',
   'Remove {title} from scope': 'Usuń {title} z zakresu',
-  'What happens to its unfinished tasks on this board?':
-    'Co zrobić z jego nieukończonymi zadaniami na tej tablicy?',
-  'Return them to Breakdown': 'Zwróć je do Podziału',
-  'Keep them as out-of-scope work': 'Zostaw je jako pracę poza zakresem',
+  'Remove from scope?': 'Usunąć z zakresu?',
+  'Scope of “<1>{board}</1>”': 'Zakres Tablicy „<1>{board}</1>”',
+  'Removing…': 'Usuwanie…',
+  'Return to Breakdown': 'Zwróć do Podziału',
+  'Keep on the Workboard': 'Zostaw na Tablicy',
+  'The cards will leave the Workboard. The tasks will stay unfinished.':
+    'Karty znikną z Tablicy. Zadania pozostaną nieukończone.',
+  'Cards will stay in their columns with the “Out of scope” label.':
+    'Karty pozostaną w swoich kolumnach z oznaczeniem „Poza zakresem”.',
+  'All tasks for this item on the Workboard are complete.':
+    'Wszystkie zadania tego elementu na Tablicy są ukończone.',
+  'This item has no tasks on the Workboard.': 'Ten element nie ma zadań na Tablicy.',
+  'The item will stay in the Backlog.': 'Element pozostanie w Backlogu.',
+  'The item will stay in the Backlog. Completed cards will remain on the Workboard.':
+    'Element pozostanie w Backlogu. Karty ukończonych zadań zostaną na Tablicy.',
   'Remove from scope': 'Usuń z zakresu',
 
   // Cards and columns
@@ -89,8 +115,15 @@ export const texts: Record<string, string> = {
   'Delete task': 'Usuń zadanie',
   'Uploading…': 'Przesyłanie…',
   'Confirm deleting {title}': 'Potwierdź usunięcie {title}',
-  'Delete this task from “{item}”? It will leave the Workboard and no longer count toward the item’s completion. Its history is kept, and you can restore it.':
-    'Usunąć to zadanie z „{item}”? Zniknie z Tablicy i przestanie się liczyć do ukończenia elementu. Jego historia zostanie zachowana i można je przywrócić.',
+  'Task actions': 'Działania zadania',
+  'Open details': 'Otwórz szczegóły',
+  'Description, checklist and comments.': 'Opis, lista kontrolna i komentarze.',
+  'You can restore this task later.': 'Zadanie można później przywrócić.',
+  'Delete task?': 'Usunąć zadanie?',
+  'This task will leave the Workboard and no longer count toward completion of “{item}”.':
+    'Zadanie zniknie z Tablicy i nie będzie uwzględniane w postępie elementu „{item}”.',
+  'The task history will be kept. You can restore the task later.':
+    'Zachowamy historię zadania. Możesz je później przywrócić.',
   '“{title}” deleted from “{item}”.': 'Usunięto „{title}” z „{item}”.',
   'View deleted task': 'Zobacz usunięte zadanie',
   'Click to rename this column': 'Kliknij, aby zmienić nazwę tej kolumny',
@@ -98,10 +131,30 @@ export const texts: Record<string, string> = {
   'Column name': 'Nazwa kolumny',
   '{name} column actions': 'Działania kolumny {name}',
   'Rename column {name}': 'Zmień nazwę kolumny {name}',
-  'Move the tasks out first': 'Najpierw przenieś zadania gdzie indziej',
+  'Column actions': 'Działania kolumny',
+  'Rename column': 'Zmień nazwę kolumny',
+  'Empty column': 'Pusta kolumna',
+  'Add column to the right': 'Dodaj kolumnę po prawej',
+  'Before “{name}”.': 'Przed kolumną „{name}”.',
+  'Delete column': 'Usuń kolumnę',
+  'This column is empty.': 'Kolumna jest pusta.',
+  'See which tasks need to move first.': 'Zobacz, które zadania trzeba najpierw przenieść.',
+  'Delete column?': 'Usunąć kolumnę?',
+  'Column isn’t empty': 'Kolumna nie jest pusta',
+  'Show column': 'Pokaż kolumnę',
+  'Tasks to move': 'Zadania do przeniesienia',
+  'Layout after deletion': 'Układ po usunięciu',
+  'Deleting a column can’t be undone.': 'Usunięcia kolumny nie można cofnąć.',
+  'This column is empty. Removing it from the “<1>{board}</1>” Workboard won’t affect any tasks.':
+    'Kolumna jest pusta. Usunięcie jej z Tablicy „<1>{board}</1>” nie wpłynie na zadania.',
+  'First, move this task to another column on the “<1>{board}</1>” Workboard.':
+    'Najpierw przenieś to zadanie do innej kolumny na Tablicy „<1>{board}</1>”.',
+  'First, move these tasks to other columns on the “<1>{board}</1>” Workboard.':
+    'Najpierw przenieś te zadania do innych kolumn na Tablicy „<1>{board}</1>”.',
+  'Position on the Workboard': 'Położenie na Tablicy',
   'Delete column {name}': 'Usuń kolumnę {name}',
   'Add column after {name}': 'Dodaj kolumnę po {name}',
-  '+ Column': '+ Kolumna',
+  'New column': 'Nowa kolumna',
   'Add column': 'Dodaj kolumnę',
   'New column name': 'Nazwa nowej kolumny',
 
@@ -110,36 +163,46 @@ export const texts: Record<string, string> = {
   '+ New task': '+ Nowe zadanie',
   'Backlog item': 'Element backlogu',
   'Parent backlog item': 'Nadrzędny element backlogu',
-  'Choose an item…': 'Wybierz element…',
-  'Choose an item in scope…': 'Wybierz element w zakresie…',
+  'Choose an item': 'Wybierz element',
+  'No items': 'Brak elementów',
+  'What needs to be done?': 'Co trzeba zrobić?',
+  'This task will be outside the Workboard scope.': 'To zadanie będzie poza zakresem Tablicy.',
+  'There are no backlog items in scope yet.':
+    'W zakresie Tablicy nie ma jeszcze elementów Backlogu.',
+  'Draft restored from this browser. Changes are local.':
+    'Odzyskano szkic. Zmiany są tylko w tej przeglądarce.',
   'Outside scope (placed as an exception)': 'Poza zakresem (umieszczane jako wyjątek)',
-  'The only item in scope, selected by default.': 'Jedyny element w zakresie, wybrany domyślnie.',
-  'Add to board': 'Dodaj do tablicy',
+  'Only one item in scope. Selected automatically.': 'Wybrano jedyny element w zakresie.',
+  'Add to board': 'Dodaj do Tablicy',
 
   // Out-of-scope requests
-  'Out-of-scope requests': 'Prośby o pracę poza zakresem',
-  'Could not load the requests': 'Nie udało się wczytać próśb',
-  '+ Request out-of-scope work': '+ Poproś o pracę poza zakresem',
+  'Out-of-scope requests': 'Wnioski poza zakresem',
+  'Could not load the requests': 'Nie udało się wczytać wniosków',
+  'New request': 'Nowy wniosek',
   'Request out-of-scope work': 'Poproś o pracę poza zakresem',
-  "No pending requests. Members ask here, or from a task’s row in the Breakdown, when the task's item is outside the scope.":
-    'Brak oczekujących próśb. Członkowie zespołu proszą tutaj albo z wiersza zadania w Podziale, gdy element zadania jest poza zakresem.',
-  'under <1>{item}</1> · asked by {name} on {date}':
-    'w ramach <1>{item}</1> · prosi {name} · {date}',
-  'under {item} · {name}': 'w ramach {item} · {name}',
-  '“{text}”': '„{text}”',
-  'Approve request for {title}': 'Zatwierdź prośbę: {title}',
-  'Reject request for {title}': 'Odrzuć prośbę: {title}',
-  'Withdraw request for {title}': 'Wycofaj prośbę: {title}',
+  'Request out-of-scope work [board]': 'Wniosek o pracę poza zakresem',
+  'No pending requests': 'Brak oczekujących wniosków',
+  'Requests to add tasks outside the Workboard scope will appear here.':
+    'Tutaj zobaczysz wnioski zespołu o dodanie zadań spoza zakresu Tablicy.',
+  'Approve request for {title}': 'Zatwierdź wniosek dotyczący zadania „{title}”',
+  'Reject request for {title}': 'Odrzuć wniosek dotyczący zadania „{title}”',
+  'Withdraw request for {title}': 'Wycofaj wniosek dotyczący zadania „{title}”',
+  'Withdraw request [board]': 'Wycofaj wniosek',
   'Note (optional)': 'Notatka (opcjonalnie)',
-  'Decision note': 'Notatka do decyzji',
+  'Decision note (optional)': 'Notatka do decyzji (opcjonalnie)',
   'Approve and place': 'Zatwierdź i umieść',
-  'Hide decided requests': 'Ukryj rozpatrzone prośby',
-  'Show {n} decided {requests}': 'Pokaż rozpatrzone prośby ({n})',
-  approved: 'zatwierdzona',
-  rejected: 'odrzucona',
-  withdrawn: 'wycofana',
-  'Asks a Game Director to place one task on this Workboard although its backlog item is outside the scope. The task waits in the Breakdown until the request is approved.':
-    'Prosi Dyrektora gry o umieszczenie jednego zadania na tej Tablicy, mimo że jego element backlogu jest poza zakresem. Zadanie czeka w Podziale do czasu zatwierdzenia prośby.',
+  'Reject request': 'Odrzuć wniosek',
+  'The task will go to the “{column}” column. The Workboard scope will stay the same.':
+    'Zadanie trafi do kolumny „{column}”. Zakres Tablicy się nie zmieni.',
+  'The task will stay in Breakdown and will not be added to the Workboard.':
+    'Zadanie pozostanie w Podziale. Nie trafi na Tablicę.',
+  'Request history': 'Historia wniosków',
+  Approved: 'Zatwierdzony',
+  'Rejected [request]': 'Odrzucony',
+  Withdrawn: 'Wycofany',
+  'Only the requested task will be placed on the Workboard after approval. Its Backlog item will stay out of scope.':
+    'Po zatwierdzeniu na Tablicę trafi tylko wybrane zadanie. Element Backlogu pozostanie poza zakresem.',
+  'Send request [board]': 'Wyślij wniosek',
   'Every open backlog item is already in scope.':
     'Każdy otwarty element backlogu jest już w zakresie.',
   'Choose an item outside the scope…': 'Wybierz element spoza zakresu…',
@@ -148,6 +211,38 @@ export const texts: Record<string, string> = {
   'New task’s title': 'Tytuł nowego zadania',
   'Why now? (optional)': 'Dlaczego teraz? (opcjonalnie)',
   'Send request': 'Wyślij prośbę',
+
+  // Workboard timeline
+  'Workboard history': 'Historia Tablicy',
+  'No activity yet': 'Brak wpisów',
+  'Changes to this Workboard will appear here.': 'Tutaj zobaczysz zmiany na tej Tablicy.',
+  'Task moved': 'Przeniesiono zadanie',
+  'Task created': 'Utworzono zadanie',
+  'Task placed on the Workboard': 'Dodano zadanie do Tablicy',
+  'Task placed outside scope': 'Dodano zadanie spoza zakresu',
+  'Task returned to Breakdown': 'Zwrócono zadanie do Podziału',
+  'Added to scope': 'Dodano do zakresu',
+  'Removed from scope': 'Usunięto z zakresu',
+  'Cards added': 'Dodane karty',
+  'Cards removed': 'Usunięte karty',
+  'Item accepted.': 'Zaakceptowano element.',
+  'Item archived.': 'Zarchiwizowano element.',
+  'Tasks returned to Breakdown': 'Zadania zwrócone do Podziału',
+  'Unfinished tasks left on the Workboard': 'Nieukończone zadania pozostawione na Tablicy',
+  'Request submitted': 'Złożono wniosek',
+  'Request approved': 'Zatwierdzono wniosek',
+  'Request rejected': 'Odrzucono wniosek',
+  'Request withdrawn': 'Wycofano wniosek',
+  'Column added': 'Dodano kolumnę',
+  'Column deleted': 'Usunięto kolumnę',
+  'Column moved': 'Przeniesiono kolumnę',
+  'Column renamed': 'Zmieniono nazwę kolumny',
+  'Workboard renamed': 'Zmieniono nazwę Tablicy',
+  'Workboard created': 'Utworzono Tablicę',
+  'Workboard archived': 'Zarchiwizowano Tablicę',
+  'Workboard edited': 'Zmieniono Tablicę',
+  'Workboard end date set': 'Ustalono termin Tablicy',
+  'Workboard end date cleared': 'Usunięto termin Tablicy',
 
   // History. A line reads "who: what was done", which needs no gendered verb.
   '<1>{actor}</1> {action}': '<1>{actor}</1>: {action}',
@@ -226,5 +321,5 @@ export const texts: Record<string, string> = {
 
 export const plurals: Record<string, PluralForms> = {
   'out-of-scope task': ['zadanie poza zakresem', 'zadania poza zakresem', 'zadań poza zakresem'],
-  'pending request': ['oczekująca prośba', 'oczekujące prośby', 'oczekujących próśb'],
+  'pending request': ['oczekujący wniosek', 'oczekujące wnioski', 'oczekujących wniosków'],
 };

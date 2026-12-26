@@ -1,24 +1,44 @@
 import type { Comment } from '@gameweld/domain';
-import { useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import {
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type SubmitEvent,
+} from 'react';
 import { DraftStatus } from './DraftStatus.tsx';
 import { useDraftSlot, useLocalSave, type DraftHandle } from '../localDraft.ts';
 import { api } from '../api.ts';
-import { formatDateTime, t } from '../i18n/index.ts';
+import { ConfirmationDialog } from './ConfirmationDialog.tsx';
+import { CardIcon } from './CardIcon.tsx';
+import { Avatar } from './Brand.tsx';
+import { formatDate, LocaleContext, t } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
 import { MentionTextarea } from './MentionTextarea.tsx';
 import { RichText } from './RichText.tsx';
 import { useProject } from '../pages/ProjectPage.tsx';
 import { useCurrentUser } from '../session.tsx';
 
+const COMMENT_LIMIT = 20_000;
+
+// Closing inline suggestions on blur would move the button before the click.
+function keepButtonInPlace(event: MouseEvent<HTMLButtonElement>) {
+  if (event.currentTarget.form?.querySelector('[role="listbox"]')) event.preventDefault();
+}
+
 /** Comment list with add, edit (author), and delete (author or Director). Rejection notes are read-only. */
 export function Comments({
   owner,
+  ownerTitle,
   comments,
   canComment,
   onChanged,
   onDirty,
 }: {
   owner: { itemId: string } | { taskId: string };
+  ownerTitle: string;
   comments: Comment[];
   canComment: boolean;
   onChanged: () => Promise<void>;
@@ -26,8 +46,11 @@ export function Comments({
 }) {
   const { project } = useProject();
   const me = useCurrentUser();
+  const { lang } = useContext(LocaleContext);
   const canDirect = project.permissions['backlog.manage'];
-  const scope = 'taskId' in owner ? 'task:' + owner.taskId : 'item:' + owner.itemId;
+  const taskComment = 'taskId' in owner;
+  const headingId = taskComment ? 'task-comments-heading' : 'item-comments-heading';
+  const scope = taskComment ? 'task:' + owner.taskId : 'item:' + owner.itemId;
   const slot = useDraftSlot('comments:' + scope, canComment);
   type Edit = { id: string; body: string; base: string };
   const initial = slot.initial as { draft?: unknown; editing?: Edit } | null;
@@ -43,19 +66,32 @@ export function Comments({
       : null;
   });
   const [error, setError] = useErrorMessage();
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const selected = deleteId && comments.find((c) => c.id === deleteId && canDelete(c));
+
+  function canDelete(comment: Comment) {
+    return comment.kind === 'comment' && (comment.author.id === me.id || canDirect);
+  }
 
   const adding = useRef(false);
   const [pending, setPending] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const editBody = editing?.body.trim() ?? '';
+  const editTooLong = editBody.length > COMMENT_LIMIT;
+  const canSaveEdit = !savingEdit && !!editBody && !editTooLong && editBody !== editing?.base;
   const changed = editing && editing.body !== editing.base ? editing : null;
   const payload = useMemo(
     () => (draft.trim() || changed ? { draft, editing: changed } : null),
     [draft, changed],
   );
   const local = useLocalSave(slot, payload);
+  const length = draft.trim().length;
+  const showDraft = canComment && length > 0;
+  const tooLong = length > COMMENT_LIMIT;
   useLayoutEffect(() => onDirty?.(payload ? local : null), [payload, local, onDirty]);
 
   async function add() {
-    if (adding.current || !draft.trim()) return;
+    if (adding.current || !length || tooLong) return;
     adding.current = true;
     setPending(true);
     setError(null);
@@ -85,8 +121,17 @@ export function Comments({
   }
 
   return (
-    <div data-testid="comments-block">
-      {payload && <DraftStatus draft={local} />}
+    <section
+      className="task-sheet task-discussion"
+      aria-labelledby={headingId}
+      data-testid="comments-block"
+    >
+      <h2 id={headingId}>
+        <CardIcon name="chat" size={17} />
+        {t('Comments')}
+        <span className="task-count">{comments.length}</span>
+      </h2>
+
       {error && (
         <p className="error" role="alert">
           {error}
@@ -101,7 +146,13 @@ export function Comments({
               <div className="muted small row between">
                 <span>
                   {c.kind === 'rejection' && <span className="badge warn">{t('Rejected')}</span>}{' '}
-                  {c.author.displayName} · {formatDateTime(c.createdAt)}
+                  <Avatar
+                    name={c.author.displayName}
+                    size={26}
+                    url={project.members.find((m) => m.userId === c.author.id)?.avatarUrl ?? null}
+                  />
+                  <strong>{c.author.displayName}</strong>
+                  <CommentDate createdAt={c.createdAt} />
                   {c.updatedAt !== c.createdAt && ` · ${t('edited')}`}
                 </span>
                 {c.kind === 'comment' && editing?.id !== c.id && (
@@ -117,11 +168,15 @@ export function Comments({
                         {t('Edit')}
                       </button>
                     )}
-                    {(c.author.id === me.id || canDirect) && (
+                    {canDelete(c) && (
                       <button
                         type="button"
-                        className="link"
-                        onClick={() => void run(() => api.deleteComment(project.id, c.id))}
+                        className="link delete-comment"
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          setError(null);
+                          setDeleteId(c.id);
+                        }}
                         aria-label={t('Delete comment')}
                       >
                         {t('Delete')}
@@ -132,49 +187,88 @@ export function Comments({
               </div>
               {editing?.id === c.id ? (
                 <form
-                  className="form"
+                  className="form comment-composer edit-composer"
                   aria-label={t('Edit comment')}
                   onSubmit={(e: SubmitEvent) => {
                     e.preventDefault();
-                    if (editing.base !== c.body) return;
-                    void run(() =>
-                      api.updateComment(project.id, c.id, { body: editing.body.trim() }),
-                    ).then((ok) => ok && setEditing(null));
+                    if (!canSaveEdit || editing.base !== c.body) return;
+                    setSavingEdit(true);
+                    void run(() => api.updateComment(project.id, c.id, { body: editBody })).then(
+                      (ok) => {
+                        if (ok) setEditing(null);
+                        setSavingEdit(false);
+                      },
+                    );
                   }}
                 >
+                  <div className="composer-title">
+                    <CardIcon name="edit" size={15} />
+                    <strong>{t('Edit comment', undefined, 'heading')}</strong>
+                    <span className="composer-limit">
+                      {editBody.length} / {COMMENT_LIMIT.toLocaleString(lang)}
+                    </span>
+                  </div>
                   <MentionTextarea
+                    composer
+                    disabled={savingEdit}
+                    aria-invalid={editTooLong || undefined}
                     value={editing.body}
                     onChange={(body) => setEditing({ ...editing, body })}
                     rows={3}
                     aria-label={t('Comment text')}
                     autoFocus
                   />
-                  {editing.base !== c.body && (
+                  {editTooLong && (
+                    <p className="error" role="alert">
+                      {t('Shorten the comment to 20,000 characters or fewer.')}
+                    </p>
+                  )}
+                  {editing.base !== c.body && !savingEdit && (
                     <div className="draft-conflict" role="alert">
-                      {t('{field} changed while you were editing.', { field: t('Comment') })}
+                      <strong>
+                        <CardIcon name="warning" size={15} />
+                        {t('Another version was saved while you were editing.')}
+                      </strong>
                       <blockquote>{c.body}</blockquote>
-                      <button
-                        type="button"
-                        onClick={() => setEditing({ ...editing, base: c.body })}
-                      >
-                        {t('Keep my draft')}
-                      </button>
-                      <button type="button" onClick={() => setEditing(null)}>
-                        {t('Use saved version')}
-                      </button>
+                      <div className="edit-options">
+                        <button
+                          type="button"
+                          onMouseDown={keepButtonInPlace}
+                          onClick={() => setEditing({ ...editing, base: c.body })}
+                        >
+                          {t('Keep my draft')}
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={keepButtonInPlace}
+                          onClick={() => setEditing(null)}
+                        >
+                          {t('Use saved version')}
+                        </button>
+                      </div>
                     </div>
                   )}
-                  <div className="row">
-                    <button
-                      type="submit"
-                      className="primary"
-                      disabled={editing.base !== c.body || editing.body.trim() === ''}
-                    >
-                      {t('Save')}
-                    </button>
-                    <button type="button" onClick={() => setEditing(null)}>
-                      {t('Cancel')}
-                    </button>
+                  <div className="composer-footer">
+                    {changed && <DraftStatus draft={local} variant="comment" />}
+                    <div className="edit-actions">
+                      <button
+                        type="button"
+                        disabled={savingEdit}
+                        onMouseDown={keepButtonInPlace}
+                        onClick={() => setEditing(null)}
+                      >
+                        {t('Cancel')}
+                      </button>
+                      <button
+                        type="submit"
+                        className="primary"
+                        onMouseDown={keepButtonInPlace}
+                        disabled={!canSaveEdit || editing.base !== c.body}
+                      >
+                        <CardIcon name="done" size={15} />
+                        {t('Save changes')}
+                      </button>
+                    </div>
                   </div>
                 </form>
               ) : (
@@ -186,29 +280,152 @@ export function Comments({
       )}
       {canComment && (
         <form
-          className="form"
+          className="form comment-composer"
           aria-label={t('Add comment')}
           onSubmit={(e: SubmitEvent) => {
             e.preventDefault();
             void add();
           }}
         >
-          <label>
-            {t('Comment')}
-            <MentionTextarea
-              value={draft}
-              onChange={setDraft}
-              rows={2}
-              placeholder={t('Notes for the team, review findings, build references…')}
-            />
-          </label>
-          <div>
-            <button type="submit" disabled={pending || draft.trim() === ''}>
+          <div className="composer-title">
+            <Avatar name={me.displayName} url={me.avatarUrl} size={25} />
+            <strong>{t('Your comment')}</strong>
+            <span className="composer-limit">
+              {length} / {COMMENT_LIMIT.toLocaleString(lang)}
+            </span>
+          </div>
+          <MentionTextarea
+            aria-label={t('Comment')}
+            aria-invalid={tooLong || undefined}
+            composer
+            value={draft}
+            onChange={setDraft}
+            rows={2}
+            placeholder={t('Write a comment…')}
+          />
+          {tooLong && (
+            <p className="error" role="alert">
+              {t('Shorten the comment to 20,000 characters or fewer.')}
+            </p>
+          )}
+          <div className="composer-footer">
+            {showDraft && <DraftStatus draft={local} variant="comment" />}
+            <button
+              type="submit"
+              className="primary"
+              disabled={pending || !length || tooLong}
+              onMouseDown={keepButtonInPlace}
+            >
+              <CardIcon name="send" size={15} />
               {t('Add comment')}
             </button>
           </div>
         </form>
       )}
-    </div>
+      {selected && (
+        <DeleteCommentDialog
+          comment={selected}
+          subject={`${taskComment ? t('Task') : t('Backlog')} · ${ownerTitle}`}
+          onDismiss={() => setDeleteId(null)}
+          onDeleted={() => {
+            setDeleteId(null);
+            // Deletion succeeded even if reloading the discussion fails.
+            void onChanged().catch((e) => setError('Could not refresh the comments', e));
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function CommentDate({ createdAt }: { createdAt: string }) {
+  return (
+    <time dateTime={createdAt}>
+      {formatDate(createdAt, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })}
+    </time>
+  );
+}
+
+function DeleteCommentDialog({
+  comment,
+  subject,
+  onDismiss,
+  onDeleted,
+}: {
+  comment: Comment;
+  subject: string;
+  onDismiss: () => void;
+  onDeleted: () => void;
+}) {
+  const { project } = useProject();
+  const me = useCurrentUser();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useErrorMessage();
+
+  async function confirm() {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.deleteComment(project.id, comment.id);
+    } catch (e) {
+      setError('Couldn’t delete this comment. Please try again.', e);
+      setSaving(false);
+      return;
+    }
+    onDeleted();
+  }
+
+  return (
+    <ConfirmationDialog
+      className="comment-delete-dialog resource-delete-dialog deletion"
+      title={t('Delete comment?')}
+      icon="trash"
+      subject={subject}
+      label={t('Delete comment')}
+      saving={saving}
+      onDismiss={onDismiss}
+      action={
+        <button type="button" className="primary" disabled={saving} onClick={() => void confirm()}>
+          <CardIcon name="trash" size={15} />
+          {saving ? t('Deleting…') : t('Delete comment')}
+        </button>
+      }
+    >
+      <div className="delete-quote">
+        <div className="delete-author">
+          <Avatar
+            name={comment.author.displayName}
+            size={26}
+            url={project.members.find((m) => m.userId === comment.author.id)?.avatarUrl ?? null}
+          />
+          <strong>{comment.author.displayName}</strong>
+          <CommentDate createdAt={comment.createdAt} />
+        </div>
+        <div className="delete-excerpt">
+          <RichText text={comment.body} />
+        </div>
+      </div>
+      <div className="delete-caution">
+        <CardIcon name="warning" size={16} />
+        <span>
+          {comment.author.id !== me.id && (
+            <strong>{t('You’re deleting someone else’s comment.')}</strong>
+          )}
+          {t('This cannot be undone.')}
+        </span>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </ConfirmationDialog>
   );
 }

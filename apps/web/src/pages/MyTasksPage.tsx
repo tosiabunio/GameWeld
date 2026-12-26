@@ -11,12 +11,15 @@ import { CSS } from '@dnd-kit/utilities';
 import type { MyTask } from '@gameweld/domain';
 import { TASK_CATEGORY_LABELS } from '@gameweld/domain';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { api } from '../api.ts';
+import { ActionMenu, type ActionMenuHandle } from '../components/ActionMenu.tsx';
+import { BoardActionHeader, BoardChoice } from '../components/BoardActions.tsx';
+import { CardIcon } from '../components/CardIcon.tsx';
 import { ChecklistProgress } from '../components/Checklist.tsx';
 import { DisplayMenu } from '../components/DisplayMenu.tsx';
 import { LabelChips, TaskFlags } from '../components/TaskBadges.tsx';
-import { TaskStatus } from '../components/TaskStatus.tsx';
+import { CardStatus } from '../components/TaskStatus.tsx';
 import { useCardSensors } from '../dragSensors.ts';
 import { dragAccessibility } from '../dragAnnouncements.ts';
 import { t, tp } from '../i18n/index.ts';
@@ -36,11 +39,17 @@ export function MyTasksPage() {
   const [error, setError] = useErrorMessage();
   const [activeId, setActiveId] = useState<string | null>(null);
 
+  const canOrder = project.permissions['task.work'];
+  const [saving, setSaving] = useState(false);
+  const latest = useRef(0);
+
   const reload = useCallback(async () => {
+    const request = ++latest.current;
     try {
-      setTasks(await api.myTasks(project.id));
+      const current = await api.myTasks(project.id);
+      if (request === latest.current) setTasks(current);
     } catch (e) {
-      setError('Could not load your tasks', e);
+      if (request === latest.current) setError('Could not load your tasks', e);
     }
   }, [project.id]);
 
@@ -98,35 +107,72 @@ export function MyTasksPage() {
 
   const sensors = useCardSensors(gridKeyboardCoordinates);
 
-  async function onDragEnd({ active, over }: DragEndEvent) {
+  function onDragEnd({ active, over }: DragEndEvent) {
     keyboardTarget.current = null;
     setActiveId(null);
     if (!tasks || !over || over.id === active.id) return;
-    const from = tasks.findIndex((t) => t.id === active.id);
-    const to = tasks.findIndex((t) => t.id === over.id);
-    if (from === -1 || to === -1) return;
-    // The card lands at once; the server's answer is the authoritative order.
+    void move(
+      String(active.id),
+      tasks.findIndex((t) => t.id === over.id),
+    );
+  }
+
+  // Dragging and the two menu actions persist the same private ordering.
+  async function move(id: string, to: number) {
+    if (!tasks || saving || !canOrder || to < 0 || to >= tasks.length) return;
+    const from = tasks.findIndex((task) => task.id === id);
+    if (from === -1 || from === to) return;
     const moved = arrayMove(tasks, from, to);
+    const request = ++latest.current;
     setTasks(moved);
+    setSaving(true);
     setError(null);
     try {
-      setTasks(
-        await api.moveMyTask(project.id, String(active.id), {
-          afterId: moved[to - 1]?.id ?? null,
-          beforeId: moved[to + 1]?.id ?? null,
-        }),
-      );
+      const updated = await api.moveMyTask(project.id, id, {
+        afterId: moved[to - 1]?.id ?? null,
+        beforeId: moved[to + 1]?.id ?? null,
+      });
+      if (request === latest.current) setTasks(updated);
+      else await reload();
     } catch (e) {
       setError('Something went wrong', e);
       await reload();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function complete(task: MyTask) {
+    if (saving || task.placement || !project.permissions['task.complete']) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.completeTask(project.id, task.id);
+    } catch (e) {
+      setError('Could not complete the task', e);
+    } finally {
+      await reload();
+      setSaving(false);
     }
   }
 
   if (tasks === null) return error ? <p className="error">{error}</p> : <p>{t('Loading…')}</p>;
 
   const active = activeId ? tasks.find((t) => t.id === activeId) : undefined;
-  const card = (task: MyTask, index: number) => (
+  const card = (task: MyTask, index: number, overlay = false) => (
     <>
+      <div className="my-task-heading">
+        <span
+          className="my-task-order"
+          aria-label={t('Priority {place} of {total}', { place: index + 1, total: tasks.length })}
+        >
+          {index + 1}
+        </span>
+        <span className={`category-label cat-${task.category}`}>
+          <CardIcon name={task.category} />
+          {t(TASK_CATEGORY_LABELS[task.category])}
+        </span>
+      </div>
       {task.coverAttachmentId && (
         <img
           className="cover"
@@ -137,44 +183,60 @@ export function MyTasksPage() {
           onError={(e) => (e.currentTarget.style.display = 'none')}
         />
       )}
-      <LabelChips labels={task.labels} />
       <div className="card-head">
         <Link {...taskLinks.link(task.id)} className="card-title">
           {task.title}
         </Link>
+        {!overlay && (
+          <MyTaskActions
+            task={task}
+            index={index}
+            total={tasks.length}
+            saving={saving}
+            canOrder={canOrder}
+            canComplete={project.permissions['task.complete']}
+            onShift={(delta) => void move(task.id, index + delta)}
+            onOpen={() => void taskLinks.open(task.id)}
+            onComplete={() => void complete(task)}
+          />
+        )}
       </div>
-      <div className="card-meta">
-        <span className="muted">{task.itemTitle}</span>
-        <TaskStatus task={task} />
-        <TaskFlags task={task} />
-        <ChecklistProgress checklist={task.checklist} />
+      <span className="card-parent muted">
+        <CardIcon name="parent" />
+        {task.itemTitle}
+      </span>
+      <div className="my-task-details">
+        <div className="card-meta">
+          <TaskFlags task={task} />
+          <ChecklistProgress checklist={task.checklist} />
+        </div>
+        <LabelChips labels={task.labels} />
       </div>
       <div className="card-bottom">
-        <span className={`category-label cat-${task.category}`}>
-          {t(TASK_CATEGORY_LABELS[task.category])}
-        </span>
-        <span
-          className="my-task-order"
-          aria-label={t('Priority {place} of {total}', { place: index + 1, total: tasks.length })}
-        >
-          {index + 1}
-        </span>
+        <CardStatus task={task} />
       </div>
     </>
   );
 
   return (
-    <div data-testid="my-tasks">
+    <div className="my-tasks" data-testid="my-tasks">
       <header className="section-head">
         <div className="section-head-title">
-          <h1>{t('My tasks')}</h1>
+          <h1>
+            {t('My tasks')}
+            {tasks.length > 0 && (
+              <span className="my-task-count">
+                {tasks.length}
+                <span className="sr-only"> {tp(tasks.length, 'unfinished task')}</span>
+              </span>
+            )}
+          </h1>
           <p className="muted small">
             {tasks.length === 0
               ? t('No unfinished tasks are assigned to you in this project.')
-              : t(
-                  '{count} {tasks}. Drag the cards into the order you mean to work in; the order is yours alone.',
-                  { count: tasks.length, tasks: tp(tasks.length, 'unfinished task') },
-                )}
+              : canOrder
+                ? t('Drag cards or use the card menu to set your own order. Only you can see it.')
+                : t('Only you can see this order.')}
           </p>
         </div>
         <div className="row page-controls">
@@ -194,7 +256,7 @@ export function MyTasksPage() {
           keyboardTarget.current = null;
           setActiveId(String(e.active.id));
         }}
-        onDragEnd={(e) => void onDragEnd(e)}
+        onDragEnd={onDragEnd}
         onDragCancel={() => {
           keyboardTarget.current = null;
           setActiveId(null);
@@ -206,7 +268,9 @@ export function MyTasksPage() {
               <SortableCard
                 key={task.id}
                 id={task.id}
-                disabled={tasks.length < 2}
+                category={task.category}
+                disabled={!canOrder || tasks.length < 2}
+                saving={saving}
                 onOpen={() => void taskLinks.open(task.id)}
               >
                 {card(task, index)}
@@ -216,7 +280,9 @@ export function MyTasksPage() {
         </SortableContext>
         <DragOverlay dropAnimation={null}>
           {active ? (
-            <div className="card overlay">{card(active, tasks.indexOf(active))}</div>
+            <div className={`card my-task hue-${active.category} overlay`}>
+              {card(active, tasks.indexOf(active), true)}
+            </div>
           ) : null}
         </DragOverlay>
       </DndContext>
@@ -224,14 +290,144 @@ export function MyTasksPage() {
   );
 }
 
+function MyTaskActions({
+  task,
+  index,
+  total,
+  saving,
+  canOrder,
+  canComplete,
+  onShift,
+  onOpen,
+  onComplete,
+}: {
+  task: MyTask;
+  index: number;
+  total: number;
+  saving: boolean;
+  canOrder: boolean;
+  canComplete: boolean;
+  onShift: (delta: -1 | 1) => void;
+  onOpen: () => void;
+  onComplete: () => void;
+}) {
+  const menu = useRef<ActionMenuHandle>(null);
+  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const { placement, projectId, title } = task;
+  function select(action: () => void) {
+    menu.current?.close();
+    action();
+  }
+  return (
+    <ActionMenu
+      ref={menu}
+      label={t('{title} actions', { title })}
+      popoverClassName="options-popover board-actions personal-menu"
+      onOpen={() => setOpen(true)}
+      onClose={() => setOpen(false)}
+    >
+      {open && (
+        <>
+          <BoardActionHeader icon={task.category} title={t('Task actions')}>
+            <span className="task-name">{title}</span>
+          </BoardActionHeader>
+          {canOrder && (
+            <div className="priority-controls">
+              <div className="priority-label">
+                {t('My order')}
+                <span className="priority-count">
+                  {t('{position} of {total}', { position: index + 1, total })}
+                </span>
+              </div>
+              <div className="priority-buttons">
+                <button
+                  type="button"
+                  className="shift"
+                  disabled={saving || index === 0}
+                  aria-label={t('Move {title} up', { title })}
+                  onClick={() => select(() => onShift(-1))}
+                >
+                  <span className="symbol">
+                    <CardIcon name="up" size={16} />
+                  </span>
+                  {t('Move up', undefined, 'priority')}
+                </button>
+                <button
+                  type="button"
+                  className="shift"
+                  disabled={saving || index === total - 1}
+                  aria-label={t('Move {title} down', { title })}
+                  onClick={() => select(() => onShift(1))}
+                >
+                  <span className="symbol">
+                    <CardIcon name="arrowDown" size={16} />
+                  </span>
+                  {t('Move down', undefined, 'priority')}
+                </button>
+              </div>
+              <div className="priority-note">
+                <CardIcon name="person" />
+                {t('Only you can see this order.')}
+              </div>
+            </div>
+          )}
+          <div className="actions-body">
+            <BoardChoice
+              icon="details"
+              autoFocus
+              label={t('Open details')}
+              description={t('Description, checklist and comments.')}
+              onClick={() => select(onOpen)}
+            />
+            <BoardChoice
+              icon="breakdown"
+              label={t('Open in the Breakdown')}
+              description={task.itemTitle}
+              onClick={() =>
+                select(() => void navigate(`/projects/${projectId}/breakdown/${task.itemId}`))
+              }
+            />
+            {placement ? (
+              <BoardChoice
+                icon="board"
+                label={t('Open Workboard')}
+                description={`${placement.boardName} · ${placement.columnName}`}
+                onClick={() =>
+                  select(() => void navigate(`/projects/${projectId}/board/${placement.boardId}`))
+                }
+              />
+            ) : (
+              canComplete && (
+                <BoardChoice
+                  icon="complete"
+                  label={t('Mark complete')}
+                  description={t('This task will leave your list.')}
+                  disabled={saving}
+                  showNext={false}
+                  onClick={() => select(onComplete)}
+                />
+              )
+            )}
+          </div>
+        </>
+      )}
+    </ActionMenu>
+  );
+}
+
 function SortableCard({
   id,
+  category,
   disabled,
+  saving,
   onOpen,
   children,
 }: {
   id: string;
+  category: MyTask['category'];
   disabled: boolean;
+  saving: boolean;
   onOpen: () => void;
   children: ReactNode;
 }) {
@@ -243,7 +439,7 @@ function SortableCard({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id, disabled });
+  } = useSortable({ id, disabled: disabled || saving });
   // The card itself is the drag handle, as in the lanes, so keys pressed on the link inside it
   // stay the link's own.
   const ref = (node: HTMLLIElement | null) => {
@@ -254,7 +450,7 @@ function SortableCard({
     <li
       ref={ref}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`card clickable${isDragging ? ' dragging' : ''}${disabled ? '' : ' draggable'}`}
+      className={`card my-task hue-${category} clickable${isDragging ? ' dragging' : ''}${disabled ? '' : ' draggable'}`}
       data-testid="my-task-card"
       onClick={(e) => isCardClick(e) && onOpen()}
       {...(disabled ? {} : { ...attributes, ...listeners })}

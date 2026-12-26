@@ -1,13 +1,16 @@
 import type { ApiToken, CreatedToken, TokenAccess } from '@gameweld/domain';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { api } from '../api.ts';
-import { formatDate, formatDateTime, t, tj } from '../i18n/index.ts';
+import { formatDate, t, tj } from '../i18n/index.ts';
+import { CardIcon } from './CardIcon.tsx';
 import { useErrorMessage } from '../useErrorMessage.ts';
 
 const ACCESS_LABELS: Record<TokenAccess, string> = {
   read: 'Read only',
   write: 'Read and write',
 };
+
+const TOKEN_DATE = { day: 'numeric', month: 'short', year: 'numeric' } as const;
 
 /**
  * The member's API tokens, in their profile: keys that let a script or an assistant act as them.
@@ -55,11 +58,15 @@ export function ApiTokens() {
   }
 
   return (
-    <section className="panel" aria-labelledby="tokens-heading">
-      <h2 id="tokens-heading">{t('API tokens')}</h2>
+    <section className="panel profile-tokens" aria-labelledby="tokens-heading">
+      <h2 id="tokens-heading">
+        <CardIcon name="key" size={17} />
+        {t('API tokens')}
+        {tokens && tokens.length > 0 && <span className="token-count">{tokens.length}</span>}
+      </h2>
       <p className="muted small">
         {tj(
-          'A token lets a script or an AI assistant use GameWeld as you, with your permissions, through the <1>API</1>. Anyone who has it can do what it allows, so keep it as you would a password.',
+          'A token lets scripts and AI assistants use the <1>API</1> on your behalf.',
           undefined,
           {
             1: (s) => (
@@ -68,6 +75,12 @@ export function ApiTokens() {
               </a>
             ),
           },
+        )}
+      </p>
+      <p className="token-warning">
+        <CardIcon name="lock" />
+        {t(
+          'Protect your token like a password. Anyone who has it can use the permissions you grant.',
         )}
       </p>
       {created && (
@@ -107,11 +120,15 @@ export function ApiTokens() {
                   {t(ACCESS_LABELS[token.access])}
                 </span>
                 <p className="muted small">
-                  {t('Made {date}', { date: formatDate(token.createdAt) })}
+                  {t('Made {date}', { date: formatDate(token.createdAt, TOKEN_DATE) })}
                   {' · '}
                   {token.lastUsedAt
                     ? t('last used {date}', {
-                        date: formatDateTime(token.lastUsedAt),
+                        date: formatDate(token.lastUsedAt, {
+                          ...TOKEN_DATE,
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        }),
                       })
                     : t('never used')}
                 </p>
@@ -134,13 +151,13 @@ export function ApiTokens() {
       )}
       <form className="form token-form" onSubmit={(e) => void make(e)}>
         <label>
-          {t('Name')}
+          {t('Token name')}
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={100}
             required
-            placeholder={t('What it is for, such as “Claude on my laptop”')}
+            placeholder={t('e.g. project report')}
           />
         </label>
         <label>
@@ -151,6 +168,7 @@ export function ApiTokens() {
           </select>
         </label>
         <button type="submit" className="primary" disabled={busy || !name.trim()}>
+          <CardIcon name="add" size={15} />
           {t('Make a token')}
         </button>
       </form>

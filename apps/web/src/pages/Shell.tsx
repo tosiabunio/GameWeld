@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ConnectionStatus } from '../components/ConnectionStatus.tsx';
 import { Avatar, BrandLink } from '../components/Brand.tsx';
+import { CardIcon } from '../components/CardIcon.tsx';
 import { CommandPalette } from '../components/CommandPalette.tsx';
 import { LanguageSwitcher } from '../components/LanguageSwitcher.tsx';
 import { NotificationsBell } from '../components/NotificationsBell.tsx';
@@ -18,11 +19,13 @@ export function Shell({
   title,
   nav,
   titleAction,
+  titleIcon = 'folder',
 }: {
   children: ReactNode;
   title?: ReactNode;
   nav?: ReactNode;
   titleAction?: ReactNode;
+  titleIcon?: 'folder' | 'shield' | 'add';
 }) {
   const user = useCurrentUser();
   const leaveLabel = user.provider === 'mock' ? t('Switch persona') : t('Sign out');
@@ -42,30 +45,54 @@ export function Shell({
       <header className="topbar">
         <div className="brand">
           <BrandLink live />
-          {title && <span className="crumb">{title}</span>}
-          {titleAction}
+          {title && (
+            <div className="bar-context">
+              <CardIcon name={titleIcon} size={16} />
+              <span className="crumb" title={typeof title === 'string' ? title : undefined}>
+                {title}
+              </span>
+              {titleAction}
+            </div>
+          )}
         </div>
         {nav}
         <div className="user">
           <LanguageSwitcher compact />
-          {user.isAdmin && (
-            <Link to="/admin" className="method-link" data-testid="admin-link">
-              {t('Administration')}
+          <div className="bar-links">
+            {user.isAdmin && (
+              <Link
+                to="/admin"
+                className="method-link admin-link"
+                aria-label={t('Administration')}
+                title={t('Administration')}
+                data-testid="admin-link"
+              >
+                <CardIcon name="shield" size={16} />
+                <span>{t('Administration')}</span>
+              </Link>
+            )}
+            <Link
+              to="/method"
+              className="method-link"
+              aria-label={t('Method')}
+              title={t('How GameWeld works: the method')}
+            >
+              <CardIcon name="book" size={16} />
+              <span>{t('Method')}</span>
             </Link>
-          )}
-          <Link to="/method" className="method-link" title={t('How GameWeld works: the method')}>
-            {t('Method')}
-          </Link>
+          </div>
           <CommandPalette />
           <NotificationsBell />
           <button
             type="button"
             className="me"
+            data-testid="profile-trigger"
+            aria-label={user.displayName}
             title={t('Your profile and picture')}
             aria-haspopup="dialog"
             onClick={() => setProfileOpen(true)}
           >
-            <Avatar name={user.displayName} url={user.avatarUrl} />
+            <Avatar name={user.displayName} url={user.avatarUrl} size={31} />
             <span data-testid="current-user">{user.displayName}</span>
           </button>
           <button
@@ -75,7 +102,6 @@ export function Shell({
             title={leaveLabel}
             onClick={() => void leave()}
           >
-            <span>{leaveLabel}</span>
             <svg
               width="16"
               height="16"

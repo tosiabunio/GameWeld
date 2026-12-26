@@ -10,7 +10,8 @@ test('a Director creates a project, changes settings, and manages members', asyn
   await page.getByRole('button', { name: 'Create project' }).click();
 
   // Lands on settings as the only member and Director.
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/settings$/);
+  await expect(page.getByRole('heading', { name: 'Project settings', exact: true })).toBeVisible();
   await expect(page.getByTestId('members-table')).toContainText('Dana Director');
 
   // Section 15 "Done restriction is enabled": toggle and save.
@@ -70,7 +71,8 @@ test('a project the user does not belong to is not visible', async ({ page }) =>
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByLabel('Name').fill('Tester private');
   await page.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/settings$/);
+  await expect(page.getByRole('heading', { name: 'Project settings', exact: true })).toBeVisible();
   const url = page.url();
 
   await switchPersona(page, 'developer');

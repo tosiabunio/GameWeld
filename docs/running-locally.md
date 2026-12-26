@@ -65,9 +65,9 @@ The phone scenario uses Chromium's native touch input. In Firefox and WebKit it 
 
 Run `make visual` to compare screenshots in Chromium, Firefox and WebKit. Docker builds the app from the working tree and starts a temporary database with sample data. The first run downloads the same Linux AMD64 Playwright image that CI uses. No local database or sign-in is needed. The WebKit tests use Playwright's Linux build of the engine. They do not run Safari on Apple devices.
 
-Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 850** in English and Polish, each in light and dark mode. Each engine has 16 combinations with 21 reference images each. The full suite runs 720 tests and compares 1,008 images. Each browser uses its own references so differences in native controls and text rendering are expected.
+Playwright checks **320 × 640**, **390 × 844**, **768 × 1024** and **1366 × 850** in English and Polish, each in light and dark mode. Each engine has 16 combinations with 21 reference images each. The full suite runs 768 tests and compares 1,008 images. Each browser uses its own references so differences in native controls and text rendering are expected.
 
-Import `test` from `visual/helpers.ts` for every visual scenario. The shared fixture fixes the browser clock at noon UTC on 15 January 2026. WebKit can show the operating system date in an empty native date field, so the fixture also supplies a fixed due date in task details for that engine. This keeps both the task and label picker screenshots stable without editing the shared project.
+Import `test` from `visual/helpers.ts` for every visual scenario. The shared fixture fixes the browser clock at noon UTC on 15 January 2026. The task and label picker scenarios check that the empty date control is visible before comparing screenshots. The checklist scenario also checks the add and edit forms and the removal confirmation without changing the shared project.
 
 | Area | Screenshots |
 |---|---|

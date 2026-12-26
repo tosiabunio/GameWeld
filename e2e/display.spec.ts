@@ -7,7 +7,7 @@ test('display options collapse empty columns and shrink covers, for this viewer 
   await page.setViewportSize({ width: 1600, height: 900 });
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Display options');
+  await page.getByLabel('Project name', { exact: true }).fill('Display options');
   await page.getByRole('button', { name: 'Create project' }).click();
   await page.getByRole('link', { name: 'Backlog', exact: true }).click();
   const must = page.getByTestId('lane-must');
@@ -66,7 +66,7 @@ test('"Center columns" puts lanes that do not fill the window in its middle', as
   await page.setViewportSize({ width: 2800, height: 900 });
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Centered lanes');
+  await page.getByLabel('Project name', { exact: true }).fill('Centered lanes');
   await page.getByRole('button', { name: 'Create project' }).click();
   await page.getByRole('link', { name: 'Backlog', exact: true }).click();
   const lanes = page.locator('.lanes > .lane');

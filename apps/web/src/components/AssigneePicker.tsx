@@ -1,202 +1,294 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
-import { createPortal } from 'react-dom';
-import { notADrag } from '../dragSensors.ts';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '../i18n/index.ts';
+import { searchText } from '../searchText.ts';
+import { useCurrentUser } from '../session.tsx';
+import { ActionMenu, type ActionMenuHandle } from './ActionMenu.tsx';
+import { BoardActionHeader } from './BoardActions.tsx';
 import { Avatar, NobodyAvatar } from './Brand.tsx';
+import { CardIcon } from './CardIcon.tsx';
 
-const MENU_WIDTH = 240;
-const GAP = 6;
+type Person = { displayName: string; avatarUrl: string | null };
+type Member = Person & { userId: string };
 
-/**
- * The assignee's avatar, or a "?" when nobody is assigned. For those who may assign, clicking it
- * lists the project's members and a pick applies at once.
- *
- * The menu is portalled to the body: the lanes scroll and dragged cards are transformed, and
- * either would clip or displace a menu positioned inside the card. React still bubbles its events
- * through the card, so the menu stops pointer and key events from reaching the card's drag
- * handlers.
- */
 export function AssigneePicker({
   assignee,
   people,
   taskTitle,
+  showName = false,
+  field = false,
+  disabled = false,
   onAssign,
 }: {
-  assignee: { id: string; displayName: string; avatarUrl: string | null } | null;
-  people: { userId: string; displayName: string; avatarUrl: string | null }[];
+  assignee: (Person & { id: string }) | null;
+  people: Member[];
   taskTitle: string;
-  /** Omit when the viewer may not assign; the avatar is then only shown. */
+  showName?: boolean;
+  field?: boolean;
+  disabled?: boolean;
   onAssign?: ((userId: string | null) => Promise<unknown>) | undefined;
 }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const menu = useRef<ActionMenuHandle>(null);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const open = position !== null;
   const label = assignee
     ? t('Assigned to {name}', { name: assignee.displayName })
     : t('Unassigned');
-  const face = assignee ? (
-    <Avatar name={assignee.displayName} url={assignee.avatarUrl} size={24} />
+  const triggerClassName = field ? 'assignee-field' : 'assignee';
+  const testId = field ? 'task-assignee' : 'card-assignee';
+  const face = field ? (
+    <>
+      {assignee ? (
+        <Avatar name={assignee.displayName} url={assignee.avatarUrl} size={26} />
+      ) : (
+        <CardIcon name="unassigned" size={18} />
+      )}
+      <span className="assignee-name">{assignee?.displayName ?? t('Unassigned')}</span>
+      {onAssign && <CardIcon name="down" />}
+    </>
   ) : (
-    <NobodyAvatar size={24} />
+    <>
+      {showName && (
+        <span className="assignee-name">{assignee?.displayName ?? t('Unassigned')}</span>
+      )}
+      {assignee ? (
+        <Avatar name={assignee.displayName} url={assignee.avatarUrl} size={24} />
+      ) : showName ? (
+        <span className="avatar nobody" aria-hidden="true">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          >
+            <circle cx="8" cy="5" r="2.5" />
+            <path d="M3 13a5 4 0 0 1 10 0" />
+          </svg>
+        </span>
+      ) : (
+        <NobodyAvatar size={24} />
+      )}
+    </>
   );
 
-  function close(refocus: boolean) {
-    setPosition(null);
-    if (refocus) trigger.current?.focus();
-  }
-
-  function toggle() {
-    if (open) return close(false);
-    const r = trigger.current!.getBoundingClientRect();
-    setPosition({
-      top: r.bottom + GAP,
-      left: Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8)),
-    });
-  }
-
-  // Open above the avatar when there is no room below, then focus the current choice.
-  useLayoutEffect(() => {
-    if (!open || !menu.current || !trigger.current) return;
-    const height = menu.current.offsetHeight;
-    const r = trigger.current.getBoundingClientRect();
-    if (r.bottom + GAP + height > window.innerHeight - 8 && r.top - GAP - height > 8) {
-      setPosition((p) => p && { ...p, top: r.top - GAP - height });
-    }
-    const current = menu.current.querySelector<HTMLElement>('[aria-checked="true"]');
-    (current ?? menu.current.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus();
-  }, [open]);
-
-  // A press outside, a scroll of the page or lanes, or a resize dismisses the menu.
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: Event) => {
-      const target = e.target as Node;
-      if (!menu.current?.contains(target) && !trigger.current?.contains(target)) close(false);
-    };
-    const scrolled = (e: Event) => {
-      if (!menu.current?.contains(e.target as Node)) close(false);
-    };
-    const resized = () => close(false);
-    document.addEventListener('pointerdown', outside, true);
-    window.addEventListener('scroll', scrolled, true);
-    window.addEventListener('resize', resized);
-    return () => {
-      document.removeEventListener('pointerdown', outside, true);
-      window.removeEventListener('scroll', scrolled, true);
-      window.removeEventListener('resize', resized);
-    };
-  }, [open]);
-
-  function onMenuKey(e: KeyboardEvent) {
-    e.stopPropagation();
-    const items = Array.from(menu.current!.querySelectorAll<HTMLElement>('[role="menuitemradio"]'));
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const focus = (i: number) => items[(i + items.length) % items.length]?.focus();
-    if (e.key === 'ArrowDown') focus(at + 1);
-    else if (e.key === 'ArrowUp') focus(at - 1);
-    else if (e.key === 'Home') focus(0);
-    else if (e.key === 'End') focus(items.length - 1);
-    else if (e.key === 'Escape' || e.key === 'Tab') close(true);
-    else return;
-    e.preventDefault();
-  }
-
   async function pick(userId: string | null) {
-    close(true);
-    if (!onAssign || userId === (assignee?.id ?? null)) return;
+    menu.current?.close();
+    if (!onAssign || busy || disabled || userId === (assignee?.id ?? null)) return;
     setBusy(true);
-    await onAssign(userId);
-    setBusy(false);
+    try {
+      await onAssign(userId);
+    } finally {
+      setBusy(false);
+    }
   }
-
-  if (!onAssign) {
+  if (!onAssign)
     return (
       <span
-        className="assignee"
+        className={triggerClassName}
         role="img"
         aria-label={label}
         title={label}
-        data-testid="card-assignee"
+        data-testid={testId}
       >
         {face}
       </span>
     );
+
+  return (
+    <ActionMenu
+      ref={menu}
+      flip
+      triggerClassName={triggerClassName}
+      triggerContent={face}
+      triggerProps={{
+        title: t('{label}. Click to change.', { label }),
+        disabled: disabled || busy,
+        'aria-haspopup': 'menu',
+        'data-testid': testId,
+      }}
+      label={t('Assignee of {task}: {name}', {
+        task: taskTitle,
+        name: assignee?.displayName ?? t('nobody'),
+      })}
+      popoverClassName="assign-panel board-actions options-popover"
+      onOpen={() => setOpen(true)}
+      onClose={() => setOpen(false)}
+    >
+      {open && (
+        <AssigneeChoices
+          title={taskTitle}
+          people={people}
+          selected={assignee?.id ?? null}
+          onPick={(id) => void pick(id)}
+          onClose={() => menu.current?.close()}
+        />
+      )}
+    </ActionMenu>
+  );
+}
+
+function AssigneeChoices({
+  title,
+  people,
+  selected,
+  onPick,
+  onClose,
+}: {
+  title: string;
+  people: Member[];
+  selected: string | null;
+  onPick: (id: string | null) => void;
+  onClose: () => void;
+}) {
+  const me = useCurrentUser();
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
+  const term = searchText(query.trim());
+  const matches = term
+    ? people.filter((person) => searchText(person.displayName).includes(term))
+    : people;
+  const tabStop = matches.some((member) => member.userId === selected)
+    ? selected
+    : term
+      ? matches[0]?.userId
+      : null;
+  const choices = () =>
+    Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? []);
+  useLayoutEffect(() => {
+    const items = choices();
+    (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0])?.focus();
+  }, []);
+
+  function clear() {
+    setQuery('');
+    search.current?.focus();
   }
 
-  const choice = (userId: string | null, name: string, avatar: ReactNode) => {
-    const checked = (assignee?.id ?? null) === userId;
+  function keys(event: KeyboardEvent) {
+    if (event.nativeEvent.isComposing) return;
+    const items = choices();
+    const at = items.findIndex((item) => item === event.target);
+    const input = event.target === search.current;
+    if (event.key === 'Escape') onClose();
+    else if (event.key === 'ArrowDown' && items.length) items[(at + 1) % items.length]?.focus();
+    else if (event.key === 'ArrowUp' && items.length)
+      items[at < 0 ? items.length - 1 : (at + items.length - 1) % items.length]?.focus();
+    else if (input && event.key === 'Enter') {
+      // Enter on a blank search must never remove the current assignment.
+      if (term && items.length === 1) items[0]?.click();
+      else items[0]?.focus();
+    } else if (at >= 0 && event.key === 'Home') items[0]?.focus();
+    else if (at >= 0 && event.key === 'End') items.at(-1)?.focus();
+    else if (at >= 0 && event.key === 'Tab' && event.shiftKey) search.current?.focus();
+    else if (at >= 0 && event.key === 'Tab') onClose();
+    else if (
+      at >= 0 &&
+      event.key.length === 1 &&
+      event.key !== ' ' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      setQuery(query + event.key);
+      search.current?.focus();
+    } else return;
+    event.preventDefault();
+  }
+
+  function choice(id: string | null, name: string, avatar: ReactNode) {
+    const checked = selected === id;
     return (
       <button
-        key={userId ?? 'nobody'}
+        key={id ?? 'nobody'}
         type="button"
+        className="assignee-choice"
         role="menuitemradio"
         aria-checked={checked}
-        tabIndex={-1}
-        onClick={() => void pick(userId)}
+        aria-label={name}
+        tabIndex={id === tabStop ? 0 : -1}
+        onClick={() => onPick(id)}
       >
         {avatar}
-        <span className="name">{name}</span>
+        <span className="display-name">{name}</span>
+        {id === me.id && <span className="you">{t('You')}</span>}
         {checked && (
-          <span className="check" aria-hidden="true">
-            ✓
+          <span className="symbol check">
+            <CardIcon name="done" size={16} />
           </span>
         )}
       </button>
     );
-  };
-
+  }
   return (
-    <>
-      <button
-        ref={trigger}
-        type="button"
-        className={`assignee${busy ? ' busy' : ''}`}
-        aria-label={t('Assignee of {task}: {name}', {
-          task: taskTitle,
-          name: assignee?.displayName ?? t('nobody'),
-        })}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title={t('{label}. Click to change.', { label })}
-        data-testid="card-assignee"
-        disabled={busy}
-        onClick={toggle}
-        // Pressing the avatar picks a person; it never starts dragging the card.
-        {...notADrag}
-      >
-        {face}
-      </button>
-      {open &&
-        createPortal(
-          <div
-            ref={menu}
-            role="menu"
-            aria-label={t('Assign {task}', { task: taskTitle })}
-            className="assignee-menu"
-            style={{ top: position.top, left: position.left, width: MENU_WIDTH }}
-            onKeyDown={onMenuKey}
-            {...notADrag}
-          >
-            {choice(null, t('Unassigned'), <NobodyAvatar size={22} />)}
-            {people.map((p) =>
-              choice(
-                p.userId,
-                p.displayName,
-                <Avatar name={p.displayName} url={p.avatarUrl} size={22} />,
-              ),
-            )}
-          </div>,
-          document.body,
+    <div className="assignee-content" onKeyDown={keys}>
+      <BoardActionHeader icon="person" title={t('Assign task')}>
+        <span className="task-name" title={title}>
+          {title}
+        </span>
+      </BoardActionHeader>
+      <div className="find-person">
+        <CardIcon name="search" size={16} />
+        <input
+          ref={search}
+          type="text"
+          role="searchbox"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label={t('Search people')}
+          placeholder={t('Search people…')}
+        />
+        {query && (
+          <button className="quiet" type="button" aria-label={t('Clear search')} onClick={clear}>
+            <CardIcon name="close" size={16} />
+          </button>
         )}
-    </>
+      </div>
+      <div
+        ref={list}
+        className="assignee-menu"
+        role="menu"
+        aria-label={t('Assign {task}', { task: title })}
+      >
+        {!term &&
+          choice(
+            null,
+            t('Unassigned'),
+            <span className="symbol nobody">
+              <CardIcon name="unassigned" size={17} />
+            </span>,
+          )}
+        <div className="team-caption" aria-live="polite">
+          {term ? t('Search results') : t('Team')}
+          <span className="amount">
+            {term
+              ? t('{count} of {total}', { count: matches.length, total: people.length })
+              : people.length}
+          </span>
+        </div>
+        <div className="people">
+          {matches.map((person) =>
+            choice(
+              person.userId,
+              person.displayName,
+              <Avatar name={person.displayName} url={person.avatarUrl} size={28} />,
+            ),
+          )}
+        </div>
+      </div>
+      {matches.length === 0 && (
+        <div className="no-matches">
+          <CardIcon name="search" size={21} />
+          <strong>{t('No matching people')}</strong>
+          {query && (
+            <button type="button" className="link" onClick={clear}>
+              {t('Clear search')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

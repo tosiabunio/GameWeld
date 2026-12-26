@@ -3,6 +3,8 @@ import { ROLE_LABELS } from '@gameweld/domain';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.ts';
+import { initialsFor, projectColour } from '../components/Brand.tsx';
+import { CardIcon } from '../components/CardIcon.tsx';
 import { LoadError } from '../components/LoadError.tsx';
 import { useSession } from '../session.tsx';
 import { t, tp } from '../i18n/index.ts';
@@ -37,14 +39,19 @@ export function ProjectsPage() {
 
   return (
     <Shell>
-      <div className="row between page-head">
-        <h2>{showArchived ? t('Archived projects') : t('Projects')}</h2>
+      <div className="row between page-head projects-head">
+        <h2>
+          {showArchived ? t('Archived projects') : t('Projects')}
+          {projects && <span className="project-count">{projects.length}</span>}
+        </h2>
         <div className="row">
           <button type="button" className="link" onClick={() => setShowArchived((v) => !v)}>
+            <CardIcon name={showArchived ? 'list' : 'archive'} size={15} />
             {showArchived ? t('Show active') : t('Show archived')}
           </button>
           {mayCreate && (
             <Link className="button primary" to="/projects/new">
+              <CardIcon name="add" size={16} />
               {t('New project')}
             </Link>
           )}
@@ -71,25 +78,49 @@ export function ProjectsPage() {
       ) : (
         <ul className="card-list project-grid">
           {projects.map((p) => (
-            <li key={p.id} className="project-card" data-testid="project-card">
+            <li
+              key={p.id}
+              className="project-card"
+              data-testid="project-card"
+              style={{ ['--tone' as string]: projectColour(p.id) }}
+            >
               <h3>
+                <span className="project-icon" aria-hidden="true">
+                  {initialsFor(p.name)}
+                </span>
                 <Link to={`/projects/${p.id}`}>{p.name}</Link>
+                <CardIcon name="arrow" size={18} />
               </h3>
               {p.description && <p className="project-desc">{p.description}</p>}
-              <p className="muted small">
-                {p.roles.length === 0
-                  ? t('Admin access: you are not a member')
-                  : t('Your roles: {roles}', {
-                      roles: p.roles.map((r) => t(ROLE_LABELS[r])).join(', '),
-                    })}
+              {p.doneRestricted && (
+                <p className="project-restriction">
+                  <CardIcon name="lock" size={13} />
+                  {t('Done restricted to Testers')}
+                </p>
+              )}
+              <p className="project-roles">
+                <CardIcon name="person" />
+                {p.roles.length === 0 ? (
+                  t('Admin access: you are not a member')
+                ) : (
+                  <>
+                    <span>{t('Your roles:')}</span>{' '}
+                    {p.roles.map((role) => (
+                      <b key={role}>{t(ROLE_LABELS[role])}</b>
+                    ))}
+                  </>
+                )}
               </p>
               <p className="stats">
-                {/* English says "backlog items" for any count, one included. */}
                 <span>
-                  {p.itemCount} {tp(p.itemCount, 'backlog items', 'backlog items')}
+                  <CardIcon name="parent" size={15} />
+                  {t('Backlog')} <strong>{p.itemCount}</strong>
+                  <span className="sr-only"> {tp(p.itemCount, 'item')}</span>
                 </span>
-                <span>{t('scope limit {limit}', { limit: p.scopeLimit })}</span>
-                {p.doneRestricted && <span>{t('Done restricted to Testers')}</span>}
+                <span>
+                  <CardIcon name="board" size={15} />
+                  {t('scope limit')} <strong>{p.scopeLimit}</strong>
+                </span>
               </p>
             </li>
           ))}

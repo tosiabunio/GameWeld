@@ -72,6 +72,17 @@ test('on a phone a swipe over cards is left to scrolling, a hold picks a card up
     'manipulation',
   );
   // A quick swipe, shorter than the hold, picks nothing up and opens nothing.
+  // The taller project header can push the third card below the fold on small screens.
+  const showDragTargets = async () => {
+    await cards.nth(2).evaluate((card) => {
+      // Leave space below the card for subpixel scroll rounding in WebKit.
+      const offset = card.getBoundingClientRect().bottom - window.innerHeight + 12;
+      if (offset > 0) window.scrollBy({ top: offset, behavior: 'instant' });
+    });
+    await expect(cards.first()).toBeInViewport({ ratio: 1 });
+    await expect(cards.nth(2)).toBeInViewport({ ratio: 1 });
+  };
+  await showDragTargets();
   const swipeFrom = await centre(cards.nth(2));
   const swipe = await startTouch(cards.nth(2), swipeFrom, cdp);
   for (let step = 1; step <= 5; step++)
@@ -82,8 +93,7 @@ test('on a phone a swipe over cards is left to scrolling, a hold picks a card up
   // Start the hold in a fresh document so native swipe momentum cannot move its target.
   await page.goto(`/projects/${project.id}/my-tasks`);
   await expect(cards).toHaveCount(8);
-  await expect(cards.first()).toBeInViewport({ ratio: 1 });
-  await expect(cards.nth(2)).toBeInViewport({ ratio: 1 });
+  await showDragTargets();
 
   // A short hold picks the card up; carried down over the cards below, it leaves the first
   // place. The test waits for the page, not the clock: the finger moves only once the card is

@@ -32,9 +32,11 @@ test('Section 15: a Director creates a vague item, reorders it, and edits its de
   await must.getByLabel('Move Ranged enemy up').click();
   await expect(must.getByTestId('item-card').nth(0)).toContainText('Ranged enemy');
 
-  // Recategorize through the select.
+  // Recategorize through the MoSCoW buttons.
   await must.getByRole('button', { name: 'Make the game fun actions', exact: true }).click();
-  await must.getByLabel('Move Make the game fun to category').selectOption('should');
+  const categories = must.getByRole('group', { name: 'Move Make the game fun to category' });
+  await expect(categories.getByRole('button', { name: 'Must Have', pressed: true })).toBeVisible();
+  await categories.getByRole('button', { name: 'Should Have' }).click();
   const should = page.getByTestId('lane-should');
   await expect(should.getByTestId('item-card')).toHaveCount(1);
   await expect(must.getByTestId('item-card')).toHaveCount(1);
@@ -52,7 +54,7 @@ test('Section 15: a Director creates a vague item, reorders it, and edits its de
   await openResource(page, 'Links');
   const addLink = page.getByRole('form', { name: 'Add link' });
   await addLink.getByLabel('URL').fill('https://example.com/pitch');
-  await addLink.getByLabel('Label').fill('Pitch deck');
+  await addLink.getByLabel('Link name').fill('Pitch deck');
   await addLink.getByRole('button', { name: 'Add link' }).click();
   await expect(page.getByRole('link', { name: 'Pitch deck' })).toBeVisible();
 });
@@ -292,9 +294,9 @@ test('a Director activates an item straight from its Backlog card', async ({ pag
     .getByTestId('item-card')
     .filter({ hasText: 'Flying enemy' });
   await flying.getByRole('button', { name: 'Add Flying enemy to Workboard' }).click();
-  await flying
-    .getByRole('group', { name: 'Activate Flying enemy' })
-    .getByRole('button', { name: 'Activate' })
+  await page
+    .getByRole('dialog', { name: 'Add Flying enemy to scope' })
+    .getByRole('button', { name: 'Add to scope', exact: true })
     .click();
   await expect(flying).toContainText('On September production');
   await expect(flying.getByRole('button', { name: 'Add Flying enemy to Workboard' })).toHaveCount(
@@ -308,9 +310,9 @@ test('a Director activates an item straight from its Backlog card', async ({ pag
   await tooling
     .getByRole('button', { name: 'Add Improve level iteration tooling to Workboard' })
     .click();
-  await tooling
-    .getByRole('group', { name: 'Activate Improve level iteration tooling' })
-    .getByRole('button', { name: 'Activate' })
+  await page
+    .getByRole('dialog', { name: 'Add Improve level iteration tooling to scope' })
+    .getByRole('button', { name: 'Add to scope', exact: true })
     .click();
   await expect(tooling).toContainText('On September production');
 });

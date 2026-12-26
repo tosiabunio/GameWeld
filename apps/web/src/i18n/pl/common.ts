@@ -21,6 +21,9 @@ export const texts: Record<string, string> = {
   'Draft restored from this browser. Changes have not been sent to the server.':
     'Przywrócono szkic z przeglądarki. Zmiany nie trafiły jeszcze na serwer.',
   'Draft saved in this browser for 7 days.': 'Szkic zapisany w tej przeglądarce na 7 dni.',
+  'Draft not saved. Keep this page open.': 'Nie zapisano szkicu. Nie zamykaj strony.',
+  'Draft saved locally for 7 days': 'Szkic zapisany lokalnie na 7 dni',
+  'Draft restored from this browser': 'Odzyskano szkic z przeglądarki',
   'Discard draft': 'Odrzuć szkic',
   'Keep draft and close': 'Zachowaj szkic i zamknij',
   'Connecting to live updates…': 'Łączenie z serwerem…',

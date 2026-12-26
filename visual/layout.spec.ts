@@ -1,4 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
+import type { BoardView } from '@gameweld/domain';
 import { pauseDownload, taskModal } from '../e2e/helpers.ts';
 import { fits, openPage, projects, snapshot, test } from './helpers.ts';
 
@@ -34,7 +35,10 @@ test('project cards, overview and the expanded map', async ({ page }) => {
 
 test('project members and the Trello file picker', async ({ page }) => {
   await page.goto((await projects(page)) + '/settings');
-  await tableFits(page.getByTestId('members-table'));
+  const members = page.getByTestId('members-table');
+  await tableFits(members);
+  await fits(members.locator('..'));
+  await page.locator('.settings-transfer summary').click();
   const form = page.locator('form:has(fieldset.choices)');
   await fits(form);
   await expect(form.locator('input[type=file]')).toBeVisible();
@@ -70,25 +74,48 @@ test('draft and connection messages fit the project settings screen', async ({ p
 });
 
 test('Workboard header after dismissing a scope confirmation', async ({ page }) => {
+  // Exercise a crowded card without changing the project shared by other browser variants.
+  await page.route('**/api/projects/*/board', async (route) => {
+    const response = await route.fetch();
+    const board: BoardView = await response.json();
+    const task = Object.values(board.cards)
+      .flat()
+      .find((card) => card.title === 'Targeting')!;
+    task.assignee = { id: 'dev', displayName: 'Devin Developer', avatarUrl: null };
+    task.blocked = true;
+    task.dueDate = '2026-01-12';
+    task.checklist = { done: 2, total: 5 };
+    await route.fulfill({ response, json: board });
+  });
   await page.goto((await projects(page)) + '/board');
   const header = page.locator('.board-header');
   const trigger = page.locator('.scope-pill:has(+ .scope-popover)');
   const scope = page.getByTestId('scope');
-  const remove = scope.locator('button.link').first();
+  const remove = scope.locator('.scope-panel-remove').first();
   await expect(page.getByRole('link', { name: 'Targeting' })).toBeVisible();
+  const card = page.getByTestId('item-card').filter({ hasText: 'Targeting' });
+  await fits(card);
+  await fits(card.locator('.card-bottom'));
+  await fits(card.locator('.assignee-name'));
+  await expect(card.locator('.due-date.overdue')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const initial = await header.boundingBox();
   await trigger.click();
   await remove.click();
-  await expect(scope.locator('.confirm')).toBeVisible();
+  const confirmation = page.locator('.scope-remove-dialog[open]');
+  await expect(confirmation).toBeVisible();
+  await fits(confirmation);
+  await expect(confirmation).toBeInViewport({ ratio: 1 });
   await expect.poll(() => header.boundingBox()).toEqual(initial);
   await page.keyboard.press('Escape');
+  await expect(confirmation).toBeHidden();
   await expect(scope).toBeHidden();
   await expect.poll(() => header.boundingBox()).toEqual(initial);
+  await expect(page.getByTestId('requests')).toHaveCount(1);
   await snapshot(page, 'workboard');
   await trigger.click();
   await expect(remove).toBeVisible();
-  await expect(scope.locator('.confirm')).toHaveCount(0);
+  await expect(confirmation).toHaveCount(0);
 });
 
 test('task labels, colour palettes and a long move destination', async ({ page }) => {
@@ -117,28 +144,46 @@ test('task labels, colour palettes and a long move destination', async ({ page }
   for (const chip of await picker.locator('.label-chip').all()) await fits(chip);
   await expect(picker).toBeInViewport({ ratio: 1 });
   await snapshot(page, 'labels');
-  await picker.locator('.label-row').filter({ hasText: 'Performance' }).getByRole('button').click();
-  await expect(picker.getByRole('radio')).toHaveCount(16);
-  await expect(picker).toBeInViewport({ ratio: 1 });
-  await fits(picker);
-  for (const palette of await picker.getByRole('radiogroup').all()) {
+  for (const trigger of [
+    picker.locator('.label-row').filter({ hasText: 'Performance' }).getByRole('button'),
+    picker.locator('.label-create'),
+  ]) {
+    await trigger.click();
+    await expect(picker.getByRole('radio')).toHaveCount(8);
+    await expect(picker).toBeInViewport({ ratio: 1 });
+    await fits(picker);
+    const palette = picker.getByRole('radiogroup');
     const colours = await palette
       .getByRole('radio')
       .evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).backgroundColor));
     expect(new Set(colours).size).toBe(8);
     expect(colours).not.toContain('rgba(0, 0, 0, 0)');
+    await picker.locator('.action-foot button:not(.primary):not(.label-remove)').click();
   }
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
-  const target = dialog.locator('.form.inline select');
-  const destination = target
-    .locator('option')
-    .filter({ hasText: 'Improve level iteration tooling' });
-  await expect(destination).toHaveCount(1);
-  await target.selectOption((await destination.getAttribute('value'))!);
-  await target.focus();
+  const due = dialog.locator('button.date-field');
+  await due.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await due.click();
+  const calendar = dialog.locator('.task-calendar:popover-open');
+  await expect(calendar.locator('.day[aria-current="date"]')).toHaveText('15');
+  await fits(calendar);
+  await fits(calendar.locator('.date-grid'));
+  await expect(calendar).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(calendar).toBeHidden();
+  const move = dialog.locator('.launch-move');
+  await move.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await move.click();
+  const panel = dialog.locator('.move-popover:popover-open');
+  await expect(panel.getByRole('radio')).toHaveCount(3);
+  const target = panel.getByRole('radio', { name: /Improve level iteration tooling/ });
+  await target.check();
+  await expect(target).toBeChecked();
   await fits(dialog);
+  await fits(panel);
   await fits(target.locator('..'));
+  await expect(panel).toBeInViewport({ ratio: 1 });
 });
 
 test.describe('administration', () => {

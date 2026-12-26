@@ -123,14 +123,14 @@ test('Done shows what was accepted lately, and the rest by month behind "Show ol
   await expect(cards.filter({ hasText: 'Old 1' })).toHaveCount(0);
   await expect(cards.filter({ hasText: 'Old 2' })).toHaveCount(1);
   // The month has a new label but keeps its identity and its folded state.
-  await page.getByTestId('current-user').click();
-  await page.getByRole('combobox', { name: 'Language' }).selectOption('pl');
+  await page.getByTestId('profile-trigger').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Polski' }).click();
   await page.getByRole('button', { name: 'Zamknij profil' }).click();
   const translated = done.getByRole('button', { name: /^Styczeń 2026/i });
   await expect(translated).toHaveAttribute('aria-expanded', 'false');
   await expect(cards.filter({ hasText: 'Old 1' })).toHaveCount(0);
-  await page.getByTestId('current-user').click();
-  await page.getByRole('combobox', { name: 'Język' }).selectOption('en');
+  await page.getByTestId('profile-trigger').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'English' }).click();
   await page.getByRole('button', { name: 'Close profile' }).click();
   await expect(heading).toHaveAttribute('aria-expanded', 'false');
   await heading.click();
@@ -147,13 +147,13 @@ test('Done shows what was accepted lately, and the rest by month behind "Show ol
 
   // A longer window, for this viewer, in this browser.
   await page.getByRole('button', { name: 'Display options' }).click();
-  await page.getByLabel('Done shows items accepted').selectOption({ label: 'in the last 90 days' });
+  await page.getByRole('radio', { name: '90 days', exact: true }).check();
   await page.keyboard.press('Escape');
   await expect(cards).toHaveCount(20);
   await page.reload();
   await expect(cards).toHaveCount(20);
   await page.getByRole('button', { name: 'Display options' }).click();
-  await page.getByLabel('Done shows items accepted').selectOption({ label: 'in the last 30 days' });
+  await page.getByRole('radio', { name: '30 days', exact: true }).check();
   await page.keyboard.press('Escape');
   await expect(cards).toHaveCount(12);
 

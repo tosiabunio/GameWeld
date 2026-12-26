@@ -6,12 +6,20 @@ import type {
   TaskCategory,
   WorkRequest,
 } from '@gameweld/domain';
-import { CATEGORY_LABELS, TASK_CATEGORIES, TASK_CATEGORY_LABELS } from '@gameweld/domain';
+import {
+  CATEGORY_LABELS,
+  TASK_CATEGORIES,
+  TASK_CATEGORY_LABELS,
+  todoKindFor,
+} from '@gameweld/domain';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.ts';
-import { formatDate, t, tj, tp } from '../i18n/index.ts';
+import { formatDate, t } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
+import { useLatestRequest } from '../useLatestRequest.ts';
+import { initialsFor } from './Brand.tsx';
+import { CardIcon } from './CardIcon.tsx';
 import { LoadError } from './LoadError.tsx';
 import { useProject } from '../pages/ProjectPage.tsx';
 import { useCurrentUser } from '../session.tsx';
@@ -37,23 +45,23 @@ export function RequestsPanel({
   const [requests, setRequests] = useState<WorkRequest[] | null>(null);
   const [open, setOpen] = useState(board.counts.pendingRequests > 0);
   const [showDecided, setShowDecided] = useState(false);
-  const [deciding, setDeciding] = useState<{
-    id: string;
-    verb: 'approve' | 'reject';
-    note: string;
-  } | null>(null);
+  const [deciding, setDeciding] = useState<{ id: string; verb: 'approve' | 'reject' } | null>(null);
+  const latest = useLatestRequest();
   const [error, setError] = useErrorMessage();
 
   const [loadFailed, setLoadFailed] = useState(false);
   const reload = useCallback(async () => {
+    const current = latest();
     try {
-      setRequests(await api.requests(project.id, board.id));
+      const list = await api.requests(project.id, board.id);
+      if (!current()) return;
+      setRequests(list);
       setLoadFailed(false);
     } catch {
       // The requests that are shown stay. With none shown yet, there is another try to offer.
-      setLoadFailed(true);
+      if (current()) setLoadFailed(true);
     }
-  }, [project.id, board.id]);
+  }, [project.id, board.id, latest]);
 
   useEffect(() => {
     void reload();
@@ -68,7 +76,6 @@ export function RequestsPanel({
       ok = false;
       setError('Something went wrong', e);
     }
-    setDeciding(null);
     await reload();
     await onBoardChanged();
     return ok;
@@ -78,30 +85,34 @@ export function RequestsPanel({
   const decided = (requests ?? []).filter((r) => r.status !== 'pending');
   if (requests !== null && requests.length === 0 && !canDecide && !canRequest) return null;
 
+  const count = requests === null ? board.counts.pendingRequests : pending.length;
   return (
     <section className="panel requests" aria-labelledby="requests-heading" data-testid="requests">
-      <div className="row between">
+      <div className="request-head">
         <h3 id="requests-heading">
           <button
             type="button"
-            className="link"
-            onClick={() => setOpen((v) => !v)}
+            className="request-toggle"
+            onClick={() => setOpen(!open)}
             aria-expanded={open}
           >
-            {open ? '▾' : '▸'} {t('Out-of-scope requests')}{' '}
-            <span className={pending.length > 0 ? 'badge warn' : 'count'}>{pending.length}</span>
+            <CardIcon name="inbox" size={19} />
+            <strong>{t('Out-of-scope requests')}</strong>
+            <span className={'request-count' + (count ? ' active' : '')}>{count}</span>
+            <CardIcon name="down" size={16} />
           </button>
         </h3>
         {canRequest && !asking && (
           <button
             type="button"
-            className="link"
+            className="request-create"
             onClick={() => {
               setOpen(true);
               setAsking(true);
             }}
           >
-            {t('+ Request out-of-scope work')}
+            <CardIcon name="add" size={15} />
+            {t('New request')}
           </button>
         )}
       </div>
@@ -110,158 +121,282 @@ export function RequestsPanel({
           {error}
         </p>
       )}
-      {open && (
-        <>
-          {asking && (
+      {/* Keep unsent form text when the panel is folded. */}
+      {(open || asking || deciding) && (
+        <div hidden={!open} className="request-body">
+          {asking && canRequest && (
             <NewRequestForm
               board={board}
               onSend={(input) => run(() => api.createRequest(project.id, board.id, input))}
               onClose={() => setAsking(false)}
             />
           )}
-          {requests === null ? (
-            loadFailed ? (
-              <LoadError
-                small
-                message={t('Could not load the requests')}
-                retry={() => void reload()}
-              />
-            ) : (
-              <p className="muted small">{t('Loading…')}</p>
-            )
-          ) : pending.length === 0 ? (
-            <p className="muted small">
-              {t(
-                "No pending requests. Members ask here, or from a task’s row in the Breakdown, when the task's item is outside the scope.",
+          {loadFailed && (
+            <LoadError
+              small
+              message={t('Could not load the requests')}
+              retry={() => void reload()}
+            />
+          )}
+          {!requests && !loadFailed && <p className="muted small">{t('Loading…')}</p>}
+          {requests && !pending.length && !asking && !(showDecided && decided.length) && (
+            <div className="request-empty">
+              <CardIcon name="complete" size={24} />
+              <strong>{t('No pending requests')}</strong>
+              {board.state === 'active' && (
+                <span>
+                  {t('Requests to add tasks outside the Workboard scope will appear here.')}
+                </span>
               )}
-            </p>
-          ) : (
-            <ul className="request-list">
-              {pending.map((r) => (
-                <li key={r.id} data-testid="request">
-                  <div>
-                    <strong>{r.task.title}</strong>{' '}
-                    <span className="chip">{t(TASK_CATEGORY_LABELS[r.task.category])}</span>{' '}
-                    <span className="muted">
-                      {tj(
-                        'under <1>{item}</1> · asked by {name} on {date}',
-                        {
-                          item: r.item.title,
-                          name: r.requester.displayName,
-                          date: formatDate(r.createdAt),
-                        },
-                        {
-                          1: (s) => (
-                            <Link to={`/projects/${project.id}/breakdown/${r.item.id}`}>{s}</Link>
-                          ),
-                        },
-                      )}
-                    </span>
-                    {r.reason && <p className="small">{t('“{text}”', { text: r.reason })}</p>}
-                  </div>
-                  {deciding?.id === r.id ? (
-                    <form
-                      className="confirm small"
-                      aria-label={
-                        deciding.verb === 'approve'
-                          ? t('Approve request for {title}', { title: r.task.title })
-                          : t('Reject request for {title}', { title: r.task.title })
-                      }
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void run(() =>
-                          api.decideRequest(project.id, board.id, r.id, deciding.verb, {
-                            note: deciding.note.trim(),
-                          }),
-                        );
-                      }}
-                    >
-                      <input
-                        value={deciding.note}
-                        onChange={(e) => setDeciding({ ...deciding, note: e.target.value })}
-                        placeholder={t('Note (optional)')}
-                        aria-label={t('Decision note')}
-                        autoFocus
-                      />
-                      <button type="submit" className="primary">
-                        {deciding.verb === 'approve' ? t('Approve and place') : t('Reject')}
-                      </button>
-                      <button type="button" onClick={() => setDeciding(null)}>
-                        {t('Cancel')}
-                      </button>
-                    </form>
-                  ) : (
-                    <div className="row">
-                      {canDecide && (
-                        <>
-                          <button
-                            type="button"
-                            className="primary"
-                            onClick={() => setDeciding({ id: r.id, verb: 'approve', note: '' })}
-                            aria-label={t('Approve request for {title}', { title: r.task.title })}
-                          >
-                            {t('Approve')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeciding({ id: r.id, verb: 'reject', note: '' })}
-                            aria-label={t('Reject request for {title}', { title: r.task.title })}
-                          >
-                            {t('Reject')}
-                          </button>
-                        </>
-                      )}
-                      {r.requester.id === me.id && (
-                        <button
-                          type="button"
-                          className="link"
-                          onClick={() =>
-                            void run(() => api.withdrawRequest(project.id, board.id, r.id))
-                          }
-                          aria-label={t('Withdraw request for {title}', { title: r.task.title })}
-                        >
-                          {t('Withdraw')}
-                        </button>
-                      )}
+            </div>
+          )}
+          {pending.length > 0 && (
+            <ul className="request-grid">
+              {pending.map((r) => {
+                const own = r.requester.id === me.id && board.state === 'active';
+                const { title, category } = r.task;
+                return (
+                  <li key={r.id} data-testid="request" className={'request-card ' + category}>
+                    <div className="request-top">
+                      <strong className="request-title">{title}</strong>
+                      <span className="request-type">
+                        <CardIcon name={category} size={13} />
+                        {t(TASK_CATEGORY_LABELS[category])}
+                      </span>
                     </div>
-                  )}
-                </li>
-              ))}
+                    <RequestItem request={r} projectId={project.id} />
+                    <div className="request-by">
+                      <span className="request-who">
+                        <span aria-hidden="true" className="request-avatar">
+                          {initialsFor(r.requester.displayName)}
+                        </span>
+                        {r.requester.displayName}
+                      </span>
+                      <RequestDate value={r.createdAt} />
+                    </div>
+                    {r.reason && <RequestNote text={r.reason} />}
+                    {canDecide && deciding?.id === r.id ? (
+                      <DecisionForm
+                        key={deciding.verb}
+                        board={board}
+                        request={r}
+                        verb={deciding.verb}
+                        onCancel={() => setDeciding(null)}
+                        onSubmit={async (note) => {
+                          const ok = await run(() =>
+                            api.decideRequest(project.id, board.id, r.id, deciding.verb, { note }),
+                          );
+                          if (ok) setDeciding((current) => (current === deciding ? null : current));
+                        }}
+                      />
+                    ) : (
+                      (canDecide || own) && (
+                        <div className="request-actions">
+                          {own && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void run(() => api.withdrawRequest(project.id, board.id, r.id))
+                              }
+                              aria-label={t('Withdraw request for {title}', { title })}
+                            >
+                              <CardIcon name="withdraw" size={15} />
+                              {t('Withdraw request', undefined, 'board')}
+                            </button>
+                          )}
+                          {canDecide && (
+                            <>
+                              <button
+                                type="button"
+                                className="request-reject"
+                                onClick={() => setDeciding({ id: r.id, verb: 'reject' })}
+                                aria-label={t('Reject request for {title}', { title })}
+                              >
+                                <CardIcon name="close" size={15} />
+                                {t('Reject')}
+                              </button>
+                              <button
+                                type="button"
+                                className="primary"
+                                onClick={() => setDeciding({ id: r.id, verb: 'approve' })}
+                                aria-label={t('Approve request for {title}', { title })}
+                              >
+                                <CardIcon name="done" size={15} />
+                                {t('Approve')}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {decided.length > 0 && (
-            <button type="button" className="link" onClick={() => setShowDecided((v) => !v)}>
-              {showDecided
-                ? t('Hide decided requests')
-                : t('Show {n} decided {requests}', {
-                    n: decided.length,
-                    requests: tp(decided.length, 'request'),
-                  })}
-            </button>
+            <div className="request-history">
+              <button
+                type="button"
+                className="request-toggle"
+                aria-expanded={showDecided}
+                onClick={() => setShowDecided(!showDecided)}
+              >
+                <CardIcon name="reset" size={16} />
+                <strong>{t('Request history')}</strong>
+                <span className="request-count">{decided.length}</span>
+                <CardIcon name="down" size={16} />
+              </button>
+              {showDecided && (
+                <ul>
+                  {decided.map((r) => (
+                    <PastRequest key={r.id} request={r} projectId={project.id} />
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
-          {showDecided && (
-            <ul className="request-list decided">
-              {decided.map((r) => (
-                <li key={r.id}>
-                  <span className={`badge ${r.status === 'approved' ? 'done' : 'neutral'}`}>
-                    {t(r.status)}
-                  </span>{' '}
-                  <strong>{r.task.title}</strong>{' '}
-                  <span className="muted">
-                    {t('under {item} · {name}', {
-                      item: r.item.title,
-                      name: r.requester.displayName,
-                    })}
-                    {r.decidedBy && ` → ${r.decidedBy.displayName}`}
-                    {r.decisionNote && ` · ${t('“{text}”', { text: r.decisionNote })}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+        </div>
       )}
     </section>
+  );
+}
+
+function RequestDate({ value }: { value: string }) {
+  return (
+    <time className="request-date" dateTime={value}>
+      <CardIcon name="calendar" size={13} />
+      {formatDate(value, { day: 'numeric', month: 'short', year: 'numeric' })}
+    </time>
+  );
+}
+
+function RequestItem({ request, projectId }: { request: WorkRequest; projectId: string }) {
+  return (
+    <div className="request-link">
+      <CardIcon name="parent" />
+      {request.status === 'pending' ? (
+        <Link
+          className="request-parent"
+          to={'/projects/' + projectId + '/breakdown/' + request.item.id}
+        >
+          {request.item.title}
+        </Link>
+      ) : (
+        <span>{request.item.title}</span>
+      )}
+    </div>
+  );
+}
+
+function RequestNote({ text }: { text: string }) {
+  return (
+    <div className="request-reason">
+      <CardIcon name="chat" size={15} />
+      <span>{text}</span>
+    </div>
+  );
+}
+
+function PastRequest({ request: r, projectId }: { request: WorkRequest; projectId: string }) {
+  const approved = r.status === 'approved',
+    rejected = r.status === 'rejected';
+  return (
+    <li className={'request-past ' + r.status}>
+      <div className="request-top">
+        <strong className="request-title">{r.task.title}</strong>
+        <span className="request-type">
+          <CardIcon name={approved ? 'done' : rejected ? 'close' : 'withdraw'} size={13} />
+          {approved
+            ? t('Approved')
+            : rejected
+              ? t('Rejected', undefined, 'request')
+              : t('Withdrawn')}
+        </span>
+      </div>
+      <RequestItem request={r} projectId={projectId} />
+      <div className="request-by">
+        <span className="request-people">
+          {r.requester.displayName}
+          {r.decidedBy && (
+            <>
+              <CardIcon name="arrow" />
+              {r.decidedBy.displayName}
+            </>
+          )}
+        </span>
+        {r.decidedAt && <RequestDate value={r.decidedAt} />}
+      </div>
+      {r.decisionNote && <RequestNote text={r.decisionNote} />}
+    </li>
+  );
+}
+
+function DecisionForm({
+  board,
+  request,
+  verb,
+  onCancel,
+  onSubmit,
+}: {
+  board: BoardView;
+  request: WorkRequest;
+  verb: 'approve' | 'reject';
+  onCancel: () => void;
+  onSubmit: (note: string) => Promise<void>;
+}) {
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const approve = verb === 'approve';
+  const { title, category } = request.task;
+  const column = board.columns.find((c) => c.kind === todoKindFor(category));
+  return (
+    <form
+      className={'request-decision ' + verb}
+      aria-label={
+        approve
+          ? t('Approve request for {title}', { title })
+          : t('Reject request for {title}', { title })
+      }
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (saving) return;
+        setSaving(true);
+        void onSubmit(note.trim()).finally(() => setSaving(false));
+      }}
+    >
+      <div className="request-info">
+        <CardIcon name={approve ? 'board' : 'info'} size={15} />
+        <span>
+          {approve
+            ? t(
+                'The task will go to the “{column}” column. The Workboard scope will stay the same.',
+                { column: column?.name ?? t(TASK_CATEGORY_LABELS[category]) },
+              )
+            : t('The task will stay in Breakdown and will not be added to the Workboard.')}
+        </span>
+      </div>
+      <label>
+        {t('Decision note (optional)')}
+        <textarea
+          rows={2}
+          maxLength={5000}
+          autoFocus
+          disabled={saving}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </label>
+      <div className="request-actions">
+        <button type="button" disabled={saving} onClick={onCancel}>
+          {t('Cancel')}
+        </button>
+        <button type="submit" className={approve ? 'primary' : 'request-danger'} disabled={saving}>
+          <CardIcon name={approve ? 'done' : 'close'} size={15} />
+          {approve ? t('Approve and place') : t('Reject request')}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -314,12 +449,13 @@ function NewRequestForm({
   }, [project.id, itemId]);
 
   const isNew = taskId === NEW_TASK;
-  const ready = itemId !== '' && (!isNew || title.trim() !== '') && !sending;
+  const ready =
+    !!items?.some((item) => item.id === itemId) && (!isNew || title.trim() !== '') && !sending;
 
   return (
     <form
-      className="form new-request"
-      aria-label={t('Request out-of-scope work')}
+      className="request-new"
+      aria-label={t('Request out-of-scope work', undefined, 'board')}
       onSubmit={(e) => {
         e.preventDefault();
         setSending(true);
@@ -332,15 +468,19 @@ function NewRequestForm({
         });
       }}
     >
-      <p className="muted small">
-        {t(
-          'Asks a Game Director to place one task on this Workboard although its backlog item is outside the scope. The task waits in the Breakdown until the request is approved.',
-        )}
-      </p>
+      <strong className="request-title">{t('New request')}</strong>
+      <div className="request-info">
+        <CardIcon name="info" size={15} />
+        <span>
+          {t(
+            'Only the requested task will be placed on the Workboard after approval. Its Backlog item will stay out of scope.',
+          )}
+        </span>
+      </div>
       {items !== null && items.length === 0 ? (
         <p className="muted small">{t('Every open backlog item is already in scope.')}</p>
       ) : (
-        <>
+        <div className="request-fields">
           <label>
             {t('Backlog item')}
             <select value={itemId} onChange={(e) => setItemId(e.target.value)} required autoFocus>
@@ -364,7 +504,7 @@ function NewRequestForm({
             </select>
           </label>
           {isNew && (
-            <div className="new-request-task">
+            <>
               <label>
                 {t('New task’s title')}
                 <input
@@ -387,20 +527,26 @@ function NewRequestForm({
                   ))}
                 </select>
               </label>
-            </div>
+            </>
           )}
           <label>
             {t('Why now? (optional)')}
-            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={5000} />
+            <textarea
+              rows={2}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={5000}
+            />
           </label>
-        </>
+        </div>
       )}
-      <div className="row">
-        <button type="submit" className="primary" disabled={!ready}>
-          {t('Send request')}
-        </button>
-        <button type="button" onClick={onClose}>
+      <div className="request-actions">
+        <button type="button" disabled={sending} onClick={onClose}>
           {t('Cancel')}
+        </button>
+        <button type="submit" className="primary" disabled={!ready}>
+          <CardIcon name="send" size={15} />
+          {t('Send request', undefined, 'board')}
         </button>
       </div>
     </form>

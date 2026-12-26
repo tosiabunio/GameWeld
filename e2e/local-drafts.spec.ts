@@ -196,7 +196,7 @@ test('live indicator warns offline and refreshes the page without losing a draft
 test('new project draft returns after reload; Cancel removes it', async ({ page }) => {
   await signIn(page, 'director');
   await page.getByRole('link', { name: 'New project' }).click();
-  const field = page.getByLabel('Name', { exact: true });
+  const field = page.getByLabel('Project name', { exact: true });
   await field.fill('Prototype');
   await page.getByLabel('Description').fill('First level');
   await expect(page.getByTestId('draft-status')).toContainText('Draft saved');

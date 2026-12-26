@@ -2,6 +2,7 @@
 // labels with both languages so the switch can also work offline.
 export const texts: Record<string, string> = {
   Changelog: 'Historia zmian',
+  Latest: 'Najnowsza',
   'Could not load the changelog.': 'Nie udało się wczytać historii zmian.',
   'Show older versions': 'Pokaż starsze wersje',
   'Show original': 'Pokaż oryginał',

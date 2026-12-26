@@ -1,7 +1,46 @@
-import { TASK_CATEGORIES, TASK_CATEGORY_LABELS, type TaskCategory } from '@gameweld/domain';
+import {
+  TASK_CATEGORIES,
+  TASK_CATEGORY_LABELS,
+  type ProjectMember,
+  type TaskCategory,
+} from '@gameweld/domain';
+import { useRef, type ReactNode } from 'react';
 import { backlogFiltersOn, boardFiltersOn, UNASSIGNED, useCardFilters } from '../cardFilters.ts';
 import { t } from '../i18n/index.ts';
 import { ActionMenu } from './ActionMenu.tsx';
+import { Avatar } from './Brand.tsx';
+import { CardIcon } from './CardIcon.tsx';
+
+function FilterField({
+  label,
+  icon,
+  value,
+  onChange,
+  children,
+}: {
+  label: string;
+  icon: ReactNode;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label>
+      {label}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={value ? 'set' : ''}
+      >
+        {children}
+      </select>
+      <span className="field-icon">{icon}</span>
+      <span className="field-arrow">
+        <CardIcon name="down" />
+      </span>
+    </label>
+  );
+}
 
 /**
  * Search and filters for the Backlog's and the Workboard's cards, each behind an icon beside the
@@ -15,13 +54,25 @@ export function CardFilterControls({
   labels = [],
 }: {
   projectId: string;
-  people: { userId: string; displayName: string }[];
+  people: Pick<ProjectMember, 'userId' | 'displayName' | 'avatarUrl'>[];
   /** The Workboard passes the backlog items its cards belong to, and gets its own filters. */
   boardItems?: { id: string; title: string }[];
   /** The project's labels, for the Workboard's label filter. */
   labels?: { id: string; name: string }[];
 }) {
   const [filters, change] = useCardFilters(projectId);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const assignee = people.find((person) => person.userId === filters.assignee);
+  // Only reset the filters counted here. Keep the title search and any board-only choices
+  // when clearing the Backlog panel.
+  function clearPanel() {
+    change({
+      assignee: '',
+      type: '',
+      ...(boardItems && { itemId: '', label: '', blocked: false, outOfScope: false }),
+    });
+    closeButton.current?.focus();
+  }
   const on =
     Number(filters.assignee !== '') +
     Number(filters.type !== '') +
@@ -56,112 +107,118 @@ export function CardFilterControls({
         // Closing the search also drops its text: text nobody can see must not go on filtering.
         onClick={() => change(searching ? { searchOpen: false, text: '' } : { searchOpen: true })}
       >
-        <svg
-          viewBox="0 0 16 16"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <circle cx="7" cy="7" r="4.5" />
-          <path d="m10.5 10.5 3.5 3.5" />
-        </svg>
+        <CardIcon name="search" size={16} />
       </button>
       <ActionMenu
         label={t('Filters')}
+        popoverClassName="options-popover filter-popover"
         triggerClassName={`quiet icon-button${on > 0 ? ' on' : ''}`}
         triggerContent={
           <>
-            <svg
-              viewBox="0 0 16 16"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M2 3.5h12L9.5 8.75V13l-3-1.5V8.75z" />
-            </svg>
+            <CardIcon name="filter" size={16} />
             {on > 0 && <span className="icon-count">{on}</span>}
           </>
         }
       >
+        <div className="options-head">
+          <CardIcon name="filter" size={19} />
+          <h2>{t('Filters')}</h2>
+          {on > 0 && (
+            <>
+              <span className="total">{on}</span>
+              <button type="button" className="link reset" onClick={clearPanel}>
+                <CardIcon name="clear" />
+                {t('Clear')}
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            ref={closeButton}
+            className="quiet dismiss"
+            aria-label={t('Close')}
+            data-close-menu
+          >
+            <CardIcon name="close" size={18} />
+          </button>
+        </div>
         <div className="filter-menu">
-          <label>
-            {t('Assignee')}
-            <select
-              value={filters.assignee}
-              onChange={(e) => change({ assignee: e.target.value })}
-              className={filters.assignee ? 'set' : ''}
-            >
-              <option value="">{t('Anyone')}</option>
-              <option value={UNASSIGNED}>{t('Unassigned')}</option>
-              {people.map((p) => (
-                <option key={p.userId} value={p.userId}>
-                  {p.displayName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t('Type')}
-            <select
-              value={filters.type}
-              onChange={(e) => change({ type: e.target.value as TaskCategory | '' })}
-              className={filters.type ? 'set' : ''}
-            >
-              <option value="">{t('Any type')}</option>
-              {TASK_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {t(TASK_CATEGORY_LABELS[c])}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FilterField
+            label={t('Assignee')}
+            icon={
+              assignee ? (
+                <Avatar
+                  key={assignee.userId}
+                  name={assignee.displayName}
+                  url={assignee.avatarUrl}
+                  size={20}
+                />
+              ) : (
+                <CardIcon
+                  name={filters.assignee === UNASSIGNED ? 'unassigned' : 'person'}
+                  size={16}
+                />
+              )
+            }
+            value={filters.assignee}
+            onChange={(value) => change({ assignee: value })}
+          >
+            <option value="">{t('Anyone')}</option>
+            <option value={UNASSIGNED}>{t('Unassigned')}</option>
+            {people.map((p) => (
+              <option key={p.userId} value={p.userId}>
+                {p.displayName}
+              </option>
+            ))}
+          </FilterField>
+          <FilterField
+            label={t('Type')}
+            icon={<CardIcon name={filters.type || 'kinds'} size={16} />}
+            value={filters.type}
+            onChange={(value) => change({ type: value as TaskCategory | '' })}
+          >
+            <option value="">{t('Any type')}</option>
+            {TASK_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {t(TASK_CATEGORY_LABELS[c])}
+              </option>
+            ))}
+          </FilterField>
           {boardItems && labels.length > 0 && (
-            <label>
-              {t('Label')}
-              <select
-                value={filters.label}
-                onChange={(e) => change({ label: e.target.value })}
-                className={filters.label ? 'set' : ''}
-              >
-                <option value="">{t('Any label')}</option>
-                {labels.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <FilterField
+              label={t('Label')}
+              icon={<CardIcon name="tag" size={16} />}
+              value={filters.label}
+              onChange={(value) => change({ label: value })}
+            >
+              <option value="">{t('Any label')}</option>
+              {labels.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </FilterField>
           )}
           {boardItems && (
-            <label>
-              {t('Backlog item')}
-              <select
-                value={filters.itemId}
-                onChange={(e) => change({ itemId: e.target.value })}
-                className={filters.itemId ? 'set' : ''}
-              >
-                <option value="">{t('Any item')}</option>
-                {boardItems.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <FilterField
+              label={t('Backlog item')}
+              icon={<CardIcon name="parent" size={16} />}
+              value={filters.itemId}
+              onChange={(value) => change({ itemId: value })}
+            >
+              <option value="">{t('Any item')}</option>
+              {boardItems.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </FilterField>
           )}
         </div>
         {boardItems && (
-          <>
+          <div className="filter-flags">
             <label className="menu-check">
+              <CardIcon name="blocked" size={16} />
               <input
                 type="checkbox"
                 checked={filters.blocked}
@@ -170,6 +227,7 @@ export function CardFilterControls({
               {t('Blocked only')}
             </label>
             <label className="menu-check">
+              <CardIcon name="external" size={16} />
               <input
                 type="checkbox"
                 checked={filters.outOfScope}
@@ -177,9 +235,12 @@ export function CardFilterControls({
               />
               {t('Out of scope only')}
             </label>
-          </>
+          </div>
         )}
-        <p className="menu-note">{t('Only for you, until you leave or reload.')}</p>
+        <p className="menu-note">
+          <CardIcon name="info" size={15} />
+          {t('Only you see these filters. Reloading the page clears them.')}
+        </p>
       </ActionMenu>
     </>
   );

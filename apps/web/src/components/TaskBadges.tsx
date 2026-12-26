@@ -25,7 +25,7 @@ export function LabelChip({ label }: { label: Pick<Label, 'name' | 'color'> }) {
   return <span className={`label-chip label-${label.color}`}>{label.name}</span>;
 }
 
-/** A task's labels, as the first thing on its card. Nothing when it has none. */
+/** A task's labels. Nothing when it has none. */
 export function LabelChips({ labels }: { labels: Label[] }) {
   if (labels.length === 0) return null;
   return (

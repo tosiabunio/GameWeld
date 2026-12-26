@@ -13,6 +13,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.ts';
+import { CardIcon } from '../components/CardIcon.tsx';
 import { ScrollableTable } from '../components/ScrollableTable.tsx';
 import { t, tp } from '../i18n/index.ts';
 import { useErrorMessage } from '../useErrorMessage.ts';
@@ -38,6 +39,15 @@ function sum(progress: TaskProgress[]): TaskProgress {
 }
 
 const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
+
+function itemSummary(items: OverviewItem[]) {
+  const count = (state: OverviewItem['state']) => items.filter((i) => i.state === state).length;
+  return t('{done} done · {review} ready for review · {open} open', {
+    done: count('done'),
+    review: count('ready_for_review'),
+    open: count('open'),
+  });
+}
 
 /**
  * The project at a glance: how many items and tasks there are and where they stand, how far each
@@ -73,10 +83,9 @@ export function OverviewPage() {
 
   const tasks = sum(overview.items.map((i) => i.tasks));
   const items = overview.items;
-  const inState = (state: OverviewItem['state']) => items.filter((i) => i.state === state).length;
 
   return (
-    <div data-testid="overview">
+    <div className="overview" data-testid="overview">
       <header className="section-head">
         <div className="section-head-title">
           <h1>{t('Overview')}</h1>
@@ -91,25 +100,29 @@ export function OverviewPage() {
 
       <section className="stat-row" aria-label={t('Figures')}>
         <Stat
+          icon="parent"
           label={t('Backlog items')}
           value={items.length}
-          note={t('{done} done · {review} ready for review · {open} open', {
-            done: inState('done'),
-            review: inState('ready_for_review'),
-            open: inState('open'),
-          })}
+          note={itemSummary(items)}
         />
         <Stat
+          icon="complete"
           label={t('Tasks complete')}
-          value={`${percent(tasks.completed, tasks.total)}%`}
-          note={t('{done} of {total}', { done: tasks.completed, total: tasks.total })}
+          value={tasks.total ? `${percent(tasks.completed, tasks.total)}%` : '—'}
+          note={
+            tasks.total
+              ? t('{done} of {total}', { done: tasks.completed, total: tasks.total })
+              : t('No tasks yet')
+          }
         />
         <Stat
+          icon="progress"
           label={t('In progress')}
           value={tasks.inProgress}
           note={t('On a Workboard, past To Do')}
         />
         <Stat
+          icon="waiting"
           label={t('Waiting')}
           value={tasks.toDo + tasks.unplaced}
           note={t('{todo} in To Do · {unplaced} on no board', {
@@ -117,9 +130,23 @@ export function OverviewPage() {
             unplaced: tasks.unplaced,
           })}
         />
-        <Stat label={t('Blocked')} value={tasks.blocked} note={t('Flagged, not complete')} />
-        <Stat label={t('Overdue')} value={tasks.overdue} note={t('Past their date')} />
+      </section>
+      <section className="overview-attention" aria-labelledby="needs-attention">
+        <h2 id="needs-attention">{t('Needs attention')}</h2>
         <Stat
+          icon="blocked"
+          label={t('Blocked')}
+          value={tasks.blocked}
+          note={t('Flagged, not complete')}
+        />
+        <Stat
+          icon="overdue"
+          label={t('Overdue')}
+          value={tasks.overdue}
+          note={t('Past their date')}
+        />
+        <Stat
+          icon="unassigned"
           label={t('Unassigned')}
           value={tasks.unassigned}
           note={t('Not complete, nobody on it')}
@@ -128,13 +155,14 @@ export function OverviewPage() {
 
       <div className="overview-grid">
         <section className="panel" aria-labelledby="by-priority">
-          <h2 id="by-priority">{t('By priority')}</h2>
+          <h2 id="by-priority">
+            <CardIcon name="priority" size={16} />
+            {t('By priority')}
+          </h2>
           <ul className="progress-rows">
             {MOSCOW_CATEGORIES.map((category) => {
               const ofCategory = items.filter((i) => i.category === category);
               const p = sum(ofCategory.map((i) => i.tasks));
-              const count = (state: OverviewItem['state']) =>
-                ofCategory.filter((i) => i.state === state).length;
               return (
                 <li
                   key={category}
@@ -144,39 +172,39 @@ export function OverviewPage() {
                   <div className="progress-row-head">
                     <span className="swatch" aria-hidden="true" />
                     <strong>{t(CATEGORY_LABELS[category])}</strong>
-                    <span className="muted">
-                      {ofCategory.length} {tp(ofCategory.length, 'item')}
+                    <span className="priority-count">
+                      {ofCategory.length}
+                      <span className="sr-only"> {tp(ofCategory.length, 'item')}</span>
                     </span>
+                    <ProgressResult progress={p} />
                   </div>
-                  <Meter part={p.completed} whole={p.total} />
-                  <p className="muted small">
-                    {t('{done} of {total} complete', { done: p.completed, total: p.total })} ·{' '}
-                    {t('items: {done} done, {review} in review, {open} open', {
-                      done: count('done'),
-                      review: count('ready_for_review'),
-                      open: count('open'),
-                    })}
-                  </p>
+                  <Meter label={t(CATEGORY_LABELS[category])} part={p.completed} whole={p.total} />
+                  <p className="muted small">{itemSummary(ofCategory)}</p>
                 </li>
               );
             })}
           </ul>
         </section>
         <section className="panel" aria-labelledby="by-kind">
-          <h2 id="by-kind">{t('Tasks by kind')}</h2>
+          <h2 id="by-kind">
+            <CardIcon name="kinds" size={16} />
+            {t('Tasks by kind')}
+          </h2>
           <ul className="progress-rows">
             {TASK_CATEGORIES.map((category) => {
               const p = overview.tasksByCategory[category];
               return (
                 <li key={category} className={`hue-${category}`} data-testid={`kind-${category}`}>
                   <div className="progress-row-head">
-                    <span className="swatch" aria-hidden="true" />
+                    <CardIcon name={category} size={16} />
                     <strong>{t(TASK_CATEGORY_LABELS[category])}</strong>
-                    <span className="muted">
-                      {p.total} {tp(p.total, 'task')}
-                    </span>
+                    <ProgressResult progress={p} />
                   </div>
-                  <Meter part={p.completed} whole={p.total} />
+                  <Meter
+                    label={t(TASK_CATEGORY_LABELS[category])}
+                    part={p.completed}
+                    whole={p.total}
+                  />
                   <p className="muted small">
                     {t('{done} complete · {progress} in progress · {waiting} waiting', {
                       done: p.completed,
@@ -196,22 +224,47 @@ export function OverviewPage() {
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: number | string; note: string }) {
+function Stat({
+  icon,
+  label,
+  value,
+  note,
+}: {
+  icon: 'parent' | 'complete' | 'progress' | 'waiting' | 'blocked' | 'overdue' | 'unassigned';
+  label: string;
+  value: number | string;
+  note: string;
+}) {
+  const compact = icon === 'blocked' || icon === 'overdue' || icon === 'unassigned';
   return (
-    <div className="stat">
-      <span className="stat-label">{label}</span>
+    <div className={`stat stat-${icon}`} title={compact ? note : undefined}>
+      <span className="stat-label">
+        <CardIcon name={icon} size={16} />
+        {label}
+      </span>
       <span className="stat-value">{value}</span>
-      <span className="stat-note">{note}</span>
+      <span className={compact ? 'sr-only' : 'stat-note'}>{note}</span>
     </div>
   );
 }
 
+function ProgressResult({ progress: { completed, total } }: { progress: TaskProgress }) {
+  return (
+    <span className="progress-result">
+      <span className="muted">{total ? `${completed} / ${total}` : t('No tasks yet')}</span>
+      <b>{total ? `${percent(completed, total)}%` : '—'}</b>
+    </span>
+  );
+}
+
 /** How much of a whole is complete: the fill and its track are two steps of the row's hue. */
-function Meter({ part, whole }: { part: number; whole: number }) {
+function Meter({ label, part, whole }: { label: string; part: number; whole: number }) {
+  if (!whole) return <div className="meter" aria-hidden="true" />;
   return (
     <div
       className="meter"
       role="meter"
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={whole}
       aria-valuenow={part}
@@ -328,12 +381,20 @@ function ProjectMap({ items }: { items: OverviewItem[] }) {
 
   return (
     <section className="panel project-map" aria-labelledby="project-map">
-      <h2 id="project-map">{t('Project map')}</h2>
-      <p className="muted small">
-        {t(
-          "Every Backlog item but the Won't Have ones, its area the number of its tasks. Open items take their priority's colour, the strong part the share of their tasks complete; items accepted as Done stand apart, at the end.",
-        )}
-      </p>
+      <div className="map-head">
+        <h2 id="project-map">
+          <CardIcon name="map" size={16} />
+          {t('Project map')}
+        </h2>
+        <details>
+          <summary>{t('How to read the map')}</summary>
+          <p className="muted small">
+            {t(
+              "Every Backlog item but the Won't Have ones, its area the number of its tasks. Open items take their priority's colour, the strong part the share of their tasks complete; items accepted as Done stand apart, at the end.",
+            )}
+          </p>
+        </details>
+      </div>
       <ul className="map-legend" aria-label={t('Legend')}>
         {open.map(({ key, items: ofCategory }) => (
           <li key={key} className={`hue-${key}`}>

@@ -2,6 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom';
 import { LocaleContext, type Lang } from '../i18n/index.ts';
 import { texts as polish } from '../i18n/pl/releaseLabels.ts';
+import { CardIcon } from './CardIcon.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { LoadError } from './LoadError.tsx';
 import type RichTextMarkdown from './RichTextMarkdown.tsx';
@@ -40,6 +41,7 @@ function ReleaseNotes({ entry, Markdown }: { entry: Release; Markdown: typeof Ri
           className="quiet release-language"
           onClick={() => setOriginal(!original)}
         >
+          <CardIcon name="translate" />
           {original ? t('Show translation') : t('Show original')}
         </button>
       )}
@@ -125,8 +127,13 @@ export function ChangelogDialog({
         onClick={(event) => event.target === event.currentTarget && close()}
       >
         <header ref={header} className="modal-head">
-          <h2 id="changelog-title">{t('Changelog')}</h2>
-          <LanguageSwitcher />
+          <h2 id="changelog-title">
+            <span>
+              <CardIcon name="reset" size={19} />
+            </span>
+            {t('Changelog')}
+          </h2>
+          <LanguageSwitcher compact="mobile" />
           <button
             type="button"
             className="quiet modal-close"
@@ -151,10 +158,11 @@ export function ChangelogDialog({
           ) : (
             <>
               <ol>
-                {content.entries.slice(0, limit).map((entry) => (
+                {content.entries.slice(0, limit).map((entry, index) => (
                   <li key={entry.version}>
                     <div className="release-meta">
                       <strong>v{entry.version}</strong>
+                      {index === 0 && <span className="release-latest">{t('Latest')}</span>}
                       <time dateTime={entry.mergedAt}>{date.format(new Date(entry.mergedAt))}</time>
                       {entry.pr && (
                         <a
@@ -163,6 +171,7 @@ export function ChangelogDialog({
                           rel="noopener noreferrer"
                         >
                           PR #{entry.pr}
+                          <CardIcon name="external" size={12} />
                         </a>
                       )}
                     </div>
@@ -172,6 +181,7 @@ export function ChangelogDialog({
               </ol>
               {limit < content.entries.length && (
                 <button type="button" onClick={() => setLimit(limit + pageSize)}>
+                  <CardIcon name="down" />
                   {t('Show older versions')}
                 </button>
               )}

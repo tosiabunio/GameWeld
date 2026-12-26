@@ -7,13 +7,14 @@ export const texts: Record<string, string> = {
   Figures: 'Liczby',
   'Backlog items': 'Elementy backlogu',
   '{done} done · {review} ready for review · {open} open':
-    '{done} gotowe · {review} do przeglądu · {open} otwarte',
+    'Gotowe {done} · Do przeglądu {review} · Otwarte {open}',
   'Tasks complete': 'Ukończone zadania',
   '{done} of {total}': '{done} z {total}',
   'In progress': 'W toku',
-  'On a Workboard, past To Do': 'Na tablicy, za kolumną To Do',
+  'On a Workboard, past To Do': 'Na tablicy, po etapie „Do zrobienia”',
   Waiting: 'Czekające',
-  '{todo} in To Do · {unplaced} on no board': '{todo} w To Do · {unplaced} poza tablicą',
+  '{todo} in To Do · {unplaced} on no board': 'Do zrobienia {todo} · Poza tablicą {unplaced}',
+  'Needs attention': 'Wymagają uwagi',
   'Flagged, not complete': 'Oznaczone, nieukończone',
   Overdue: 'Po terminie',
   'Past their date': 'Minął ich termin',
@@ -21,14 +22,13 @@ export const texts: Record<string, string> = {
   'Not complete, nobody on it': 'Nieukończone, bez osoby przypisanej',
   'By priority': 'Według priorytetu',
   '{done} of {total} complete': '{done} z {total} ukończonych',
-  'items: {done} done, {review} in review, {open} open':
-    'elementy: {done} gotowe, {review} w przeglądzie, {open} otwarte',
   'Tasks by kind': 'Zadania według rodzaju',
   '{done} complete · {progress} in progress · {waiting} waiting':
-    '{done} ukończone · {progress} w toku · {waiting} czeka',
+    'Ukończone {done} · W toku {progress} · Czekające {waiting}',
+  'How to read the map': 'Jak czytać mapę?',
   'Project map': 'Mapa projektu',
   "Every Backlog item but the Won't Have ones, its area the number of its tasks. Open items take their priority's colour, the strong part the share of their tasks complete; items accepted as Done stand apart, at the end.":
-    "Każdy element backlogu poza Won't Have, a jego powierzchnia to liczba zadań. Otwarte elementy mają kolor swojego priorytetu, a mocniejsza część to udział ukończonych zadań. Elementy zaakceptowane jako Gotowe stoją osobno, na końcu.",
+    'Wielkość pola odpowiada liczbie zadań, a intensywniejszy kolor pokazuje postęp. Kolor oznacza priorytet. Gotowe elementy są zgrupowane osobno. Mapa pomija Won’t Have.',
   "No items to map yet: Won't Have ones are left out.":
     "Na mapie nie ma jeszcze elementów: elementy Won't Have są pomijane.",
   Legend: 'Legenda',
