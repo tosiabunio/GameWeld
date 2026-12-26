@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.161",
+    "sha": "22939076b3466fa324e95927c72272beed2bb715",
+    "mergedAt": "2026-12-26T00:00:51Z",
+    "pr": 51,
+    "title": "Porównywanie czasów testów z uwzględnieniem liczby scenariuszy",
+    "body": "Raport porównuje czasy testów w tej samej przeglądarce tylko wtedy, gdy zestawy mają tyle samo scenariuszy. Dzięki temu rozszerzenie zestawu nie wywołuje fałszywych ostrzeżeń o spowolnieniu. Raport pokazuje też, dlaczego pominięto niektóre wyniki. Ostrzeżenia o zbliżaniu się do limitu czasu działają bez zmian.",
+    "translations": {
+      "en": {
+        "title": "Comparison of test times taking into account the number of scenarios",
+        "body": "The report compares test times in the same browser only if the sets have the same number of scenarios. Thanks to this, the extension of the set does not provoke false warnings about the slowdown. The report also shows why some of the results were omitted. Warnings about approaching the time limit work unchanged."
+      }
+    }
+  },
+  {
     "version": "1.0.160",
     "sha": "686a59151589d12f6d5e3da14e95b1bc1b596bca",
     "mergedAt": "2026-12-25T23:41:24Z",
