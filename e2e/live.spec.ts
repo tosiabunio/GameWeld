@@ -18,9 +18,14 @@ test('what one member does shows up for another without a reload', async ({ brow
     await director.getByLabel('Project name', { exact: true }).fill('Live project');
     await director.getByRole('button', { name: 'Create project' }).click();
     const member = director.getByRole('form', { name: 'Add member' });
-    await member.getByLabel('Email').fill('developer@gameweld.local');
+    // WebKit can lose the input if the datalist is populated during fill in the background tab.
+    const email = 'developer@gameweld.local';
+    await expect(member.locator(`#known-users option[value="${email}"]`)).toBeAttached();
+    const input = member.getByLabel('Email');
+    await input.fill(email);
+    await expect(input).toHaveValue(email);
     await member.getByRole('button', { name: 'Add member' }).click();
-    await expect(director.getByTestId('member-developer@gameweld.local')).toBeVisible();
+    await expect(director.getByTestId('member-' + email)).toBeVisible();
     await director.getByRole('link', { name: 'Backlog', exact: true }).click();
     const must = director.getByTestId('lane-must');
     await must.getByLabel('New item in Must Have').fill('Boss fight');
