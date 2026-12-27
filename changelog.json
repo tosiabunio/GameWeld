@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.1.171",
+    "sha": "e253ed10051629de5e1683c0f5854ffeca42b650",
+    "mergedAt": "2026-12-27T16:06:57Z",
+    "pr": 61,
+    "title": "Szybsze testy w Firefoksie i aktualizacja wzorców wizualnych Metody",
+    "body": "Przyspieszyliśmy testy aplikacji w Firefoksie. Sprawdzamy też wygląd zaktualizowanego rozdziału Metody z zaleceniami dla zespołów w obu językach i motywach.",
+    "translations": {
+      "en": {
+        "title": "Faster testing in Firefox and updating visual patterns Methods",
+        "body": "We've accelerated application testing in Firefox. We also check the appearance of the updated chapter of the Method with recommendations for teams in both languages and themes."
+      }
+    }
+  },
+  {
     "version": "1.1.170",
     "sha": "e86b7755d227e34fb73eaa527c0f8a79ef918609",
     "mergedAt": "2026-12-27T14:41:08Z",
