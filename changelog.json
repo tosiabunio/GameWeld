@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.167",
+    "sha": "2458ef2306ffc85f39c607bef642af4c4a398a5f",
+    "mergedAt": "2026-12-27T12:16:07Z",
+    "pr": 57,
+    "title": "Szybsze testy wizualne w Firefoksie i WebKit",
+    "body": "Przyspieszyliśmy sprawdzanie wyglądu aplikacji w Firefoksie i WebKit. Nadal testujemy te same widoki w obu językach i motywach na czterech rozmiarach ekranu. Wyeliminowaliśmy też fałszywe alarmy wywołane zmianą daty w panelu zakresu Tablicy.",
+    "translations": {
+      "en": {
+        "title": "Faster visual testing in Firefox and WebKit",
+        "body": "We have accelerated the appearance of applications in Firefox and WebKit. We continue to test the same views in both languages and themes on four screen sizes. We have also eliminated false alarms caused by changing the date in the panel of the Table range."
+      }
+    }
+  },
+  {
     "version": "1.0.166",
     "sha": "e4f84062e0ae2ff535a2dce99f2ac2c17827fe36",
     "mergedAt": "2026-12-26T23:28:31Z",
