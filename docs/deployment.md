@@ -317,7 +317,10 @@ Ubuntu packages. CI pins the image by digest and passes it to the deployment wor
 `smoke`. Visual CI runs directly in that container with its own PostgreSQL service.
 Each worker receives the Demo project path from global setup, so only scenarios that
 exercise the project list render it. Firefox and WebKit use up to four workers per job,
-bounded by the CPUs available to Node. Chromium and local `make visual` use two workers.
+bounded by the CPUs available to Node. Firefox CI runs different viewport, language
+and theme combinations in parallel. One worker handles all spec files for a given
+combination to avoid repeated Firefox launches. Each test still gets a fresh browser
+context. Chromium and local `make visual` use two workers.
 Local runs use Compose with the same base image.
 The SSH rollout runs on its own runner.
 

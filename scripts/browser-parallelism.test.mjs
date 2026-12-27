@@ -66,7 +66,24 @@ test('visual CI keeps all variants and bounds browser workers by available CPUs'
     assert.equal(config.workers, browser === 'chromium' ? 2 : Math.min(4, availableParallelism()));
     const projects = config.projects.filter((p) => p.name.startsWith(browser + '-'));
     assert.equal(new Set(projects.map((p) => p.name)).size, 16);
+    if (browser !== 'firefox') assert.ok(projects.every((p) => p.workers === undefined));
     assert.equal(config.updateSnapshots, 'none');
     assert.equal(config.expect.toHaveScreenshot.maxDiffPixels, 0);
   }
+});
+
+test('Firefox CI changes scheduling only, keeping local visual projects and comparisons intact', async (t) => {
+  t.mock.property(process, 'env', { ...process.env, BROWSER_NAME: 'firefox' });
+  delete process.env.CI;
+  const { default: local } = await import('../visual/playwright.config.ts?local');
+  process.env.CI = 'true';
+  const { default: ci } = await import('../visual/playwright.config.ts?ci');
+  assert.equal(local.workers, 2);
+  assert.ok(local.projects.every((p) => p.workers === undefined));
+  assert.deepEqual(
+    ci.projects,
+    local.projects.map((p) => (p.use.browserName === 'firefox' ? { ...p, workers: 1 } : p)),
+  );
+  assert.deepEqual(ci.expect, local.expect);
+  assert.deepEqual(ci.use, local.use);
 });
