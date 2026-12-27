@@ -26,6 +26,8 @@ for (const name of selected.size ? selected : browsers) {
     env: {
       PLAYWRIGHT_HTML_OUTPUT_DIR: `playwright-report/e2e/${name}`,
       ...process.env,
+      FIREFOX_TEST_DATABASE_URL:
+        name === 'firefox' ? process.env.FIREFOX_TEST_DATABASE_URL : undefined,
       WEBKIT_TEST_DATABASE_URL:
         name === 'webkit' ? process.env.WEBKIT_TEST_DATABASE_URL : undefined,
     },
