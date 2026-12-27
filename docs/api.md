@@ -100,6 +100,9 @@ Two read-only endpoints under it require `project.history`. Observers have no ac
 Reports cover 4, 8 (default) or 12 completed Monday-to-Monday weeks in the requested IANA zone (default UTC).
 Current queues reflect `asOf`. A null count indicates missing coverage. Only known on-board completions
 contribute to the out-of-scope share. Earlier events without a scope snapshot are counted separately.
+In Flow, `withoutScope` counts acceptances with no active Workboard scope. These count toward throughput
+and `cycle.missing`, but do not cause a history warning. A missing acceptance event or a confirmed
+scope membership without its start still produces a `missing_event` gap.
 
 ## Connecting an AI assistant (MCP)
 

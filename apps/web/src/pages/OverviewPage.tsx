@@ -9,6 +9,7 @@ import {
   type MoscowCategory,
   type OverviewItem,
   type ProjectOverview,
+  type ProductionRow,
   type TaskProgress,
 } from '@gameweld/domain';
 import {
@@ -66,8 +67,16 @@ function itemSummary(items: OverviewItem[]) {
 const Production = lazy(() => import('./production/Production.tsx'));
 export function OverviewPage() {
   const { project } = useProject();
+  return <OverviewViews key={project.id + String(project.permissions['project.history'])} />;
+}
+
+function OverviewViews() {
+  const { project } = useProject();
   const [params, setParams] = useSearchParams();
   const allowed = project.permissions['project.history'];
+  // Keep the private scenario across Overview tabs, never across projects or access changes.
+  const [chosen, choose] = useState(new Map<string, ProductionRow>());
+  const [horizon, setHorizon] = useState(6);
   const view = allowed ? PRODUCTION_VIEWS.find((v) => v === params.get('view')) : undefined;
   const weeks = ['4', '8', '12'].includes(params.get('weeks') ?? '')
     ? Number(params.get('weeks'))
@@ -85,7 +94,14 @@ export function OverviewPage() {
         <Link
           key={v}
           aria-current={(view ?? 'status') === v ? 'page' : undefined}
-          to={{ search: v === 'status' ? '' : '?view=' + v + '&weeks=' + weeks }}
+          to={{
+            search:
+              v === 'status'
+                ? weeks === 8
+                  ? ''
+                  : '?weeks=' + weeks
+                : '?view=' + v + '&weeks=' + weeks,
+          }}
         >
           {labels[v]}
         </Link>
@@ -104,6 +120,10 @@ export function OverviewPage() {
       <Suspense fallback={<p className="muted">{t('Loading…')}</p>}>
         <Production
           key={project.id}
+          chosen={chosen}
+          choose={choose}
+          horizon={horizon}
+          setHorizon={setHorizon}
           view={view}
           weeks={weeks}
           setWeeks={(next) => setParams({ view, weeks: String(next) })}

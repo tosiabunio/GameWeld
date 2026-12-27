@@ -62,8 +62,13 @@ test('production views, weekly records, current tasks and local content scenario
     await expect(page.getByRole('link', { name: 'Tower annex' })).toBeVisible();
     await nav.getByText('Changes').click();
     await expect(stats).toContainText('0 of 4');
-    await page.getByRole('button', { name: '+1 · Details' }).click();
-    await expect(page.locator('.production-details')).toContainText('Window frame');
+    const show = page.getByRole('button', { name: '+1 · Details' });
+    await show.click();
+    await expect(
+      page.locator('tr:has(button[aria-expanded=true]) + tr .production-details'),
+    ).toContainText('Window frame');
+    await page.getByRole('button', { name: 'Close details' }).click();
+    await expect(show).toBeFocused();
     await nav.getByText('Content pace').click();
     await expect(page.getByText('Select at least three comparable layers.')).toBeVisible();
     for (const checkbox of await page.locator('.production-choice input').all())
@@ -78,6 +83,11 @@ test('production views, weekly records, current tasks and local content scenario
     await expect(page.locator('.production-reading b')).toHaveText('3,5');
     await page.getByLabel('Pełne tygodnie').selectOption('4');
     await expect(page.locator('.production-reading b')).toHaveText('7');
+    await nav.getByText('Stan projektu').click();
+    await page.getByTestId('project-map').waitFor();
+    await nav.getByText('Tempo treści').click();
+    await expect(page.getByLabel('Pełne tygodnie')).toHaveValue('4');
+    await expect(page.locator('.production-reading b')).toHaveText('7');
     await page.setViewportSize({ width: 320, height: 640 });
     await page.emulateMedia({ colorScheme: 'dark' });
     for (const [view, heading] of [
@@ -88,6 +98,18 @@ test('production views, weekly records, current tasks and local content scenario
     ] as const) {
       await nav.getByText(view, { exact: true }).click();
       await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      if (view === 'Tempo treści') {
+        const slider = page.getByRole('slider');
+        expect(await slider.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(
+          await page
+            .locator('.production-choice')
+            .first()
+            .evaluate((el) => el.getBoundingClientRect().top),
+        );
+        await page.locator('.production-jump').click();
+        await expect(slider).toBeFocused();
+        await expect(slider).toBeInViewport();
+      }
       if (view === 'Zmiany') {
         const row = page.locator('.production-list').first();
         expect(
@@ -115,6 +137,62 @@ test('production views, weekly records, current tasks and local content scenario
       await db.end();
     }
   }
+});
+
+test('pace retries the same cursor and keeps the selected page across refreshes', async ({
+  page,
+}) => {
+  await signIn(page, 'director');
+  await page.getByRole('link', { name: 'Demo project' }).click();
+  const project = page.url().split('/projects/')[1]!.split('/')[0]!;
+  const rows = Array.from({ length: 100 }, (_, i) => ({
+    id: String(i),
+    itemId: String(i),
+    title: 'Room ' + i,
+    metric: 'pace_candidates',
+    archived: false,
+    at: '2026-03-02T10:00:00Z',
+  }));
+  let version = 0;
+  const cursors: string[] = [];
+  await page.route('**/overview/production?*', (route) => {
+    const asOf = new Date(Date.UTC(2026, 3, 1, 1, 0, version++)).toISOString();
+    return route.fulfill({
+      json: {
+        asOf,
+        from: '2026-02-02T00:00:00Z',
+        to: '2026-03-30T00:00:00Z',
+        tz: 'UTC',
+        view: 'pace',
+        weeksRequested: 8,
+        completeWeeks: 8,
+        gaps: [],
+        candidates: { asOf, total: 100, nextCursor: 'second', rows: rows.slice(0, 50) },
+      },
+    });
+  });
+  await page.route('**/overview/production/details?*', (route) => {
+    cursors.push(new URL(route.request().url()).searchParams.get('cursor') ?? '');
+    if (cursors.length === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({
+      json: { asOf: '2026-04-01T01:00:00Z', total: 100, nextCursor: null, rows: rows.slice(50) },
+    });
+  });
+  await page.goto('/projects/' + project + '/overview?view=pace&weeks=8');
+  const choices = page.locator('.production-choice');
+  await page.getByRole('button', { name: 'Show more', exact: true }).click();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(choices).toHaveCount(100);
+  expect(cursors).toEqual(['second', 'second']);
+  await choices.nth(80).locator('input').check();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect.poll(() => cursors.length).toBeGreaterThan(2);
+  await expect(page.locator('.production-panel [role=status]')).toHaveCount(0);
+  await expect(choices).toHaveCount(100);
+  await expect(choices.nth(80).locator('input')).toBeChecked();
+  await page.getByRole('button', { name: 'Selected only (1)' }).click();
+  await expect(choices).toHaveCount(1);
+  await expect(choices).toContainText('Room 80');
 });
 
 test('observer can read the original overview without requesting production history', async ({

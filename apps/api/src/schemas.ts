@@ -578,7 +578,13 @@ const scope = z.object({
   accepted: tally,
   reopened: tally,
 });
-const flow = z.object({ first: tally, repeat: tally, cycle: duration, review: duration });
+const flow = z.object({
+  first: tally,
+  repeat: tally,
+  withoutScope: tally,
+  cycle: duration,
+  review: duration,
+});
 const changes = z.object({
   reopenedItems: tally,
   invalidations: tally,
