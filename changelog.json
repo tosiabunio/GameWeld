@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.2.172",
+    "sha": "0277e00f4ae58a9930186fc0a5008a9f88bef70b",
+    "mergedAt": "2026-12-27T18:13:10+01:00",
+    "pr": null,
+    "title": "Przegląd zachowuje wybór warstw i pokazuje wyniki symulacji oraz szczegóły zadań bliżej miejsca pracy",
+    "body": "",
+    "translations": {
+      "en": {
+        "title": "The review preserves the selection of layers and shows the results of the simulation and the details of the tasks closer to the workplace"
+      }
+    }
+  },
+  {
     "version": "1.1.171",
     "sha": "e253ed10051629de5e1683c0f5854ffeca42b650",
     "mergedAt": "2026-12-27T16:06:57Z",
