@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.1.168",
+    "sha": "eaa8e2a2bc210e8a9618e62e193a26a30eaef39d",
+    "mergedAt": "2026-12-27T13:13:32Z",
+    "pr": 58,
+    "title": "Szybsze testy wizualne w Firefoksie",
+    "body": "Wersja 1.1.168 rozpoczyna serię 1.1. Przyspieszyliśmy testy wizualne w Firefoksie. Przeglądarka uruchamia się rzadziej, a każdy test nadal działa w osobnym środowisku. Sprawdzamy te same widoki w obu językach i motywach na czterech rozmiarach ekranu.",
+    "translations": {
+      "en": {
+        "title": "Faster visual testing in Firefox",
+        "body": "The 1.1.168 version begins the 1.1 series. We have accelerated visual testing in Firefox. The browser launches less frequently, and each test still works in a separate environment. We check the same views in both languages and themes on four screen sizes."
+      }
+    }
+  },
+  {
     "version": "1.0.167",
     "sha": "2458ef2306ffc85f39c607bef642af4c4a398a5f",
     "mergedAt": "2026-12-27T12:16:07Z",
