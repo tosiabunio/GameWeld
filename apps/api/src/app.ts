@@ -38,6 +38,7 @@ import { memberRoutes } from './routes/members.ts';
 import { myTaskRoutes } from './routes/myTasks.ts';
 import { notificationRoutes } from './routes/notifications.ts';
 import { overviewRoutes } from './routes/overview.ts';
+import { productionRoutes } from './routes/production.ts';
 import { projectRoutes } from './routes/projects.ts';
 import { requestRoutes } from './routes/requests.ts';
 import { searchRoutes } from './routes/search.ts';
@@ -266,6 +267,7 @@ export async function buildApp(
     [avatarRoutes, 'Profile'],
     [backlogRoutes, 'Backlog'],
     [overviewRoutes, 'Overview'],
+    [productionRoutes, 'Overview'],
     [taskRoutes, 'Tasks'],
     [checklistRoutes, 'Tasks'],
     [labelRoutes, 'Labels'],

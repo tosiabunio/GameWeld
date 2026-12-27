@@ -1,6 +1,7 @@
 import { useLocalDay } from '../localDay.tsx';
 import {
   CATEGORY_LABELS,
+  PRODUCTION_VIEWS,
   MOSCOW_CATEGORIES,
   STATE_LABELS,
   TASK_CATEGORIES,
@@ -10,8 +11,16 @@ import {
   type ProjectOverview,
   type TaskProgress,
 } from '@gameweld/domain';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.ts';
 import { CardIcon } from '../components/CardIcon.tsx';
 import { ScrollableTable } from '../components/ScrollableTable.tsx';
@@ -54,7 +63,57 @@ function itemSummary(items: OverviewItem[]) {
  * priority and each kind of work is, and a map of the Backlog in which every item's area is its
  * number of tasks, its colour its priority (or Done, apart), and its fill how far its tasks are.
  */
+const Production = lazy(() => import('./production/Production.tsx'));
 export function OverviewPage() {
+  const { project } = useProject();
+  const [params, setParams] = useSearchParams();
+  const allowed = project.permissions['project.history'];
+  const view = allowed ? PRODUCTION_VIEWS.find((v) => v === params.get('view')) : undefined;
+  const weeks = ['4', '8', '12'].includes(params.get('weeks') ?? '')
+    ? Number(params.get('weeks'))
+    : 8;
+  const labels = {
+    status: t('Project status'),
+    scope: t('Scope'),
+    flow: t('Flow'),
+    changes: t('Changes'),
+    pace: t('Content pace'),
+  };
+  const nav = allowed ? (
+    <nav className="production-nav" aria-label={t('Overview views')}>
+      {(['status', ...PRODUCTION_VIEWS] as const).map((v) => (
+        <Link
+          key={v}
+          aria-current={(view ?? 'status') === v ? 'page' : undefined}
+          to={{ search: v === 'status' ? '' : '?view=' + v + '&weeks=' + weeks }}
+        >
+          {labels[v]}
+        </Link>
+      ))}
+    </nav>
+  ) : null;
+  if (!view) return <Status key={project.id} navigation={nav} />;
+  return (
+    <div className="overview" data-testid="overview">
+      <header className="section-head">
+        <div className="section-head-title">
+          <h1>{t('Overview')}</h1>
+        </div>
+      </header>
+      {nav}
+      <Suspense fallback={<p className="muted">{t('Loading…')}</p>}>
+        <Production
+          key={project.id}
+          view={view}
+          weeks={weeks}
+          setWeeks={(next) => setParams({ view, weeks: String(next) })}
+        />
+      </Suspense>
+    </div>
+  );
+}
+
+function Status({ navigation }: { navigation: React.ReactNode }) {
   const { project, dataVersion } = useProject();
   const today = useLocalDay();
   const [overview, setOverview] = useState<ProjectOverview | null>(null);
@@ -97,7 +156,7 @@ export function OverviewPage() {
           </p>
         </div>
       </header>
-
+      {navigation}
       <section className="stat-row" aria-label={t('Figures')}>
         <Stat
           icon="parent"

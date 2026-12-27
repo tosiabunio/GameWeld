@@ -89,6 +89,18 @@ A few conventions hold across the API:
   back. `GET /api/projects/{projectId}/column-stays` lists how long each card stayed in each
   column.
 
+### Production reports
+
+The original `GET /api/projects/{projectId}/overview` is available to all project members.
+Two read-only endpoints under it require `project.history`. Observers have no access to these reports.
+
+- `GET /api/projects/{projectId}/overview/production?view=scope&weeks=8&tz=Europe%2FWarsaw` returns the Must Have balance. Other views are `flow` (acceptance and review times), `changes` (reopened layers, tasks added since activation and scope at completion), and `pace` (first acceptances to choose from). The content scenario stays in the browser.
+- `GET /api/projects/{projectId}/overview/production/details?metric=first&weeks=8&tz=Europe%2FWarsaw` returns the underlying rows, newest first. Use the same calendar settings, optional local Monday `week`, `limit` (1–100, default 50) and `cursor` from the last page. For `added_now` pass an `itemId` instead of a week. Only `pace_candidates` supports title search via `q`. See OpenAPI for all metrics.
+
+Reports cover 4, 8 (default) or 12 completed Monday-to-Monday weeks in the requested IANA zone (default UTC).
+Current queues reflect `asOf`. A null count indicates missing coverage. Only known on-board completions
+contribute to the out-of-scope share. Earlier events without a scope snapshot are counted separately.
+
 ## Connecting an AI assistant (MCP)
 
 GameWeld serves a [Model Context Protocol](https://modelcontextprotocol.io) server at `/api/mcp`

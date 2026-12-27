@@ -5,6 +5,8 @@ import {
   LABEL_COLORS,
   MOSCOW_CATEGORIES,
   NOTIFICATION_KINDS,
+  PRODUCTION_METRICS,
+  GAP_REASONS,
   PROJECT_ACTIONS,
   PROJECT_ROLES,
   REQUEST_STATUSES,
@@ -526,6 +528,98 @@ export const ProjectOverview = exact<d.ProjectOverview>()(
   }),
 );
 
+export const ProductionDetails = exact<d.ProductionDetails>()(
+  z.object({
+    asOf: timestamp(),
+    nextCursor: z.string().nullable(),
+    total: count(),
+    rows: z.array(
+      z.object({
+        id: z.string(),
+        metric: z.enum(PRODUCTION_METRICS),
+        at: timestamp(),
+        itemId: id().nullable(),
+        title: z.string().nullable(),
+        archived: z.boolean(),
+        taskId: id().optional(),
+        taskTitle: z.string().optional(),
+        before: z.string().optional(),
+        after: z.string().optional(),
+        durationSeconds: z.number().nonnegative().optional(),
+        acceptanceNo: count().optional(),
+      }),
+    ),
+  }),
+);
+const tally = count().nullable();
+const duration = z.object({ medianSeconds: z.number().nullable(), n: count(), missing: count() });
+const currentItems = {
+  hasBoard: z.boolean(),
+  now: z.array(
+    z.object({
+      itemId: id(),
+      title: z.string(),
+      category: MoscowCategory,
+      state: ItemState,
+      inScope: z.boolean(),
+      activeSince: timestamp().nullable(),
+      readySince: timestamp().nullable(),
+      createdSinceActivation: tally,
+    }),
+  ),
+};
+const scope = z.object({
+  total: tally,
+  done: tally,
+  entered: tally,
+  left: tally,
+  enteredDone: tally,
+  leftDone: tally,
+  accepted: tally,
+  reopened: tally,
+});
+const flow = z.object({ first: tally, repeat: tally, cycle: duration, review: duration });
+const changes = z.object({
+  reopenedItems: tally,
+  invalidations: tally,
+  inScope: tally,
+  outOfScope: tally,
+  offBoard: tally,
+  unknown: tally,
+});
+const series = <T extends z.ZodType>(values: T) => ({
+  period: values,
+  weeks: z.array(z.object({ week: day(), values })),
+});
+const header = {
+  asOf: timestamp(),
+  tz: z.string(),
+  from: timestamp(),
+  to: timestamp(),
+  weeksRequested: count(),
+  gaps: z.array(
+    z.object({ metric: z.string(), week: day().nullable(), reason: z.enum(GAP_REASONS) }),
+  ),
+};
+export const ProductionReport = exact<d.ProductionReport>()(
+  z.discriminatedUnion('view', [
+    z.object({
+      ...header,
+      view: z.literal('scope'),
+      opening: z.object({ total: tally, done: tally }),
+      ...series(scope),
+    }),
+    z.object({ ...header, view: z.literal('flow'), ...currentItems, ...series(flow) }),
+    z.object({ ...header, view: z.literal('changes'), ...currentItems, ...series(changes) }),
+    z.object({
+      ...header,
+      view: z.literal('pace'),
+      completeWeeks: count(),
+      candidates: ProductionDetails,
+    }),
+  ]),
+);
+
 // API tokens ---------------------------------------------------------------------------------
 
 export const ApiToken = exact<d.ApiToken>()(
@@ -598,6 +692,8 @@ export const components: Record<string, z.ZodType> = {
   TaskProgress,
   OverviewItem,
   ProjectOverview,
+  ProductionReport,
+  ProductionDetails,
   ApiToken,
   CreatedToken,
 };

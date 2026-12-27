@@ -334,6 +334,18 @@ export async function setTaskCompleted(
   // active board's scope belongs on it, whether it never was there or was on a board since archived.
   if (completed) await settleRequests(tx, task.id, actorId, 'rejected', 'Task completed');
   else await placeIfInScope(tx, task.id, actorId, reason);
+  // Capture the parent's scope at completion, before acceptance can remove the cards.
+  // How the task originally entered a board is independent of its scope today.
+  const board =
+    completed && task.placement
+      ? (
+          await tx.query<{ id: string; included: boolean }>(
+            `SELECT w.id, EXISTS (SELECT 1 FROM workboard_scope s WHERE s.board_id=w.id AND s.item_id=$3) AS included
+       FROM workboards w WHERE w.project_id=$1 AND w.id=$2 AND w.state='active'`,
+            [task.projectId, task.placement.boardId, task.itemId],
+          )
+        ).rows[0]
+      : undefined;
   await recordActivity(tx, {
     projectId: task.projectId,
     actorId,
@@ -341,7 +353,15 @@ export async function setTaskCompleted(
     entityType: 'task',
     entityId: task.id,
     previous: { completed: task.completed },
-    next: { completed, reason },
+    next: completed
+      ? {
+          completed,
+          reason,
+          itemId: task.itemId,
+          boardId: board?.id ?? null,
+          scopeAtCompletion: board ? (board.included ? 'in' : 'out') : 'off_board',
+        }
+      : { completed, reason },
   });
   await recalculateItemState(tx, task.itemId, actorId, reason);
 }

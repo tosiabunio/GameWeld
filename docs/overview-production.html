@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GameWeld · Przegląd produkcji · Makieta</title>
+  </head>
+  <body>
+    <div id="gw-production" lang="pl">
+      <style>
+        #gw-production {
+          color-scheme: light dark;
+          --paper: light-dark(#fff, #212536);
+          --bg: light-dark(#f6f7fb, #151825);
+          --ink: light-dark(#1e2334, #f3f5ff);
+          --sub: light-dark(#55617c, #b3bdd8);
+          --line: light-dark(#dfe4ef, #3c455d);
+          --accent: light-dark(#5641d6, #b6aaff);
+          --tint: light-dark(#eeebff, #373052);
+          --done: light-dark(#107b52, #6fd9ab);
+          --must: light-dark(#c33949, #ff8995);
+          --track: light-dark(#edf0f7, #34394f);
+          --warm: light-dark(#91520a, #ffd18c);
+          background: var(--bg);
+          color: var(--ink);
+          font:
+            14px/1.45 -apple-system,
+            BlinkMacSystemFont,
+            'Segoe UI',
+            sans-serif;
+          font-variant-numeric: tabular-nums;
+          container-type: inline-size;
+          border-radius: 12px;
+          overflow-wrap: anywhere;
+        }
+        #gw-production * {
+          box-sizing: border-box;
+        }
+        #gw-production :is(h1, h2, h3, p, figure) {
+          margin: 0;
+        }
+        #gw-production h1 {
+          font-size: 21px;
+          font-weight: 550;
+          letter-spacing: -0.6px;
+        }
+        #gw-production h2 {
+          font-size: 16px;
+          font-weight: 600;
+          letter-spacing: -0.25px;
+        }
+        #gw-production :is(small, .sub) {
+          color: var(--sub);
+          font-size: 12px;
+        }
+        #gw-production :is(button, select) {
+          font: inherit;
+          color: inherit;
+          cursor: pointer;
+          background: var(--paper);
+          border: 1px solid var(--line);
+          border-radius: 7px;
+          min-height: 34px;
+          padding: 5px 10px;
+          max-width: 100%;
+        }
+        #gw-production button:hover,
+        #gw-production summary:hover {
+          color: var(--accent);
+          background: var(--tint);
+        }
+        #gw-production :focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: 2px;
+        }
+        #gw-production .row {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+        #gw-production .spread {
+          justify-content: space-between;
+        }
+        #gw-production .brand {
+          background: var(--paper);
+          padding: 13px 15px;
+          border-bottom: 1px solid var(--line);
+          border-radius: 12px 12px 0 0;
+          padding-right: 88px;
+        }
+        #gw-production .mark {
+          display: grid;
+          place-items: center;
+          width: 27px;
+          height: 27px;
+          background: #5843db;
+          border-radius: 7px;
+        }
+        #gw-production .project {
+          padding: 4px 10px;
+          background: var(--track);
+          border-radius: 6px;
+          font-size: 13px;
+        }
+        #gw-production .canvas {
+          padding: 16px;
+          display: grid;
+          gap: 13px;
+          grid-template-columns: minmax(0, 1fr);
+        }
+        #gw-production .nav {
+          gap: 4px;
+          border-bottom: 1px solid var(--line);
+          padding-bottom: 8px;
+        }
+        #gw-production .nav button {
+          background: transparent;
+          border-color: transparent;
+          color: var(--sub);
+          font-size: 13px;
+        }
+        #gw-production .nav button[aria-pressed='true'] {
+          background: var(--tint);
+          color: var(--accent);
+          font-weight: 650;
+          box-shadow: inset 0 -2px var(--accent);
+        }
+        #gw-production .tile,
+        #gw-production .box {
+          background: var(--paper);
+          border: 1px solid var(--line);
+          border-radius: 10px;
+          padding: 16px;
+          min-width: 0;
+          box-shadow: 0 1px 2px #10162c09;
+        }
+        #gw-production .tiles {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+        }
+        #gw-production .tile {
+          border-top: 3px solid var(--tone, var(--accent));
+          padding: 12px 14px;
+        }
+        #gw-production .num {
+          display: block;
+          font-size: 28px;
+          letter-spacing: -1px;
+          margin: 2px 0;
+          font-weight: 550;
+          line-height: 1.28;
+        }
+        #gw-production .stack {
+          display: grid;
+          gap: 12px;
+          min-width: 0;
+          grid-template-columns: minmax(0, 1fr);
+        }
+        #gw-production .key {
+          display: inline-block;
+          width: 10px;
+          height: 10px;
+          background: var(--tone);
+          border-radius: 2px;
+          margin-right: 5px;
+        }
+        #gw-production svg.plot {
+          width: 100%;
+          display: block;
+          overflow: visible;
+        }
+        #gw-production .points {
+          display: grid;
+          margin: 0 18px 0 34px;
+        }
+        #gw-production .points button {
+          border: 0;
+          min-width: 0;
+          padding: 2px 0;
+          font-size: 12px;
+          color: var(--sub);
+          border-radius: 5px;
+        }
+        #gw-production .points button[aria-pressed='true'] {
+          font-weight: 650;
+          background: var(--tint);
+          color: var(--accent);
+          text-decoration: underline;
+        }
+        #gw-production .readout {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px 18px;
+          padding: 12px;
+          background: var(--bg);
+          border-radius: 7px;
+          font-size: 13px;
+        }
+        #gw-production summary {
+          cursor: pointer;
+          color: var(--accent);
+          padding: 6px 0;
+          font-size: 13px;
+        }
+        #gw-production table {
+          width: 100%;
+          font-size: 13px;
+          border-collapse: collapse;
+        }
+        #gw-production :is(th, td) {
+          text-align: right;
+          padding: 9px 5px;
+          border-bottom: 1px solid var(--line);
+        }
+        #gw-production :is(th, td):first-child {
+          text-align: left;
+        }
+        #gw-production th {
+          color: var(--sub);
+          font-size: 12px;
+          font-weight: 500;
+        }
+        #gw-production tr:last-child td {
+          border-bottom: 0;
+        }
+        #gw-production .pair {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
+        }
+        #gw-production .bar {
+          height: 7px;
+          background: var(--track);
+          border-radius: 4px;
+          overflow: hidden;
+        }
+        #gw-production .bar i {
+          display: block;
+          height: 100%;
+          background: var(--tone, var(--accent));
+        }
+        #gw-production .choose {
+          display: flex;
+          gap: 10px;
+          align-items: center;
+          border-bottom: 1px solid var(--line);
+          padding: 8px 0;
+          cursor: pointer;
+        }
+        #gw-production .choose small {
+          margin-left: auto;
+        }
+        #gw-production input {
+          accent-color: var(--accent);
+        }
+        #gw-production .choose input {
+          width: 17px;
+          height: 17px;
+          flex: none;
+        }
+        #gw-production input[type='range'] {
+          width: 100%;
+          margin: 8px 0;
+        }
+        #gw-production .strong {
+          color: var(--accent);
+          font-weight: 600;
+        }
+        #gw-production [hidden] {
+          display: none;
+        }
+        @container (max-width:620px) {
+          #gw-production .canvas {
+            padding: 10px;
+            gap: 10px;
+          }
+          #gw-production .pair {
+            grid-template-columns: minmax(0, 1fr);
+          }
+          #gw-production .box {
+            padding: 12px;
+          }
+          #gw-production .tiles {
+            gap: 5px;
+          }
+          #gw-production .tile {
+            padding: 8px;
+            font-size: 12px;
+          }
+          #gw-production .num {
+            font-size: 21px;
+          }
+          #gw-production :is(td, th) {
+            font-size: 11px;
+            padding: 7px 3px;
+          }
+          #gw-production .nav button {
+            padding: 5px 7px;
+          }
+          #gw-production .brand {
+            padding-right: 12px;
+          }
+        }
+        @container (max-width:450px) {
+          #gw-production .tiles {
+            grid-template-columns: minmax(0, 1fr);
+          }
+          #gw-production .tile {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            border-top: 1px solid var(--line);
+            border-left: 3px solid var(--tone, var(--accent));
+            padding: 7px 10px;
+          }
+          #gw-production .tile .num {
+            grid-column: 2;
+            grid-row: 1/3;
+            align-self: center;
+          }
+          #gw-production .tile small {
+            grid-column: 1;
+          }
+          #gw-production .points button {
+            font-size: 11px;
+          }
+        }
+        @media (pointer: coarse) {
+          #gw-production :is(button, select, summary, .choose) {
+            min-height: 44px;
+          }
+        }
+      </style>
+      <div class="brand row">
+        <span class="mark"
+          ><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <rect x="2" y="4" width="7" height="12" rx="2" fill="white" />
+            <rect x="11" y="4" width="7" height="12" rx="2" fill="#b9acff" />
+            <path d="M10 1V19" stroke="white" stroke-dasharray="2 2" /></svg
+        ></span>
+        <strong>GameWeld</strong><span class="project">Lanternfall</span
+        ><small>Makieta · dane przykładowe</small>
+      </div>
+      <div class="canvas">
+        <div class="row spread">
+          <h1>Przegląd</h1>
+          <small>Stan na 23.12.2026 · 12:00 CET</small>
+        </div>
+        <nav class="row nav" aria-label="Widoki przeglądu"></nav>
+        <div class="row spread" id="gw-range">
+          <label
+            >Pełne tygodnie
+            <select aria-label="Liczba pełnych tygodni">
+              <option>4</option>
+              <option selected>8</option>
+              <option>12</option>
+            </select></label
+          ><span class="sub"></span>
+        </div>
+        <div class="stack" id="gw-panel"></div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const root = document.getElementById('gw-production');
+        const find = (s) => root.querySelector(s),
+          panel = find('#gw-panel'),
+          range = find('#gw-range'),
+          nav = find('nav');
+        const views = ['Stan projektu', 'Zakres', 'Przepływ', 'Zmiany', 'Tempo treści'];
+        const fmt = (n, d = 1) => n.toLocaleString('pl-PL', { maximumFractionDigits: d });
+        const sign = (n) => (n > 0 ? '+' + n : String(n).replace('-', '−'));
+        const sum = (a) => a.reduce((x, y) => x + y, 0);
+        const med = (a) => {
+          const b = [...a].sort((x, y) => x - y);
+          return (b[Math.floor((b.length - 1) / 2)] + b[Math.floor(b.length / 2)]) / 2;
+        };
+        const dt = (i) =>
+          new Date(Date.UTC(2026, 8, 28 + i))
+            .toISOString()
+            .slice(5, 10)
+            .split('-')
+            .reverse()
+            .join('.');
+        const span = (i) => dt(i * 7) + '–' + dt(i * 7 + 6);
+        const tile = (name, val, note, tone = 'accent') =>
+          '<div class="tile" style="--tone:var(--' +
+          tone +
+          ')"><span>' +
+          name +
+          '</span><b class="num">' +
+          val +
+          '</b><small>' +
+          note +
+          '</small></div>';
+        const table = (cols, rows) =>
+          '<table><thead><tr>' +
+          cols.map((t) => '<th scope="col">' + t + '</th>').join('') +
+          '</tr></thead><tbody>' +
+          rows.map((r) => '<tr>' + r.map((t) => '<td>' + t + '</td>').join('') + '</tr>').join('') +
+          '</tbody></table>';
+        const box = (title, body) =>
+          '<section class="box stack"><h2>' + title + '</h2>' + body + '</section>';
+        const hint = (t) => '<small>' + t + '</small>';
+        const key = (tone, t) =>
+          '<span><i class="key" style="--tone:var(--' + tone + ')"></i>' + t + '</span>';
+        const meter = (v, tone) =>
+          '<div aria-hidden="true" class="bar"><i style="width:' +
+          v +
+          '%;--tone:var(--' +
+          tone +
+          ')"></i></div>';
+        // Synthetic weekly counts. Cuts only affect unfinished items in this example.
+        let total = 48,
+          done = 24;
+        const weeks = [
+          [3, 1, 2, 0, 1, 0, 1, 19],
+          [2, 0, 3, 1, 1, 1, 2, 21],
+          [4, 1, 1, 0, 1, 0, 2, 14],
+          [1, 1, 2, 0, 0, 0, 1, 16],
+          [2, 0, 3, 1, 1, 0, 1, 24],
+          [4, 1, 2, 0, 1, 1, 2, 20],
+          [2, 1, 3, 0, 1, 0, 1, 23],
+          [5, 0, 2, 1, 1, 0, 3, 18],
+          [1, 2, 4, 0, 1, 1, 2, 26],
+          [4, 1, 2, 1, 0, 0, 4, 17],
+          [5, 0, 3, 0, 1, 1, 3, 25],
+          [3, 1, 2, 1, 1, 0, 4, 20],
+        ].map(([add, cut, accepted, reopen, other, repeat, out, all], i) => {
+          const start = total - done;
+          total += add - cut;
+          done += accepted - reopen;
+          const count = accepted + other;
+          const cycle = Array.from({ length: count }, (_, j) => 3 + ((i * 3 + j * 5) % 11));
+          const review = cycle.map((n, j) => [8, 16, 24, 36, 48][(i + j) % 5]);
+          return {
+            i,
+            start,
+            total,
+            done,
+            add,
+            cut,
+            accepted,
+            reopen,
+            count,
+            repeat,
+            out,
+            all,
+            cycle,
+            review,
+          };
+        });
+        const active = [
+          ['Strażnik archiwum', 16, 3, 0],
+          ['Komnata z windą', 11, 2, 4],
+          ['Sygnał ataku', 6, 1, 1],
+          ['Próba latarni', 3, 0, 0],
+        ];
+        const pool = [
+          ['Archiwum', 0],
+          ['Grota', 2],
+          ['Doki', 4],
+          ['Wieża', 6],
+          ['Kuźnia', 9],
+          ['Krypta', 11],
+          ['Boss w ruinach', 8],
+          ['Samouczek', 10],
+        ];
+        let view = 1,
+          n = 8,
+          pick = 11,
+          horizon = 6,
+          chosen = new Set([0, 1, 2, 3, 4, 5]);
+        const data = () => weeks.slice(-n);
+        const amount = (k) => sum(data().map((w) => w[k]));
+        nav.innerHTML = views
+          .map((v, i) => '<button type="button" data-view="' + i + '">' + v + '</button>')
+          .join('');
+        function history(flow) {
+          const d = data(),
+            rows = d.map((r) =>
+              flow
+                ? [span(r.i), r.count - r.repeat, r.repeat, fmt(med(r.cycle)), fmt(med(r.review))]
+                : [span(r.i), r.total, r.done, r.total - r.done, sign(r.total - r.done - r.start)],
+            );
+          const labels = flow
+            ? ['Tydzień', 'Pierwsze', 'Kolejne', 'Cykl (dni)', 'Przegląd (h)']
+            : ['Tydzień', 'Zakres', 'Gotowe', 'Zostało', 'Zmiana'];
+          return (
+            '<section class="box stack"><div class="row spread"><h2>' +
+            (flow ? 'Akceptacje w tygodniu' : 'Must Have na koniec tygodnia') +
+            '</h2><div class="row sub">' +
+            (flow
+              ? key('done', 'Pierwsze') + key('accent', 'Kolejne')
+              : key('must', 'Wszystkie') + key('done', 'Gotowe')) +
+            '</div></div><div><div id="gw-graph"></div><div class="points" style="grid-template-columns:repeat(' +
+            n +
+            ',1fr)">' +
+            d
+              .map(
+                (r) =>
+                  '<button type="button" data-week="' +
+                  r.i +
+                  '" aria-pressed="' +
+                  (pick === r.i) +
+                  '" aria-label="Tydzień ' +
+                  span(r.i) +
+                  '">' +
+                  dt(r.i * 7 + 6) +
+                  '</button>',
+              )
+              .join('') +
+            '</div><label id="gw-mobile" hidden>Tydzień <select>' +
+            d.map((r) => '<option value="' + r.i + '">' + span(r.i) + '</option>').join('') +
+            '</select></label></div><div class="readout" aria-live="polite" id="gw-read"></div><details><summary>Pokaż jako tabelę</summary>' +
+            table(labels, rows) +
+            '</details></section>'
+          );
+        }
+        function plot() {
+          const g = find('#gw-graph');
+          if (!g) return;
+          const flow = view === 2,
+            d = data(),
+            w = weeks[pick],
+            width = g.clientWidth;
+          if (!width) return;
+          const step = (width - 52) / n,
+            x = (j) => 34 + (j + 0.5) * step,
+            top = flow ? 6 : Math.ceil(total / 20) * 20,
+            y = (v) => 174 - (152 * v) / top;
+          let art = '';
+          for (let k = 0; k <= (flow ? 3 : 4); k++) {
+            const v = (top * k) / (flow ? 3 : 4);
+            art +=
+              '<path d="M34 ' +
+              y(v) +
+              ' H' +
+              (width - 18) +
+              '" stroke="var(--line)"/><text x="25" y="' +
+              (y(v) + 4) +
+              '" text-anchor="end" fill="var(--sub)" font-size="11">' +
+              v +
+              '</text>';
+          }
+          const at = x(pick - 12 + n);
+          art +=
+            '<rect x="' +
+            (at - step * 0.45) +
+            '" width="' +
+            step * 0.9 +
+            '" y="8" height="166" fill="var(--tint)" rx="4"/>';
+          if (flow)
+            d.forEach((v, j) => {
+              const b = Math.min(36, step * 0.56);
+              art +=
+                '<rect x="' +
+                (x(j) - b / 2) +
+                '" y="' +
+                y(v.count - v.repeat) +
+                '" width="' +
+                b +
+                '" height="' +
+                (174 - y(v.count - v.repeat)) +
+                '" fill="var(--done)"/><rect x="' +
+                (x(j) - b / 2) +
+                '" y="' +
+                y(v.count) +
+                '" width="' +
+                b +
+                '" height="' +
+                (y(v.count - v.repeat) - y(v.count)) +
+                '" fill="var(--accent)"/>';
+            });
+          else
+            for (const [field, tone] of [
+              ['total', 'must'],
+              ['done', 'done'],
+            ]) {
+              art +=
+                '<polyline points="' +
+                d.map((v, j) => x(j) + ',' + y(v[field])).join(' ') +
+                '" fill="none" stroke="var(--' +
+                tone +
+                ')" ' +
+                (field === 'total' ? 'stroke-dasharray="6 4"' : '') +
+                ' stroke-width="2.6"/>';
+              d.forEach(
+                (v, j) =>
+                  (art +=
+                    '<circle cx="' +
+                    x(j) +
+                    '" cy="' +
+                    y(v[field]) +
+                    '" r="' +
+                    (v.i === pick ? 5 : 3) +
+                    '" fill="var(--' +
+                    tone +
+                    ')"/>'),
+              );
+            }
+          g.innerHTML =
+            '<svg class="plot" width="' +
+            width +
+            '" height="184" aria-hidden="true">' +
+            art +
+            '</svg>';
+          find('#gw-read').innerHTML =
+            '<b>' +
+            span(pick) +
+            '</b>' +
+            (flow
+              ? '<span>Pierwsze <b>' +
+                (w.count - w.repeat) +
+                '</b> · Kolejne <b>' +
+                w.repeat +
+                '</b></span><span>Mediana cyklu <b>' +
+                fmt(med(w.cycle)) +
+                ' dni</b></span>'
+              : '<span>Zakres <b>' +
+                w.total +
+                '</b> · Gotowe <b>' +
+                w.done +
+                '</b> · Zostało <b>' +
+                (w.total - w.done) +
+                '</b></span><span>Zmiana liczby pozostałych <b>' +
+                sign(w.total - w.done - w.start) +
+                '</b></span>');
+          const compact = step < 44;
+          find('.points').hidden = compact;
+          find('#gw-mobile').hidden = !compact;
+          find('#gw-mobile select').value = String(pick);
+          if (!flow) {
+            find('#gw-balance').textContent =
+              span(pick) +
+              ' · Weszło ' +
+              w.add +
+              ' · Wyszło ' +
+              w.cut +
+              ' · Akceptacje ' +
+              w.accepted +
+              ' · Wznowienia ' +
+              w.reopen;
+          }
+          root.querySelectorAll('[data-week]').forEach((el) => {
+            el.setAttribute('aria-pressed', String(+el.dataset.week === pick));
+            el.textContent = dt(+el.dataset.week * 7 + 6);
+          });
+        }
+        function pace() {
+          const cnt = pool.filter((p, i) => chosen.has(i) && p[1] >= 12 - n).length;
+          const ready = cnt >= 3;
+          const rate = cnt / n;
+          find('#gw-count').textContent = cnt + ' / ' + n + ' tyg.';
+          find('#gw-rate').textContent = ready ? fmt(rate, 2) + ' / tydz.' : '—';
+          find('#gw-horizon').textContent = horizon + ' tyg.';
+          find('#gw-forecast').textContent = ready ? fmt(rate * horizon, 2) : '—';
+          find('#gw-note').textContent = ready
+            ? 'Przy takim samym tempie i porównywalnym zakresie. Wynik orientacyjny.'
+            : 'Za mała próba. Wybierz co najmniej trzy porównywalne warstwy z tego okresu.';
+        }
+        function draw() {
+          nav
+            .querySelectorAll('button')
+            .forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.view === view)));
+          range.hidden = view === 0;
+          range.querySelector('span').textContent =
+            dt((12 - n) * 7) + '–20.12.2026 · Europe/Warsaw';
+          const d = data(),
+            last = d.at(-1),
+            left = last.total - last.done;
+          const tiles = (...parts) => '<div class="tiles">' + parts.join('') + '</div>';
+          if (view === 0)
+            panel.innerHTML = box(
+              'Stan projektu · skrót',
+              hint(
+                'W aplikacji pozostają tu dotychczasowe liczniki, priorytety, rodzaje zadań i mapa projektu.',
+              ) +
+                tiles(
+                  tile('Warstwy', 112, 'Gotowe 73 · Do przeglądu 3'),
+                  tile('Ukończone zadania', '68%', '272 z 400', 'done'),
+                  tile('Na tablicy', 4, 'Warstwy w zakresie'),
+                ) +
+                meter(68, 'done'),
+            );
+          if (view === 1) {
+            const delta = left - d[0].start;
+            panel.innerHTML =
+              tiles(
+                tile('Pozostało w Must Have', left, 'Na początku okresu ' + d[0].start, 'must'),
+                tile(
+                  'Zmiana zakresu',
+                  sign(amount('add') - amount('cut')),
+                  'Weszło ' + amount('add') + ' · Wyszło ' + amount('cut'),
+                ),
+                tile(
+                  'Zmiana liczby gotowych warstw',
+                  sign(amount('accepted') - amount('reopen')),
+                  'Akceptacje ' + amount('accepted') + ' · Wznowienia ' + amount('reopen'),
+                  'done',
+                ),
+              ) +
+              history(false) +
+              box(
+                'Bilans pozostałych warstw',
+                '<div class="row spread"><span>Cały okres · od ' +
+                  d[0].start +
+                  ' do ' +
+                  left +
+                  ' warstw</span><b>' +
+                  sign(delta) +
+                  '</b></div><div id="gw-balance"></div>' +
+                  hint(
+                    'W tym przykładzie do Must Have wchodziły i wychodziły z niego tylko nieukończone warstwy. Akceptacje obejmują też ponowne odbiory.',
+                  ),
+              );
+          }
+          if (view === 2) {
+            const qty = amount('count');
+            panel.innerHTML =
+              tiles(
+                tile(
+                  'Akceptacje',
+                  qty,
+                  'Pierwsze ' + (qty - amount('repeat')) + ' · Kolejne ' + amount('repeat'),
+                  'done',
+                ),
+                tile(
+                  'Od aktywacji do akceptacji',
+                  fmt(med(d.flatMap((w) => w.cycle))) + ' dni',
+                  'Mediana · n = ' + qty,
+                ),
+                tile(
+                  'Od gotowości do akceptacji',
+                  fmt(med(d.flatMap((w) => w.review))) + ' h',
+                  'Mediana oczekiwania · n = ' + qty,
+                ),
+              ) +
+              history(true) +
+              box(
+                'Teraz · aktywne i do przeglądu',
+                table(
+                  ['Warstwa', 'W zakresie od', 'Czeka na przegląd'],
+                  [...active, ['Mapa jaskiń', null, 0, 2]].map(([name, age, , wait]) => [
+                    name,
+                    age ? age + ' dni' : 'Poza tablicą',
+                    wait ? wait + (wait === 1 ? ' dzień' : ' dni') : '—',
+                  ]),
+                ),
+              );
+          }
+          if (view === 3) {
+            const out = amount('out'),
+              all = amount('all');
+            panel.innerHTML =
+              tiles(
+                tile('Ponownie otwarte', amount('reopen'), 'Różne warstwy po akceptacji'),
+                tile(
+                  'Poza zakresem',
+                  fmt((out * 100) / all) + '%',
+                  out + ' z ' + all + ' ukończeń na tablicy',
+                  'warm',
+                ),
+                tile(
+                  'Teraz · dopisane zadania',
+                  sum(active.map((r) => r[2])),
+                  'Od bieżących aktywacji',
+                ),
+              ) +
+              box(
+                'Zadania dopisane do aktywnych warstw',
+                table(
+                  ['Warstwa', 'W zakresie od', 'Nowe zadania'],
+                  active.map(([name, age, extra], index) => {
+                    const tasks = [
+                      ['Animacja zamachu', 'Dźwięk ostrzegawczy', 'Dostrojenie zasięgu ataku'],
+                      ['Blokada drzwi w ruchu', 'Punkt odrodzenia przy windzie'],
+                      ['Kontrast błysku na jasnym tle'],
+                      [],
+                    ][index];
+                    return [
+                      extra
+                        ? '<details><summary>' +
+                          name +
+                          '</summary>' +
+                          tasks.join('<br>') +
+                          '</details>'
+                        : name,
+                      age + ' dni',
+                      '+' + extra,
+                    ];
+                  }),
+                ) + hint('Nowe zadania mogą oznaczać odkrytą pracę albo rozszerzenie pomysłu.'),
+              ) +
+              box(
+                'Ukończenia na tablicy',
+                '<div class="row spread">' +
+                  key('warm', 'Poza zakresem · ' + out) +
+                  key('accent', 'W zakresie · ' + (all - out)) +
+                  '</div><div class="bar" style="background:var(--accent)"><i style="--tone:var(--warm);width:' +
+                  (100 * out) / all +
+                  '%"></i></div>' +
+                  hint(
+                    'Wszystkie ukończenia w tym okresie mają znany zakres. Udział dotyczy liczby ukończeń, nie czasu pracy.',
+                  ) +
+                  '<details><summary>Rozkład tygodniowy</summary>' +
+                  table(
+                    ['Tydzień', 'Wznowienia', 'Poza zakresem', 'Na tablicy'],
+                    d.map((r) => [span(r.i), r.reopen, r.out, r.all]),
+                  ) +
+                  '</details>',
+              );
+          }
+          if (view === 4) {
+            panel.innerHTML =
+              '<div class="pair">' +
+              box(
+                'Porównywalne warstwy',
+                hint('Przykładowa lista · pierwsze akceptacje w okresie') +
+                  '<div>' +
+                  pool
+                    .map(([name, i], j) =>
+                      i >= 12 - n
+                        ? '<label class="choose"><input type="checkbox" data-item="' +
+                          j +
+                          '" ' +
+                          (chosen.has(j) ? 'checked' : '') +
+                          '>' +
+                          name +
+                          '<small>' +
+                          span(i) +
+                          '</small></label>'
+                        : '',
+                    )
+                    .join('') +
+                  '</div>',
+              ) +
+              box(
+                'Ile jeszcze przy tym tempie?',
+                '<div class="stack" aria-live="polite"><div>Wybrane warstwy<b class="num" id="gw-count"></b></div><div>Średnie tempo<b class="num" id="gw-rate"></b></div><label>Na produkcję pozostało <b id="gw-horizon"></b><input type="range" min="1" max="24" value="' +
+                  horizon +
+                  '" aria-label="Pozostałe tygodnie produkcji"></label><div class="readout"><span>Odpowiednik liczby warstw</span><b class="num strong" id="gw-forecast"></b></div><small id="gw-note"></small></div>',
+              ) +
+              '</div>';
+            pace();
+          }
+          plot();
+        }
+        nav.addEventListener('click', (e) => {
+          if (e.target.dataset.view !== undefined) {
+            view = +e.target.dataset.view;
+            draw();
+          }
+        });
+        range.querySelector('select').onchange = (e) => {
+          n = +e.target.value;
+          pick = Math.max(pick, 12 - n);
+          draw();
+        };
+        panel.addEventListener('click', (e) => {
+          if (e.target.dataset.week !== undefined) {
+            pick = +e.target.dataset.week;
+            plot();
+          }
+          if (e.target.closest('#gw-graph')) {
+            const r = find('#gw-graph').getBoundingClientRect();
+            pick =
+              12 -
+              n +
+              Math.max(
+                0,
+                Math.min(n - 1, Math.floor(((e.clientX - r.left - 34) * n) / (r.width - 52))),
+              );
+            plot();
+          }
+        });
+        panel.addEventListener('change', (e) => {
+          if (e.target.matches('#gw-mobile select')) {
+            pick = +e.target.value;
+            plot();
+          }
+        });
+        panel.addEventListener('input', (e) => {
+          if (e.target.type === 'range') {
+            horizon = +e.target.value;
+            pace();
+          }
+          if (e.target.type === 'checkbox') {
+            const i = +e.target.dataset.item;
+            if (e.target.checked) chosen.add(i);
+            else chosen.delete(i);
+            pace();
+          }
+        });
+        draw();
+        new ResizeObserver(plot).observe(root);
+      })();
+    </script>
+  </body>
+</html>

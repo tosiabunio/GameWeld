@@ -31,6 +31,8 @@ import type {
   MovePlacementInput,
   NotificationSummary,
   ProjectOverview,
+  ProductionReport,
+  ProductionDetails,
   MarkNotificationsReadInput,
   MoveMyTaskInput,
   MyTask,
@@ -176,6 +178,12 @@ export const api = {
   createProject: (input: CreateProjectInput) =>
     request<ProjectSummary>('/api/projects', json('POST', input)),
   project: (id: string) => request<ProjectDetail>(`/api/projects/${id}`),
+  production: (id: string, query: URLSearchParams, signal: AbortSignal) =>
+    request<ProductionReport>(`/api/projects/${id}/overview/production?${query}`, { signal }),
+  productionDetails: (id: string, query: URLSearchParams, signal: AbortSignal) =>
+    request<ProductionDetails>(`/api/projects/${id}/overview/production/details?${query}`, {
+      signal,
+    }),
   overview: (id: string, today: string) =>
     request<ProjectOverview>(`/api/projects/${id}/overview?today=${today}`),
   updateProject: (id: string, input: UpdateProjectInput) =>

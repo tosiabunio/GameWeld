@@ -30,7 +30,7 @@ demo and its personas never reach them. Teachers can follow student groups there
 - **Breakdown** of each item into Code, Assets, and Content tasks.
 - **Workboard** with custom columns, a scope limit, a priority rule, and requests for out-of-scope work that a Game Director approves.
 - **Acceptance**: an item whose tasks are all complete is Ready for Review, and reopening a task withdraws the acceptance.
-- **Overview** of each project: figures, progress by priority and kind of work, and a map of the Backlog.
+- **Overview** of each project: figures, progress by priority and kind of work, and a map of the Backlog. Members with history access can also explore Must Have scope, acceptance and review times, changes to work in progress, and scenarios for producing similar content.
 - **Everyday board tools**: dragging by pointer, touch, and keyboard; "My tasks"; notifications; live updates; Markdown with @mentions; checklists; labels, a "blocked" flag, and dates; covers and attachments; filters and quick open (Cmd+K / Ctrl+K); a full activity history; dark mode; a phone layout.
 - **Import from Trello** and export of a whole project.
 - **English and Polish** interface.
