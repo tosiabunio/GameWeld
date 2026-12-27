@@ -296,7 +296,7 @@ test('a minor bump preserves the patch sequence and is consumed once across retr
 });
 
 test('a pending merge before a minor bump stays on the previous release line', (t) => {
-  const { cwd, git, merge, push, check, read, write } = fixture(t, '1.0.166');
+  const { cwd, merge, push, check, read, write } = fixture(t, '1.0.166');
   merge('older');
   merge('newer', () => write('package.json', { ...read('package.json'), bumpMinor: true }));
   merge('latest');
