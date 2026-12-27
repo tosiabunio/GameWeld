@@ -2655,6 +2655,9 @@ button.app-version:focus-visible {
   --marker: var(--content);
 }
 @media (min-width: 601px) {
+  .method .rich-text :is(th, td):first-child {
+    white-space: nowrap;
+  }
   .method .rich-text td:first-child {
     box-shadow: inset 4px 0 var(--marker);
     padding-left: 19px;
