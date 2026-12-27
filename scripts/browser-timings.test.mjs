@@ -34,7 +34,7 @@ function interval(start, end) {
 // Use the step names GitHub derives from the actual workflow commands.
 function job(suite, browser, elapsed) {
   const config = suite === 'smoke' ? smoke : ci[suite];
-  const step = config.steps.find((s) => /^(npm run test:|make visual)/.test(s.run));
+  const step = config.steps.find((s) => s.run?.startsWith('npm run test:'));
   const name = (step.name ?? `Run ${step.run}`).replace('${{ matrix.browser }}', browser);
   return {
     name: `${suite === 'smoke' ? 'deploy / ' : ''}${suite} (${browser})`,

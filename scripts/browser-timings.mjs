@@ -181,7 +181,7 @@ export function browserTimings(jobs, limits, { history = [], mainRun, incomplete
   lines.push(
     '',
     `Warnings start at ${warningPercent}% of the full job limit, including setup and cleanup.`,
-    'The visual step includes the Docker build. A dash means no timing was recorded in this attempt.',
+    'Full job includes setup and build time. A dash means no timing was recorded in this attempt.',
     '',
     '### Comparison with previous main runs',
     '',

@@ -9,7 +9,7 @@ function read(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 }
 
-const { e2e, deploy } = parse(read('.github/workflows/ci.yml')).jobs;
+const { e2e, visual, deploy } = parse(read('.github/workflows/ci.yml')).jobs;
 const { smoke } = parse(read('.github/workflows/deploy.yml')).jobs;
 
 test('E2E, smoke and visual tests share the image for the locked Playwright release', () => {
@@ -24,12 +24,13 @@ test('E2E, smoke and visual tests share the image for the locked Playwright rele
     );
   }
   assert.equal(read('visual/Dockerfile').match(/^FROM (\S+)/m)?.[1], image);
+  assert.equal(visual.container.image, image);
   assert.equal(deploy.with.playwright_image, image);
   assert.equal(smoke.container.image, '${{ inputs.playwright_image }}');
 });
 
-test('E2E and smoke run every browser without installing browsers or system packages', () => {
-  for (const job of [e2e, smoke]) {
+test('all suites run every browser without installing browsers or system packages', () => {
+  for (const job of [e2e, visual, smoke]) {
     assert.deepEqual(job.strategy.matrix.browser.toSorted(), browsers.toSorted());
     for (const { run } of job.steps) {
       if (run) assert.doesNotMatch(run, /\bplaywright\s+install\b|\bapt(?:-get)?\s+install\b/);
@@ -37,9 +38,21 @@ test('E2E and smoke run every browser without installing browsers or system pack
   }
 });
 
-test('Firefox launches with the container user’s home in E2E and smoke', () => {
-  for (const [suite, job] of Object.entries({ e2e, smoke })) {
+test('Firefox launches with the container user’s home in every suite', () => {
+  for (const [suite, job] of Object.entries({ e2e, visual, smoke })) {
     const step = job.steps.find(({ run }) => run?.startsWith(`npm run test:${suite} `));
     assert.equal(step?.env?.HOME, '/root', `Set HOME for the ${suite} browser step`);
   }
+});
+
+test('visual CI runs all screen, language and theme variants with a fresh database', () => {
+  assert.deepEqual(visual.strategy.matrix, e2e.strategy.matrix);
+  assert.equal(visual.services.postgres.image, e2e.services.postgres.image);
+  assert.equal(new URL(visual.env.TEST_DATABASE_URL).hostname, 'postgres');
+  const command = visual.steps.find((s) => s.run?.startsWith('npm run test:visual'));
+  assert.equal(command.run, "npm run test:visual -- --project='${{ matrix.browser }}-*'");
+  assert.equal(
+    command.env.STABILITY_REPORT,
+    "${{ github.event_name == 'pull_request' && '1' || '0' }}",
+  );
 });

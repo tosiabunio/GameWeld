@@ -314,7 +314,12 @@ The reports use artifacts from the browser jobs and need no local reference imag
 The `e2e` and `smoke` jobs use the same Playwright image as the visual tests. It includes all
 three browsers and their system libraries, so the jobs can start WebKit without downloading
 Ubuntu packages. CI pins the image by digest and passes it to the deployment workflow for
-`smoke`. Only the browser checks run in that image. The SSH rollout runs on its own runner.
+`smoke`. Visual CI runs directly in that container with its own PostgreSQL service.
+Each worker receives the Demo project path from global setup, so only scenarios that
+exercise the project list render it. Firefox and WebKit use up to four workers per job,
+bounded by the CPUs available to Node. Chromium and local `make visual` use two workers.
+Local runs use Compose with the same base image.
+The SSH rollout runs on its own runner.
 
 The WebKit E2E job runs two groups of specs in parallel. Each group runs serially with its
 own API (ports 3100 and 3101), disposable PostgreSQL database and attachment directory.
@@ -338,14 +343,15 @@ and no sudo.
 ### Browser test durations
 
 Open the **Summary** tab of a CI run to see **Browser test durations**. Each row links to
-one browser job. The **Test step** column measures the command that runs the suite. For
-visual tests, `make visual` includes the Docker build. **Full job** also counts container
-initialization, setup and cleanup. Time spent waiting for a runner is excluded.
+one browser job. The **Test step** column measures the command that runs the suite.
+**Full job** also counts container initialization, setup, build and cleanup. Use this
+column to compare with older visual jobs that included a Docker build in the test step.
+Time spent waiting for a runner is excluded.
 
 | Suite | Job limit | Warning at 80% |
 | --- | ---: | ---: |
 | E2E | 20 min | 16 min |
-| Visual | 15 min | 12 min |
+| Visual | 20 min | 16 min |
 | Smoke | 10 min | 8 min |
 
 During a test command, a timer warns in the job log once the time since the first workflow

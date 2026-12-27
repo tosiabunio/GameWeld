@@ -155,7 +155,7 @@ export function trendHtml({ runs, suites }) {
 <h1>Browser timing trends</h1>
 <p>GameWeld · ${runs.length === 1 ? `1 main run · #${runs[0]}` : `${runs.length} main runs · #${runs[0]} → #${runs.at(-1)} · Oldest first`}</p>
 <p>Time in seconds by run number. Gaps indicate missing or unsuccessful measurements.
-Full jobs include setup and cleanup. The visual test step includes the Docker build.</p>
+Full jobs include setup and cleanup. Earlier visual steps also included the Docker build.</p>
 ${first > 0 ? `<p>Charts start at the first measurement (#${runs[first]}). Tables include all ${runs.length} runs.</p>` : ''}
 ${sections.join('\n')}
 </html>\n`;

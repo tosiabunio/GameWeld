@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: &e2e-timeout 20
     # Use the browsers and system libraries already installed in the visual test image.
-    container:
+    container: &playwright-container
       image: &playwright-image mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --init --shm-size=1g
     strategy:
@@ -98,15 +98,15 @@ jobs:
         # Independent jobs reset all state. Only sample 1 contributes to timing trends.
         sample: ${{ fromJSON(github.event_name == 'pull_request' && '[1,2,3]' || '[1]') }}
     services: *test-services
-    env:
-      # Job containers reach services directly on the runner's Docker network.
+    env: &browser-database # Job containers reach services directly on the runner's Docker network.
       TEST_DATABASE_URL: postgres://gameweld:gameweld@postgres:5432/gameweld_test
     steps:
       - &start-timer
         name: Record start of browser job steps
         run: echo "BROWSER_STEPS_START=$(date +%s)" >> "$GITHUB_ENV"
       - *source-checkout
-      - uses: actions/setup-node@v7
+      - &browser-node
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -154,6 +154,10 @@ jobs:
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: &visual-timeout 20
+    # Use the pinned image directly instead of building and exporting a new one per sample.
+    container: *playwright-container
+    services: *test-services
+    env: *browser-database
     strategy:
       fail-fast: false
       matrix: *browser-matrix
@@ -169,13 +173,17 @@ jobs:
             /*
             !/visual/baselines/*/
             /visual/baselines/${{ matrix.browser == 'chromium' && '[0-9]*' || matrix.browser }}/
+      - *browser-node
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
       - name: Compare screenshots and check responsive layouts in ${{ matrix.browser }}
         shell: bash scripts/browser-step.sh {0}
         env:
+          HOME: /root
           STABILITY_REPORT: ${{ github.event_name == 'pull_request' && '1' || '0' }}
           BROWSER_NAME: ${{ matrix.browser }}
           TIMEOUT_MINUTES: *visual-timeout
-        run: make visual VISUAL_ARGS="--project='${{ matrix.browser }}-*'"
+        run: npm run test:visual -- --project='${{ matrix.browser }}-*'
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         with:

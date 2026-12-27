@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { ActivityEntry, BacklogItemDetail } from '@gameweld/domain';
-import { fits, openPage, projects, snapshot, test } from './helpers.ts';
+import { demoPath, fits, openPage, snapshot, test } from './helpers.ts';
 
 // Keep surrounding content for floating panels so a misplaced menu is visible in the diff.
 async function popup(trigger: Locator, selector: string, name: string) {
@@ -48,7 +48,7 @@ async function resource(
 }
 
 async function backlog(page: Page) {
-  await openPage(page, (await projects(page)) + '/backlog');
+  await openPage(page, demoPath() + '/backlog');
   await expect(page.getByTestId('item-card')).toHaveCount(4);
   return page.getByTestId('lane-must');
 }
@@ -80,7 +80,7 @@ test('Backlog filters, display options and adding to scope', async ({ page }) =>
 });
 
 async function breakdown(page: Page, title = 'Ranged enemy') {
-  await openPage(page, (await projects(page)) + '/breakdown');
+  await openPage(page, demoPath() + '/breakdown');
   await page.getByTestId('item-nav').getByRole('link').filter({ hasText: title }).click();
   const item = page.locator('.item-page');
   await expect(item.locator('h1')).toContainText(title);
@@ -174,7 +174,7 @@ test('Task category outside the current Workboard', async ({ page }) => {
 });
 
 async function board(page: Page) {
-  await openPage(page, (await projects(page)) + '/board');
+  await openPage(page, demoPath() + '/board');
   const target = page.getByRole('link', { name: 'Targeting' });
   await expect(target).toBeVisible();
   await expect(page.getByTestId('requests')).toHaveCount(1);
