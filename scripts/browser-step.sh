@@ -4,4 +4,10 @@ set -e
 node scripts/browser-timings.mjs --watch &
 timer=$!
 trap 'kill "$timer" 2>/dev/null || true' EXIT
-source "$1"
+if [[ ${GITHUB_JOB:-} == visual && ${BROWSER_NAME:-} == firefox ]]; then
+  # Include the browser processes in CPU time, without changing the test command.
+  TIMEFORMAT='Firefox visual timing (seconds) elapsed=%3R user=%3U system=%3S'
+  time source "$1"
+else
+  source "$1"
+fi

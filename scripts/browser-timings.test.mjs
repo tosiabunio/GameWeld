@@ -596,17 +596,17 @@ test('the live timer warns during a slow test and preserves the test exit status
   const dir = mkdtempSync(join(tmpdir(), 'gameweld-timer-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const step = join(dir, 'step.sh');
-  function run(script, start) {
+  function run(script, start, job = 'smoke', browser = 'webkit') {
     writeFileSync(step, script);
     return spawnSync('bash', ['scripts/browser-step.sh', step], {
       encoding: 'utf8',
       timeout: 5000,
       env: {
         ...process.env,
-        GITHUB_JOB: 'smoke',
-        BROWSER_NAME: 'webkit',
+        GITHUB_JOB: job,
+        BROWSER_NAME: browser,
         BROWSER_STEPS_START: String(start),
-        TIMEOUT_MINUTES: String(limits.smoke),
+        TIMEOUT_MINUTES: String(limits[job]),
       },
     });
   }
@@ -614,6 +614,15 @@ test('the live timer warns during a slow test and preserves the test exit status
   const fast = run('echo done', Date.now() / 1000);
   assert.equal(fast.status, 0);
   assert.equal(fast.stdout, 'done\n');
+  assert.doesNotMatch(fast.stderr, /Firefox visual timing/);
+
+  const visual = run('echo done', Date.now() / 1000, 'visual', 'firefox');
+  assert.equal(visual.status, 0);
+  assert.equal(visual.stdout, 'done\n');
+  assert.match(visual.stderr, /Firefox visual timing .*elapsed=.*user=.*system=/);
+  const failed = run("bash -c 'exit 17'\necho unreachable", Date.now() / 1000, 'visual', 'firefox');
+  assert.equal(failed.status, 17);
+  assert.doesNotMatch(failed.stdout, /unreachable/);
 
   // Simulate setup consuming the warning budget. Wait for the timer without sleeping.
   const slow = run("wait\necho finished\nbash -c 'exit 17'\necho unreachable", 1);
