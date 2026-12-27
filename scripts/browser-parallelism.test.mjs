@@ -66,13 +66,16 @@ test('visual CI keeps all variants and bounds browser workers by available CPUs'
     assert.equal(config.workers, browser === 'chromium' ? 2 : Math.min(4, availableParallelism()));
     const projects = config.projects.filter((p) => p.name.startsWith(browser + '-'));
     assert.equal(new Set(projects.map((p) => p.name)).size, 16);
-    if (browser !== 'firefox') assert.ok(projects.every((p) => p.workers === undefined));
+    if (browser !== 'firefox') {
+      assert.ok(projects.every((p) => p.workers === undefined && p.use.trace === undefined));
+      assert.equal(config.use.trace, 'retain-on-failure');
+    }
     assert.equal(config.updateSnapshots, 'none');
     assert.equal(config.expect.toHaveScreenshot.maxDiffPixels, 0);
   }
 });
 
-test('Firefox CI changes scheduling only, keeping local visual projects and comparisons intact', async (t) => {
+test('Firefox CI omits only the trace filmstrip and keeps visual comparisons and failure evidence', async (t) => {
   t.mock.property(process, 'env', { ...process.env, BROWSER_NAME: 'firefox' });
   delete process.env.CI;
   const { default: local } = await import('../visual/playwright.config.ts?local');
@@ -80,9 +83,20 @@ test('Firefox CI changes scheduling only, keeping local visual projects and comp
   const { default: ci } = await import('../visual/playwright.config.ts?ci');
   assert.equal(local.workers, 2);
   assert.ok(local.projects.every((p) => p.workers === undefined));
+  assert.equal(local.use.trace, 'retain-on-failure');
+  assert.equal(ci.use.screenshot, 'only-on-failure');
+  const trace = {
+    mode: 'retain-on-failure',
+    screenshots: false,
+    snapshots: true,
+    sources: true,
+    attachments: true,
+  };
   assert.deepEqual(
     ci.projects,
-    local.projects.map((p) => (p.use.browserName === 'firefox' ? { ...p, workers: 1 } : p)),
+    local.projects.map((p) =>
+      p.use.browserName === 'firefox' ? { ...p, workers: 1, use: { ...p.use, trace } } : p,
+    ),
   );
   assert.deepEqual(ci.expect, local.expect);
   assert.deepEqual(ci.use, local.use);
