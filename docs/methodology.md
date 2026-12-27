@@ -10,6 +10,8 @@ The method is meant for small projects: independent games made by teams of a few
 
 It borrows from agile methods, mainly Scrum's prioritised backlog and Kanban's flow of work across a board. It leaves out most of their ceremony. It does not require sprints, fixed-length iterations, estimates, stand-ups, or retrospectives. A team may use any of these, but none of them is part of the method.
 
+GameWeld deliberately keeps the rules to a minimum so teams can organise their own work. Section 12 offers guidelines drawn from game production. Teams can adopt, adapt, or skip any of them to suit their needs and experience.
+
 ## 2. The core idea: a game that always works
 
 **A game grows from a working core by adding layers, and it stays playable after every layer.**
@@ -26,6 +28,8 @@ This has consequences:
 
 Some layers do not change the game itself. A layer that builds a level editor, an import pipeline, or a debug tool leaves the game as it was. The game must still work afterwards, and the new tool must work too.
 
+Some layers are about learning. The team might build a prototype, try out an idea, or explore the limits of its technology. The result of such a layer is an answer to a question the team asked. The game itself may stay as it was.
+
 The method does not say how "working" is checked. One team plays a build after every layer, another runs automated tests, and a third has the Game Director try it on Fridays. What matters is that the team treats a broken game as something to fix now, not later.
 
 ## 3. Layers
@@ -38,7 +42,7 @@ Other methods split this idea into epics, features, user stories, and so on, eac
 - **Format.** A layer's description is free text. It may be one line, a short design note, or a link to a longer document. Suggested headings (what the result should be, how it will be checked) are available, but they are optional.
 - **Naming.** A team may call its layers features, stories, or anything else.
 
-A layer's size shows in how many tasks it has. The method uses no estimates or story points. A layer with twenty tasks is a bigger piece of work than one with three, and for a small team that is usually enough. GameWeld's task counts show how much of a layer's work is finished. They do not claim to show how much effort is left, or how far the whole game has come.
+The method does not require estimates or story points. The number of tasks gives the team some idea of the scope of the work it knows about, especially when comparing similar layers. Individual tasks can take very different amounts of effort. GameWeld's task counts show what share of the known tasks the team has finished. They do not show how much effort is left or how far the whole game has come.
 
 ## 4. The Backlog and its priorities
 
@@ -171,7 +175,7 @@ Finishing a layer takes two steps, and they are separate on purpose.
 1. **The tasks are done.** When every task of a layer is in Done, the layer becomes **Ready for Review** on its own. This means the work is finished. It does not yet mean the layer is accepted.
 2. **The Game Director accepts the layer.** The Game Director checks the result in whatever way suits the layer (playing a build, watching a video, reading the tool's output) and accepts it as **Done**. An accepted layer leaves the Workboard, and its place in the scope is freed for the next layer.
 
-The method does not prescribe how a layer is checked. It asks only one question: is the game now better in the way this layer promised, and does it still work?
+The method does not prescribe how a layer is checked. Did the layer deliver the intended result, and does the game still work? For an experiment, the Game Director can judge whether the team found an answer to its question.
 
 ### When a layer fails review
 
@@ -196,14 +200,93 @@ The method expects plans to change, and gives each kind of change an ordinary pl
 
 These are deliberate choices, not missing features:
 
-- **No estimates or story points.** A layer's complexity is shown by the number of its tasks. Estimates may be added later as an option, but the method does not depend on them.
+- **No mandatory estimates or story points.** Teams can estimate effort if they find it useful.
 - **No fixed phases or milestones.** The game's stage is read from the game itself (Section 2).
 - **No mandatory rituals** or iteration lengths.
 - **No required format for layers**, and no required acceptance criteria.
 - **No bug database.**
 - **No meaning attached to the team's own columns.** Only Done carries a meaning.
 
-## 12. When the method fits, and when it doesn't
+## 12. Guidelines for teams
+
+GameWeld leaves many decisions about how to run production to the team. These guidelines can help teams make those decisions and avoid some common problems in game development.
+
+All the guidelines are optional. Teams can choose the ones they find useful, adapt them to their needs, and revise them as they gain experience.
+
+### Describe the intended result of a layer
+
+Before starting a layer, it helps to check that everyone involved understands what they want to achieve and how they will judge the result.
+
+One sentence is often enough. "Ranged enemy" tells the team what to build. "A ranged enemy that makes the player use cover" also tells them what effect the enemy should have on play.
+
+Knowing the intended result helps the team make decisions on its own as it works and helps the Game Director judge the outcome.
+
+### Build in small layers
+
+Layers in the Backlog can be any size. When the team is about to start a large layer, it is worth considering whether to split it into smaller ones, each with a result the team can judge on its own.
+
+For example, the team could first make a whole chapter playable with temporary assets. Later layers could add enemies and puzzles, then bring the art and balance up to the quality the team wants.
+
+The sooner the team can play what it has built, the sooner it can check its assumptions and the less it costs to make changes.
+
+### Distinguish newly discovered work from changes in scope
+
+Teams often discover tasks they did not foresee when they started a layer. This is a natural part of making a game.
+
+It helps to distinguish two situations.
+
+- The team discovers more work needed to achieve the intended result of the layer.
+- The team has an idea for extending or improving that result.
+
+In the first case, adding a task to the layer makes sense. In the second, it may be worth making a new layer so the Game Director can weigh the idea against the others in the Backlog.
+
+A ranged enemy may need an extra animation to signal an attack so the player has time to react. The idea of letting that enemy throw grenades as well can wait its turn in the Backlog.
+
+Making this distinction helps keep the scope of the game under control.
+
+### Experiment when you don't know the answer
+
+Some design decisions can be made before the team builds the final feature. It can be worth devoting a layer to trying out an idea.
+
+For example, the team could build a simple prototype of a new combat mechanic to see whether it gives the player interesting choices. It could also try several ways of generating levels or find out how much it costs to produce art in a particular style.
+
+Before starting an experiment, it helps to agree on the question the team wants to answer and how much time it is willing to spend on it.
+
+The result of the layer is what the team learns and the decision it makes based on that knowledge. An experiment that leads the team to drop an idea can still be a successful layer that the Game Director accepts. The team can use what it built in the game or discard it.
+
+### Investigate the biggest unknowns early
+
+When ordering layers, it helps to consider both how much each layer matters to the game and the risks involved in building it.
+
+If the game depends on the engine handling a hundred enemies at once, it is worth testing that assumption before the team designs dozens of levels around it.
+
+Likewise, if the game calls for many animated characters, producing one to final quality early on can show the team how much work each character takes.
+
+Finding a problem early gives the team more room to change the design, the technology, or the planned scope of the game.
+
+### Compare the remaining scope with the time and resources available
+
+Even a small team usually has limited time and money. Individual team members may also differ in how much time they can give the project.
+
+It helps to look at the remaining layers from time to time, especially those in Must Have, and ask whether the team can finish them with the resources it has.
+
+Experience with similar layers can help. If the first three levels took the team two months to build, that gives it some idea of how many more it can make in the time left.
+
+It is also worth watching whether the amount of work left is shrinking as production goes on, or whether the team is adding new ideas faster than it finishes existing layers.
+
+The sooner the team sees that it has planned more than it can finish, the more choice it has about what to cut.
+
+### Decide when the game is ready to ship
+
+There is almost always something the team could improve. It could add another level, refine an animation, expand the combat system, or spend more time on balance.
+
+It helps to agree on how the team will know the game is ready to ship. A carefully chosen Must Have list is a good starting point, along with expectations for quality, stability, performance, and any other release requirements.
+
+As release approaches, the Game Director can be more selective about starting new layers and focus the team's work on polishing what is already in the game.
+
+Many good ideas can wait for an update, an expansion, or the next game.
+
+## 13. When the method fits, and when it doesn't
 
 The method works best when:
 
@@ -213,7 +296,7 @@ The method works best when:
 
 It fits less well when a large team needs many teams, formal plans, and resource scheduling, or when a contract requires detailed estimates up front. Such projects can still use GameWeld for day-to-day work, but they will need the missing parts from somewhere else.
 
-## 13. An example
+## 14. An example
 
 1. The Game Director adds **Ranged enemy** near the top of Must Have. The description is two lines: "An enemy that keeps its distance and shoots. Should make the player use cover."
 2. In the Breakdown, the team adds a Code task for targeting and for keeping distance, an Assets task for the model and the attack animation, and a Content task for placing and tuning the enemy in the first two levels.

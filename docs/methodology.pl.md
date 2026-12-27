@@ -10,6 +10,8 @@ Metoda powstała z myślą o małych projektach: niezależnych grach tworzonych 
 
 Czerpie z metod zwinnych, przede wszystkim z priorytetyzowanego backlogu znanego ze Scruma i z przepływu pracy przez tablicę znanego z Kanbana. Pomija większość ich rytuałów. Nie wymaga sprintów, iteracji o stałej długości, estymacji, codziennych spotkań ani retrospektyw. Zespół może z nich korzystać, ale żadne z nich nie jest częścią metody.
 
+GameWeld celowo ogranicza liczbę narzuconych zasad, pozostawiając zespołowi swobodę organizacji pracy. Rozdział 12 zawiera zalecenia wynikające z praktyki produkcji gier. Zespół może przyjąć dowolne z nich, zmienić je albo pominąć, zgodnie ze swoimi potrzebami i doświadczeniem.
+
 ## 2. Główna idea: gra, która działa przez cały czas
 
 **Gra rośnie z działającego rdzenia przez dodawanie warstw i po każdej warstwie nadaje się do grania.**
@@ -26,6 +28,8 @@ Wynikają z tego pewne konsekwencje:
 
 Niektóre warstwy nie zmieniają samej gry. Warstwa, która buduje edytor poziomów, proces importu albo narzędzie do debugowania, zostawia grę taką, jaka była. Gra musi potem nadal działać, a nowe narzędzie musi działać również.
 
+Niektóre warstwy służą zdobyciu wiedzy. Zespół może zbudować prototyp, sprawdzić pomysł albo zbadać ograniczenia technologii. Rezultatem takiej warstwy jest odpowiedź na pytanie, które postawił sobie zespół. Sama gra może pozostać bez zmian.
+
 Metoda nie określa, jak sprawdzać, czy gra działa. Jeden zespół gra w build po każdej warstwie, drugi uruchamia testy automatyczne, a w trzecim Dyrektor gry sprawdza grę w piątki. Ważne jest, żeby zespół traktował zepsutą grę jako coś do naprawienia teraz, a nie później.
 
 ## 3. Warstwy
@@ -38,7 +42,7 @@ Inne metody dzielą tę ideę na epiki, funkcjonalności, historyjki użytkownik
 - **Formatu.** Opis warstwy to dowolny tekst. Może to być jedna linijka, krótka notatka projektowa albo link do dłuższego dokumentu. Dostępne są podpowiedzi nagłówków (jaki ma być wynik, jak zostanie sprawdzony), ale nie są obowiązkowe.
 - **Nazewnictwa.** Zespół może nazywać swoje warstwy funkcjonalnościami, historyjkami albo jakkolwiek inaczej.
 
-Rozmiar warstwy widać po liczbie jej zadań. Metoda nie używa estymacji ani story pointów. Warstwa z dwudziestoma zadaniami to większa praca niż warstwa z trzema, i dla małego zespołu to zwykle wystarcza. Liczniki zadań w GameWeld pokazują, jaka część pracy nad warstwą jest ukończona. Nie pokazują, ile wysiłku zostało, ani jak daleko zaszła cała gra.
+Metoda nie wymaga estymacji ani story pointów. Liczba zadań daje zespołowi pewne wyobrażenie o zakresie znanej pracy, szczególnie gdy porównuje podobne warstwy. Poszczególne zadania mogą jednak wymagać bardzo różnego nakładu pracy. Liczniki w GameWeld pokazują, jaką część znanych zadań zespół ukończył. Nie pokazują, ile wysiłku zostało ani jak daleko zaszła cała gra.
 
 ## 4. Backlog i jego priorytety
 
@@ -171,7 +175,7 @@ Ukończenie warstwy odbywa się w dwóch krokach, które celowo są rozdzielone.
 1. **Zadania są wykonane.** Gdy każde zadanie warstwy jest w Gotowe, warstwa sama przechodzi do **Do przeglądu**. Oznacza to, że praca jest skończona. Nie oznacza jeszcze, że warstwa jest zaakceptowana.
 2. **Dyrektor gry akceptuje warstwę.** Dyrektor gry sprawdza wynik w sposób, który pasuje do warstwy (grając w build, oglądając nagranie, przeglądając to, co tworzy narzędzie), i akceptuje ją jako **Gotowe**. Zaakceptowana warstwa opuszcza Tablicę, a jej miejsce w zakresie zwalnia się dla następnej warstwy.
 
-Metoda nie określa, jak sprawdzać warstwę. Zadaje tylko jedno pytanie: czy gra jest teraz lepsza w sposób, który ta warstwa obiecywała, i czy nadal działa?
+Metoda nie określa, jak sprawdzać warstwę. Czy warstwa przyniosła oczekiwany rezultat i czy gra nadal działa? W przypadku eksperymentu Dyrektor gry może ocenić, czy zespół uzyskał odpowiedź na swoje pytanie.
 
 ### Gdy warstwa nie przejdzie przeglądu
 
@@ -196,14 +200,93 @@ Metoda zakłada, że plany się zmieniają, i każdemu rodzajowi zmiany daje zwy
 
 To przemyślane wybory, a nie brakujące funkcje:
 
-- **Bez estymacji i story pointów.** O złożoności warstwy świadczy liczba jej zadań. Estymacje mogą zostać kiedyś dodane jako opcja, ale metoda od nich nie zależy.
+- **Bez obowiązkowych estymacji i story pointów.** Zespół może szacować nakład pracy, jeśli uzna to za przydatne.
 - **Bez ustalonych faz i kamieni milowych.** Etap gry odczytuje się z samej gry (rozdział 2).
 - **Bez obowiązkowych rytuałów** i długości iteracji.
 - **Bez wymaganego formatu warstw** i bez wymaganych kryteriów akceptacji.
 - **Bez bazy bugów.**
 - **Bez znaczeń przypisanych własnym kolumnom zespołu.** Znaczenie ma tylko Gotowe.
 
-## 12. Kiedy metoda pasuje, a kiedy nie
+## 12. Zalecenia dla zespołów
+
+GameWeld pozostawia zespołowi wiele decyzji dotyczących sposobu prowadzenia produkcji. Poniższe zalecenia mogą pomóc w podejmowaniu tych decyzji i unikaniu typowych problemów przy tworzeniu gier.
+
+Żadne z nich nie jest warunkiem korzystania z GameWeld. Zespół może wybrać te, które uważa za przydatne, dostosować je do swoich potrzeb i zmieniać je w miarę zdobywania doświadczenia.
+
+### Określaj oczekiwany rezultat warstwy
+
+Przed rozpoczęciem pracy nad warstwą warto upewnić się, że wszyscy zaangażowani rozumieją, jaki rezultat chcą osiągnąć i jak będą mogli go ocenić.
+
+Często wystarczy jedno zdanie. „Przeciwnik strzelający” mówi, co zespół ma stworzyć. „Przeciwnik strzelający, który zmusza gracza do korzystania z osłon” mówi również, jaki efekt ma to przynieść w grze.
+
+Znajomość oczekiwanego rezultatu pomaga zespołowi samodzielnie podejmować decyzje podczas pracy, a Dyrektorowi gry ocenić jej wynik.
+
+### Buduj małymi warstwami
+
+Warstwy w Backlogu mogą mieć dowolny rozmiar. Kiedy zbliża się czas rozpoczęcia pracy nad dużą warstwą, warto rozważyć podzielenie jej na mniejsze, z których każda przyniesie rezultat możliwy do oceny.
+
+Na przykład zespół może najpierw przygotować grywalną wersję całego rozdziału z tymczasowymi assetami. W kolejnych warstwach może dodać przeciwników i zagadki, a następnie dopracować oprawę i balans.
+
+Im szybciej można zagrać w powstającą wersję gry, tym wcześniej można sprawdzić założenia i tym mniej kosztowne są ewentualne zmiany.
+
+### Odróżniaj odkrywanie pracy od rozszerzania zakresu
+
+W trakcie realizacji warstwy zespół często odkrywa zadania, których wcześniej nie przewidział. To naturalna część produkcji gry.
+
+Warto przy tym rozróżniać dwie sytuacje.
+
+- Zespół odkrywa dodatkową pracę potrzebną do osiągnięcia oczekiwanego rezultatu warstwy.
+- Zespół wpada na pomysł rozszerzenia lub ulepszenia tego rezultatu.
+
+W pierwszym przypadku naturalnym rozwiązaniem jest dodanie zadania do warstwy. W drugim warto rozważyć utworzenie nowej warstwy, której Dyrektor gry nada priorytet w stosunku do pozostałych pomysłów.
+
+Przeciwnik strzelający może potrzebować dodatkowej animacji sygnalizującej atak, żeby gracz miał szansę na niego zareagować. Pomysł, żeby ten sam przeciwnik potrafił również rzucać granatami, może poczekać na swoją kolej w Backlogu.
+
+Takie rozróżnienie pomaga ograniczyć niekontrolowany wzrost zakresu gry.
+
+### Eksperymentuj, kiedy nie znasz odpowiedzi
+
+Nie każda decyzja projektowa wymaga od razu zbudowania docelowego rozwiązania. Czasem warto poświęcić warstwę na sprawdzenie pomysłu.
+
+Zespół może na przykład przygotować prosty prototyp nowej mechaniki walki, żeby przekonać się, czy daje graczowi interesujące możliwości. Może też sprawdzić kilka sposobów generowania poziomów albo zbadać koszt przygotowania grafiki w wybranym stylu.
+
+Przed rozpoczęciem eksperymentu warto określić, na jakie pytanie zespół szuka odpowiedzi i ile czasu jest gotów na to poświęcić.
+
+Rezultatem takiej warstwy jest zdobyta wiedza i wynikająca z niej decyzja. Eksperyment, po którym zespół świadomie porzuca pomysł, również może być udaną i zaakceptowaną warstwą. Materiały powstałe podczas eksperymentu zespół może wykorzystać w grze albo odrzucić.
+
+### Sprawdzaj największe niewiadome odpowiednio wcześnie
+
+Przy ustalaniu kolejności warstw warto brać pod uwagę zarówno ich znaczenie dla gry, jak i ryzyko związane z ich realizacją.
+
+Jeżeli powodzenie gry zależy od tego, czy silnik poradzi sobie z setką przeciwników jednocześnie, dobrze jest sprawdzić to, zanim zespół zaprojektuje kilkadziesiąt poziomów opartych na takim założeniu.
+
+Podobnie, jeśli gra ma zawierać wiele animowanych postaci, warto odpowiednio wcześnie stworzyć jedną z nich w docelowej jakości i przekonać się, ile pracy wymaga jej przygotowanie.
+
+Wczesne rozpoznanie problemu daje zespołowi więcej możliwości zmiany projektu gry, technologii albo planowanego zakresu.
+
+### Porównuj pozostały zakres z dostępnym czasem i zasobami
+
+Nawet niewielki zespół zwykle dysponuje ograniczonym czasem i budżetem. Poszczególne osoby mogą też mieć różną dostępność.
+
+Warto od czasu do czasu przyjrzeć się pozostałym warstwom, szczególnie tym w Must Have, i zastanowić się, czy zespół będzie w stanie je ukończyć w ramach dostępnych zasobów.
+
+Pomocne może być doświadczenie zdobyte przy realizacji podobnych warstw. Jeżeli przygotowanie pierwszych trzech poziomów zajęło zespołowi dwa miesiące, daje to pewne wyobrażenie o tym, ile kolejnych poziomów może jeszcze powstać.
+
+Warto też obserwować, czy zakres pozostałej pracy maleje w miarę postępu produkcji, czy nowe pomysły pojawiają się szybciej, niż zespół kończy dotychczasowe warstwy.
+
+Im wcześniej zespół zauważy, że planowany zakres przekracza jego możliwości, tym większą ma swobodę wyboru tego, z czego zrezygnować.
+
+### Ustal, kiedy gra będzie gotowa do wydania
+
+Grę prawie zawsze można jeszcze ulepszyć. Można dodać kolejny poziom, poprawić animację, rozbudować system walki albo poświęcić więcej czasu na balans.
+
+Warto ustalić, po czym zespół pozna, że gra jest gotowa do wydania. Pomaga w tym dobrze przemyślana lista Must Have, uzupełniona o oczekiwania dotyczące jakości, stabilności, wydajności i innych wymagań związanych z wydaniem gry.
+
+W miarę zbliżania się do tego momentu Dyrektor gry może coraz ostrożniej podejmować decyzje o rozpoczynaniu kolejnych warstw i skoncentrować pracę zespołu na dopracowaniu tego, co już istnieje.
+
+Wiele dobrych pomysłów może poczekać na aktualizację, dodatek albo następną grę.
+
+## 13. Kiedy metoda pasuje, a kiedy nie
 
 Metoda sprawdza się najlepiej, gdy:
 
@@ -213,7 +296,7 @@ Metoda sprawdza się najlepiej, gdy:
 
 Pasuje gorzej, gdy duży zespół potrzebuje wielu podzespołów, formalnych planów i harmonogramowania zasobów, albo gdy umowa wymaga szczegółowych estymacji z góry. Takie projekty mogą nadal używać GameWeld do codziennej pracy, ale brakujące elementy muszą wziąć skądinąd.
 
-## 13. Przykład
+## 14. Przykład
 
 1. Dyrektor gry dodaje warstwę **Przeciwnik strzelający** wysoko w Must Have. Opis ma dwie linijki: „Przeciwnik, który trzyma dystans i strzela. Powinien zmusić gracza do korzystania z osłon”.
 2. W Podziale zespół dodaje zadanie Kodu na celowanie i utrzymywanie dystansu, zadanie Assetów na model i animację ataku oraz zadanie Treści na rozmieszczenie i dostrojenie przeciwnika na pierwszych dwóch poziomach.
