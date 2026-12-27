@@ -222,6 +222,9 @@ would be lost. Locally, `DEMO_RESET_HOURS=1 make up` tries it.
 The sign-in page and the header show the version from the root `package.json` at build time.
 Each merge into `main` advances the patch number once. The first merge after `1.0.123` yields
 `1.0.124`, then `1.0.125`. Leave the version fields alone in feature branches.
+To start a new minor release line, add `"bumpMinor": true` to the root `package.json`.
+The version job removes that flag when publishing and keeps the patch counter running.
+For example, `1.0.167` advances to `1.1.168`, followed by `1.1.169` on the next merge.
 
 On a push to `main`, the `version` job walks the first parents since the last change to the
 root version. It counts merge commits and uses GitHub's merged PRs to recognise squash and

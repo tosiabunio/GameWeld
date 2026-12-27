@@ -200,7 +200,7 @@ test('terminology leaves inline code, HTML and links intact, even in tables with
 });
 
 // Each push goes to a private, local bare repository. Only GitHub's PR metadata is simulated.
-function fixture(t) {
+function fixture(t, version = '1.0.123') {
   const dir = mkdtempSync(join(tmpdir(), 'gameweld-version-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const cwd = join(dir, 'work');
@@ -215,16 +215,16 @@ function fixture(t) {
   const write = (file, value) =>
     writeFileSync(join(cwd, file), JSON.stringify(value, null, 2) + '\n');
   const read = (file) => JSON.parse(readFileSync(join(cwd, file), 'utf8'));
-  const version = '1.0.123';
-  write('package.json', { name: 'gameweld', version });
+  write('package.json', { name: 'gameweld', version, license: 'MIT' });
   write('package-lock.json', { version, packages: { '': { version }, web: { version: '0.0.0' } } });
   write('changelog.json', [{ version, ...pull('previous', 13) }]);
   git('add', '.');
   git('commit', '-qm', 'Initial version');
 
-  function merge(branch) {
+  function merge(branch, edit = () => {}) {
     git('switch', '-qc', branch);
-    git('commit', '-qm', 'Work on the branch', '--allow-empty');
+    edit();
+    git('commit', '-qam', 'Work on the branch', '--allow-empty');
     git('switch', '-q', '-');
     git('merge', '--no-ff', '-qm', 'Merge branch', branch);
   }
@@ -268,6 +268,43 @@ test('one patch per merge, starting at 1.0.124, even when the workflow is rerun'
   assert.equal(history[0].pr, null);
   assert.equal(history[0].title, 'Merge branch');
   assert.deepEqual(history[1], { version: '1.0.124', ...pr });
+});
+
+test('a minor bump preserves the patch sequence and is consumed once across retries', (t) => {
+  const { cwd, git, merge, push, check, read, write } = fixture(t, '1.0.167');
+  write('package.json', { ...read('package.json'), bumpMinor: true });
+  git('commit', '-qam', 'Request minor bump');
+  const direct = push();
+  assert.equal(versionMain(cwd, direct), direct);
+  check(direct, '1.0.167');
+  merge('first');
+  const first = push();
+  const pr = pull(first, 58);
+  const published = versionMain(cwd, first, [pr]);
+  check(published, '1.1.168');
+  assert.ok(!('bumpMinor' in read('package.json')));
+  assert.deepEqual(read('changelog.json')[0], { version: '1.1.168', ...pr });
+  git('switch', '-q', '--detach', first);
+  assert.equal(versionMain(cwd, first), published);
+  git('switch', '-q', 'main');
+  merge('second');
+  check(versionMain(cwd, push()), '1.1.169');
+  assert.deepEqual(
+    read('changelog.json').map((entry) => entry.version),
+    ['1.1.169', '1.1.168', '1.0.167'],
+  );
+});
+
+test('a pending merge before a minor bump stays on the previous release line', (t) => {
+  const { cwd, git, merge, push, check, read, write } = fixture(t, '1.0.166');
+  merge('older');
+  merge('newer', () => write('package.json', { ...read('package.json'), bumpMinor: true }));
+  merge('latest');
+  check(versionMain(cwd, push()), '1.1.169');
+  assert.deepEqual(
+    read('changelog.json').map((entry) => entry.version),
+    ['1.1.169', '1.1.168', '1.0.167', '1.0.166'],
+  );
 });
 
 test('direct pushes keep the version, a squash and a multi-commit rebase each count once', (t) => {
