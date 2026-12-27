@@ -86,26 +86,30 @@ test('Git keeps every source file and only the reference images for the selected
     }
   });
 
-  function verify(job, browser) {
+  function verify(job, target) {
     const inputs = checkout(job);
     assert.equal(inputs.ref, '${{ needs.version.outputs.sha || github.sha }}');
     assert.equal(inputs['persist-credentials'], false);
     assert.equal(inputs['sparse-checkout-cone-mode'], false);
     const patterns = inputs['sparse-checkout']
       .trim()
-      .replace(
-        "${{ matrix.browser == 'chromium' && '[0-9]*' || matrix.browser }}",
-        browser === 'chromium' ? '[0-9]*' : browser,
-      );
+      .replace('${{ matrix.target.baselines }}', target?.baselines);
     git('sparse-checkout', 'set', '--no-cone', '--', ...patterns.split('\n'));
     const files = git('ls-files', '-t')
       .split('\n')
       .filter((line) => line.startsWith('H '))
       .map((line) => line.slice(2));
-    const expected = images.filter((image) => image.browser === browser).map((image) => image.file);
-    assert.deepEqual(files.sort(), [...sources, ...expected].sort(), browser ?? job);
+    const expected = images
+      .filter(
+        (image) =>
+          image.browser === target?.browser &&
+          (!target.id.startsWith('webkit-') ||
+            image.file.includes('-' + target.id.split('-')[1] + '-')),
+      )
+      .map((image) => image.file);
+    assert.deepEqual(files.sort(), [...sources, ...expected].sort(), target?.id ?? job);
   }
 
   for (const job of ['checks', 'e2e', 'image']) verify(job);
-  for (const browser of jobs.visual.strategy.matrix.browser) verify('visual', browser);
+  for (const target of jobs.visual.strategy.matrix.target) verify('visual', target);
 });

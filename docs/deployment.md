@@ -289,7 +289,7 @@ The CI workflow in `.github/workflows/ci.yml` builds and tests each release befo
 
 CI uses sparse checkout to avoid transferring unrelated screenshot files. The `checks`,
 `e2e` and `image` jobs omit only `visual/baselines/`. Each `visual` job fetches the
-reference images for its own engine. Chromium uses the viewport directories directly
+reference images for its own engine and assigned languages. Chromium uses the viewport directories directly
 under `visual/baselines/`, while Firefox and WebKit have named subdirectories.
 When changing snapshot paths, update the checkout patterns alongside
 `visual/playwright.config.ts` and run `node --test scripts/checkout.test.mjs`.
@@ -305,7 +305,7 @@ The reports use artifacts from the browser jobs and need no local reference imag
    API and PostgreSQL database so changes to the demo project stay within that job.
 3. `visual` compares the interface with separate reference images for each browser. Both browser
    suites run in parallel on pull requests and on `main`. A failure in one browser leaves the others running.
-4. `deploy` runs on `main` after `checks`, `image` and all six browser jobs pass. It calls
+4. `deploy` runs on `main` after `checks`, `image` and all seven browser jobs pass. It calls
    `.github/workflows/deploy.yml` with the exact commit used for the image. Its concurrency
    group keeps the next deployment waiting until the smoke tests finish.
 5. `rollout` checks that the commit is still at the tip of `main`, tags the image as `latest`
@@ -320,10 +320,14 @@ Ubuntu packages. CI pins the image by digest and passes it to the deployment wor
 `smoke`. Visual CI runs directly in that container with its own PostgreSQL service.
 Each worker receives the Demo project path from global setup, so only scenarios that
 exercise the project list render it. Firefox and WebKit use up to four workers per job,
-bounded by the CPUs available to Node. Firefox CI runs different viewport, language
+bounded by the CPUs available to Node. All visual CI jobs run different viewport, language
 and theme combinations in parallel. One worker handles all spec files for a given
-combination to avoid repeated Firefox launches. Each test still gets a fresh browser
+combination to avoid repeated browser launches. Each test still gets a fresh browser
 context. Chromium and local `make visual` use two workers.
+WebKit visual tests run in two parallel jobs, `webkit-en` and `webkit-pl`, each
+with its own database, 8 variants, 232 tests and 480 reference images. The checks
+job compares the matrix with Playwright's full test list. Update the coverage
+counts in `scripts/playwright-image.test.mjs` when adding scenarios.
 Local runs use Compose with the same base image.
 The SSH rollout runs on its own runner.
 
@@ -348,13 +352,17 @@ and no sudo.
 
 ### Browser test durations
 
-Open the **Summary** tab of a CI run to see **Browser test durations**. Each row links to
-one browser job. The **Test step** column measures the command that runs the suite.
-**Full job** also counts container initialization, setup, build and cleanup. Use this
-column to compare with older visual jobs that included a Docker build in the test step.
-Time spent waiting for a runner is excluded.
+Open the **Summary** tab of a CI run to see **Browser test durations**. The **Test step**
+column measures the command that runs the suite. **Full job** also counts container
+initialization, setup, build and cleanup. For split WebKit visual runs each column
+spans the earliest start to the last finish of the corresponding intervals. This
+includes any delay between runners starting. The timeout applies to each job
+separately. The report sums the two scenario counts and compares complete pairs
+with earlier single-job WebKit runs. **Runner setup and execution** lists each
+runner's container startup, checkout, test and total durations separately.
 
-For Firefox jobs, search the test step log for `Firefox e2e timing` or `Firefox visual timing`.
+Search the E2E and visual job logs for the engine and suite, such as
+`Chromium visual timing`, `WebKit visual timing` or `Firefox e2e timing`.
 The shell reports elapsed seconds and user and system CPU seconds for the test command.
 CPU time can exceed elapsed time when several cores work in parallel. Compare the same
 scenario and worker counts across samples. A higher elapsed time with similar CPU time

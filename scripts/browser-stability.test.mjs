@@ -72,7 +72,7 @@ test('lost samples, missing tests and failed setup cannot be counted as three pa
   );
 });
 
-test('PR matrix, artifacts and CLI report cover all 18 jobs and preserve failure evidence', (t) => {
+test('PR matrix, artifacts and CLI report cover all 21 jobs and preserve failure evidence', (t) => {
   const { jobs } = parse(readFileSync('.github/workflows/ci.yml', 'utf8'));
   const root = mkdtempSync(join(tmpdir(), 'gameweld-stability-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -86,7 +86,8 @@ test('PR matrix, artifacts and CLI report cover all 18 jobs and preserve failure
   const put = (suite, browser, n, status) => {
     const dir = join(root, `stability-data-${suite}-${browser}-${n}`);
     mkdirSync(dir, { recursive: true });
-    const project = suite === 'visual' ? browser + '-320x640-en-light' : browser;
+    const [engine, locale = 'en'] = browser.split('-');
+    const project = suite === 'visual' ? engine + '-320x640-' + locale + '-light' : browser;
     writeFileSync(join(dir, 'results.json'), JSON.stringify(report(sample(status, project))));
   };
   for (const suite of ['visual', 'e2e']) {
@@ -100,13 +101,32 @@ test('PR matrix, artifacts and CLI report cover all 18 jobs and preserve failure
           step.if.includes('!cancelled()'),
       ),
     );
-    for (const browser of strategy.matrix.browser)
+    for (const browser of strategy.matrix.browser ?? strategy.matrix.target.map((t) => t.id))
       for (const n of [1, 2, 3]) put(suite, browser, n, 'passed');
   }
   assert.equal(run().status, 0);
   const records = () => JSON.parse(readFileSync(output, 'utf8'));
   assert.equal(records().length, 6);
-  assert.ok(records().every((row) => row.counts.stable === 1));
+  const webkit = () => records().find((row) => row.suite === 'visual' && row.browser === 'webkit');
+  assert.ok(
+    records().every(
+      (row) => row.counts.stable === (row.suite === 'visual' && row.browser === 'webkit' ? 2 : 1),
+    ),
+  );
+  const pl = join(root, 'stability-data-visual-webkit-pl-2', 'results.json');
+  rmSync(pl);
+  assert.equal(run().status, 1);
+  assert.equal(webkit().counts.incomplete, 1);
+  assert.equal(webkit().counts.stable, 1);
+  const en = sample('passed', 'webkit-320x640-en-light');
+  writeFileSync(pl, JSON.stringify(report(en)));
+  assert.equal(run().status, 1);
+  assert.match(webkit().issues.join(), /webkit-pl.*language/);
+  const item = sample('passed', 'webkit-320x640-pl-light');
+  writeFileSync(pl, JSON.stringify(report(item, item)));
+  assert.equal(run().status, 1);
+  assert.match(webkit().issues.join(), /webkit-pl.*inconsistent/);
+  put('visual', 'webkit-pl', 2, 'passed');
   put('visual', 'firefox', 2, 'failed');
   const mixed = run();
   assert.equal(mixed.status, 1);

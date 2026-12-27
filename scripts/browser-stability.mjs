@@ -4,9 +4,13 @@ import { join } from 'node:path';
 const samples = [1, 2, 3];
 const browsers = ['chromium', 'firefox', 'webkit'];
 const suites = ['e2e', 'visual'];
+const targets = (suite, browser) =>
+  suite === 'visual' && browser === 'webkit' ? ['webkit-en', 'webkit-pl'] : [browser];
 const artifactName = (suite, browser, n) => `stability-data-${suite}-${browser}-${n}`;
 export const artifacts = suites.flatMap((suite) =>
-  browsers.flatMap((browser) => samples.map((n) => artifactName(suite, browser, n))),
+  browsers.flatMap((browser) =>
+    targets(suite, browser).flatMap((target) => samples.map((n) => artifactName(suite, target, n))),
+  ),
 );
 
 function classify(runs, expected) {
@@ -123,13 +127,32 @@ function loadSample(root, suite, browser, n) {
   }
 }
 
+// Compare repetitions within each language first. This preserves setup failures
+// and missing samples even when the other language has a complete report.
+function collectBrowser(root, suite, browser) {
+  const parts = targets(suite, browser).map((target) => {
+    const reports = samples.map((n) => loadSample(root, suite, target, n));
+    const group = compare(suite, browser, reports);
+    if (target !== browser) {
+      const locale = target.split('-')[1];
+      if (group.tests.some((t) => t.project.split('-')[2] !== locale)) {
+        group.issues.push('Unexpected language in visual report');
+      }
+      group.issues = group.issues.map((issue) => target + ' ' + issue);
+    }
+    return group;
+  });
+  const [total, ...others] = parts;
+  for (const part of others) {
+    total.tests.push(...part.tests);
+    total.issues.push(...part.issues);
+    for (const key of Object.keys(total.counts)) total.counts[key] += part.counts[key];
+  }
+  return total;
+}
+
 export function collect(root) {
-  return suites.flatMap((suite) =>
-    browsers.map((browser) => {
-      const reports = samples.map((n) => loadSample(root, suite, browser, n));
-      return compare(suite, browser, reports);
-    }),
-  );
+  return suites.flatMap((suite) => browsers.map((browser) => collectBrowser(root, suite, browser)));
 }
 
 if (import.meta.main) {
