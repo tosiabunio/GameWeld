@@ -99,7 +99,7 @@ function label(code: string) {
     ...CATEGORY_LABELS,
     ...STATE_LABELS,
     created: 'Created',
-    archived: 'Archived',
+    archived: 'In archive',
     moved: 'Moved',
   };
   return t(labels[code] ?? code);
@@ -112,71 +112,67 @@ export function useDetails(
   initial?: ProductionDetails,
 ) {
   const { project } = useProject();
-  const [extra, setExtra] = useState<{ key: string; data: ProductionDetails } | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, retry] = useState(0);
   const query = new URLSearchParams({
     metric,
     weeks: String(report.weeksRequested),
     tz: report.tz,
     ...filters,
   }).toString();
-  const key = project.id + report.asOf + query;
-  const page = extra?.key === key ? extra.data : initial;
-  const [loaded, setLoaded] = useState('');
+  const key = project.id + report.from + query;
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    asOf: string;
+    data: ProductionDetails;
+  } | null>(null);
+  const [request, setRequest] = useState<{ key: string; depth: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  const depth = request?.key === key ? request.depth : 1;
+  const previous = loaded?.key === key ? loaded : null;
+  const page = previous?.data ?? initial;
+  const current = previous?.asOf === report.asOf ? previous.data : initial;
+  const busy = !current || (current.nextCursor !== null && current.rows.length < depth);
   useEffect(() => {
-    setCursor(null);
     setFailed(false);
-  }, [key]);
-  useEffect(() => {
-    if (initial && !cursor) return;
+    if (!busy) {
+      // A replacement snapshot can fit on just the first page.
+      if (initial && previous && previous.asOf !== report.asOf) setLoaded(null);
+      return;
+    }
     const controller = new AbortController();
     const params = new URLSearchParams(query);
-    if (cursor) params.set('cursor', cursor);
-    const timer = setTimeout(() => {
-      api
-        .productionDetails(project.id, params, controller.signal)
-        .then((result) => {
+    async function load() {
+      // Keep old rows mounted during a refresh. Replay the visible pages from
+      // the new snapshot, but append or retry from the last successful cursor.
+      let data = current;
+      try {
+        do {
+          if (data?.nextCursor) params.set('cursor', data.nextCursor);
+          const next = await api.productionDetails(project.id, params, controller.signal);
           if (controller.signal.aborted) return;
-          setExtra((prev) => ({
-            key,
-            data: {
-              ...result,
-              rows: [
-                ...(cursor ? (prev?.key === key ? prev.data.rows : (initial?.rows ?? [])) : []),
-                ...result.rows,
-              ],
-            },
-          }));
-          setLoaded(key + (cursor ?? ''));
-          setFailed(false);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setFailed(true);
-        });
-    }, 120);
+          data = data ? { ...next, rows: [...data.rows, ...next.rows] } : next;
+        } while (data.nextCursor && data.rows.length < depth);
+        setLoaded({ key, asOf: report.asOf, data });
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
+    }
+    const timer = setTimeout(() => void load(), 120);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [key, query, cursor, attempt, project.id, initial]);
-  const busy = (!initial || cursor !== null) && loaded !== key + (cursor ?? '');
+  }, [key, query, report.asOf, project.id, current, previous, initial, depth, busy, attempt]);
   const more = failed ? (
-    <LoadError
-      message={t('Could not load data')}
-      retry={() => {
-        setFailed(false);
-        setCursor(null);
-        retry((n) => n + 1);
-      }}
-    />
+    <LoadError message={t('Could not load data')} retry={() => retry((n) => n + 1)} />
   ) : busy ? (
     <p className="muted small" role="status">
       {t('Loading…')}
     </p>
   ) : page?.nextCursor ? (
-    <button onClick={() => setCursor(page.nextCursor)}>{t('Show more')}</button>
+    <button onClick={() => setRequest({ key, depth: page.rows.length + 1 })}>
+      {t('Show more')}
+    </button>
   ) : null;
   return { page, more };
 }
@@ -246,7 +242,7 @@ export function Details({
                   <td>
                     {r.archived || !r.itemId ? (
                       <>
-                        {r.title ?? '—'} {r.archived && t('Archived')}
+                        {r.title ?? '—'} {r.archived && t('In archive')}
                       </>
                     ) : (
                       <Link to={'../breakdown/' + r.itemId}>{r.title}</Link>

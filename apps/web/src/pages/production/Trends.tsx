@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect } from 'react';
+import { Fragment, useState, useRef, useLayoutEffect } from 'react';
 import {
   CATEGORY_LABELS,
   STATE_LABELS,
@@ -349,6 +349,13 @@ export function Summary({ report }: { report: Trends }) {
           )}
         />
       </div>
+      {!!p.withoutScope && (
+        <p className="production-exclusion small">
+          {t('Acceptances without active Workboard scope: {n}. Excluded from time to acceptance.', {
+            n: number(p.withoutScope),
+          })}
+        </p>
+      )}
       {p.first === 0 && p.repeat === 0 && <p>{t('No acceptances in this period')}</p>}
     </>
   );
@@ -381,6 +388,7 @@ export function Active({ report }: { report: ActiveReport }) {
       '—'
     );
   const finalColumn = flow ? t('Waiting for review') : t('Added tasks');
+  const toggle = useRef<HTMLButtonElement>(null);
   const chosen = items.find((i) => i.itemId === selected);
   return (
     <Panel title={title}>
@@ -419,47 +427,59 @@ export function Active({ report }: { report: ActiveReport }) {
             </thead>
             <tbody>
               {items.map((i) => (
-                <tr key={i.itemId}>
-                  <td>
-                    <Link to={'../breakdown/' + i.itemId}>{i.title}</Link>
-                  </td>
-                  <td data-label={t('Priority')}>{t(CATEGORY_LABELS[i.category])}</td>
-                  <td data-label={t('State')}>{t(STATE_LABELS[i.state])}</td>
-                  <td data-label={t('Time in scope')}>
-                    {i.inScope ? since(i.activeSince) : t('Off the board')}
-                  </td>
-                  <td data-label={finalColumn}>
-                    {flow ? (
-                      since(i.readySince)
-                    ) : i.createdSinceActivation ? (
-                      <button
-                        aria-expanded={i === chosen}
-                        onClick={() => select(i === chosen ? '' : i.itemId)}
-                      >
-                        {signed(i.createdSinceActivation)} · {t('Details')}
-                      </button>
-                    ) : (
-                      number(i.createdSinceActivation)
-                    )}
-                  </td>
-                </tr>
+                <Fragment key={i.itemId}>
+                  <tr>
+                    <td>
+                      <Link to={'../breakdown/' + i.itemId}>{i.title}</Link>
+                    </td>
+                    <td data-label={t('Priority')}>{t(CATEGORY_LABELS[i.category])}</td>
+                    <td data-label={t('State')}>{t(STATE_LABELS[i.state])}</td>
+                    <td data-label={t('Time in scope')}>
+                      {i.inScope ? since(i.activeSince) : t('Off the board')}
+                    </td>
+                    <td data-label={finalColumn}>
+                      {flow ? (
+                        since(i.readySince)
+                      ) : i.createdSinceActivation ? (
+                        <button
+                          ref={i === chosen ? toggle : undefined}
+                          aria-expanded={i === chosen}
+                          aria-controls={i === chosen ? 'added-tasks' : undefined}
+                          onClick={() => select(i === chosen ? '' : i.itemId)}
+                        >
+                          {signed(i.createdSinceActivation)} · {t('Details')}
+                        </button>
+                      ) : (
+                        number(i.createdSinceActivation)
+                      )}
+                    </td>
+                  </tr>
+                  {!flow && i === chosen && (
+                    <tr className="production-added">
+                      <td colSpan={5} id="added-tasks">
+                        <div className="row between">
+                          <strong>{i.title}</strong>
+                          <button
+                            className="link"
+                            onClick={() => {
+                              toggle.current?.focus();
+                              select('');
+                            }}
+                          >
+                            {t('Close details')}
+                          </button>
+                        </div>
+                        <Details metrics={['added_now']} itemId={i.itemId} report={report} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </ScrollableTable>
         </div>
       ) : (
         <span className="muted">{t('No matching records')}</span>
-      )}
-      {!flow && chosen && (
-        <>
-          <b>{chosen.title}</b>
-          <Details
-            key={chosen.itemId}
-            metrics={['added_now']}
-            itemId={chosen.itemId}
-            report={report}
-          />
-        </>
       )}
     </Panel>
   );

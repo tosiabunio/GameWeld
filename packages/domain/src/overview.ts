@@ -84,6 +84,7 @@ export interface MustScope {
 export interface ProductionFlow {
   first: Count;
   repeat: Count;
+  withoutScope: Count;
   cycle: ProductionDuration;
   review: ProductionDuration;
 }

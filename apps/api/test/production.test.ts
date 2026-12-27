@@ -90,7 +90,14 @@ describe('production history', () => {
   it('counts first and repeated acceptances, omitting cycles outside scope', async () => {
     const r = await report('flow');
     expect(r).toMatchObject({
-      period: { first: 2, repeat: 2, cycle: { n: 1, missing: 3 }, review: { n: 4, missing: 0 } },
+      period: {
+        first: 2,
+        repeat: 2,
+        withoutScope: 3,
+        cycle: { n: 1, missing: 3 },
+        review: { n: 4, missing: 0 },
+      },
+      gaps: [],
     });
     expect((await details('cycle')).rows[0]).toMatchObject({ itemId: first, acceptanceNo: 1 });
     expect(duration([25, 1, 3, 7], 5)).toEqual({ n: 4, missing: 1, medianSeconds: 5 });
@@ -331,6 +338,34 @@ it('keeps accepted transfers separate and breaks scope history at an opaque impo
   expect(report.weeks[7]!.values).toMatchObject({ total: 1, done: 1, enteredDone: 1 });
   expect(report.gaps.some((g) => g.reason === 'import')).toBe(true);
 });
+it('distinguishes an off-board acceptance from a lost scope entry or acceptance event', () => {
+  const data = fixture();
+  const at = data.boundaries[1]!.at;
+  for (const item of ['off', 'lostStart', 'lostAcceptance']) {
+    layer(data, item, true);
+    event(data, item, 'item.ready_for_review', at);
+    if (item !== 'lostAcceptance') event(data, item, 'item.accepted', at);
+    event(data, item, 'scope.removed', at, { board: 'b', wasInScope: item === 'lostStart' });
+    data.acceptances.push({ id: item, number: 1, item, at, invalid: null });
+  }
+  const report = production(data, 'flow').report();
+  if (report.view !== 'flow') throw Error('wrong view');
+  expect(report.period).toMatchObject({
+    first: 3,
+    withoutScope: 1,
+    cycle: { n: 0, missing: 3 },
+    review: { n: 2, missing: 1 },
+  });
+  expect(report.weeks[1]!.values.withoutScope).toBe(1);
+  expect(report.gaps).toEqual(
+    ['cycle', 'review'].map((metric) => ({
+      metric,
+      week: data.boundaries[1]!.week,
+      reason: 'missing_event',
+    })),
+  );
+});
+
 it('uses only the final activation and uninterrupted review, including starts before the window', () => {
   const data = fixture();
   layer(data, 'a', true);

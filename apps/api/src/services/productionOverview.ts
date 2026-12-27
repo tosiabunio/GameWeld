@@ -185,7 +185,7 @@ export async function readProduction(
   };
 }
 
-type Fact = ProductionRow & { acceptedAtChange?: boolean };
+type Fact = ProductionRow & { acceptedAtChange?: boolean; withoutScope?: boolean };
 function row(i: Current, metric: ProductionMetric, id: string, at: Date): Fact {
   return { id, metric, at: at.toISOString(), itemId: i.id, title: i.title, archived: i.archived };
 }
@@ -241,8 +241,18 @@ function current(
 function flowFacts(data: Input, rows: Fact[], gap: Gap) {
   const active = new Map<string, { board: string; at: Date }>();
   const ready = new Map<string, Date>();
-  const times = new Map<string, { cycle: number | undefined; review: number | undefined }[]>();
+  const times = new Map<
+    string,
+    { cycle: number | undefined; review: number | undefined; withoutScope: boolean }[]
+  >();
   const key = (item: string, at: Date) => item + at.toISOString();
+  // An acceptance can legitimately have no activation. If the same transaction
+  // released an active membership, however, its missing start is a history gap.
+  const released = new Set(
+    data.events
+      .filter((e) => e.action === 'scope.removed' && e.wasInScope === true)
+      .map((e) => key(e.entity, e.at)),
+  );
   for (const e of data.events) {
     const id = e.entity;
     switch (e.action) {
@@ -267,7 +277,11 @@ function flowFacts(data: Input, rows: Fact[], gap: Gap) {
       case 'item.accepted': {
         const k = key(id, e.at),
           q = times.get(k) ?? [];
-        q.push({ cycle: elapsed(active.get(id)?.at, e.at), review: elapsed(ready.get(id), e.at) });
+        q.push({
+          cycle: elapsed(active.get(id)?.at, e.at),
+          review: elapsed(ready.get(id), e.at),
+          withoutScope: !active.has(id) && !released.has(k),
+        });
         times.set(k, q);
         ready.delete(id);
         active.delete(id);
@@ -282,9 +296,10 @@ function flowFacts(data: Input, rows: Fact[], gap: Gap) {
       ...row(item, a.number === 1 ? 'first' : 'repeat', a.id, a.at),
       acceptanceNo: a.number,
     };
-    rows.push(acceptance);
     const match = times.get(key(a.item, a.at))?.shift();
+    rows.push({ ...acceptance, withoutScope: match?.withoutScope ?? false });
     for (const metric of ['cycle', 'review'] as const) {
+      if (metric === 'cycle' && match?.withoutScope) continue;
       const seconds = match?.[metric];
       if (seconds !== undefined) rows.push({ ...acceptance, metric, durationSeconds: seconds });
       else if (
@@ -508,6 +523,7 @@ function flowTotals(rows: Fact[], known: boolean): ProductionFlow {
   return {
     first: known ? first : null,
     repeat: known ? repeat : null,
+    withoutScope: known ? rows.filter((r) => r.withoutScope).length : null,
     cycle: measure('cycle'),
     review: measure('review'),
   };
@@ -671,6 +687,7 @@ export function production(data: Input, view: ProductionView) {
       rows: slice.map((r) => {
         const output = { ...r };
         delete output.acceptedAtChange;
+        delete output.withoutScope;
         return output;
       }),
     };

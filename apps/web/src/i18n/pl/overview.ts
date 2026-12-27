@@ -49,6 +49,11 @@ export const texts: Record<string, string> = {
   'Search layers': 'Szukaj warstw',
   'Selected {n} · Matches {m}': 'Wybrano {n} · Wyniki {m}',
   'Clear selection': 'Wyczyść wybór',
+  'Selected only': 'Tylko wybrane',
+  'In archive': 'W archiwum',
+  'Close details': 'Zamknij szczegóły',
+  'Acceptances without active Workboard scope: {n}. Excluded from time to acceptance.':
+    'Akceptacje bez aktywacji na Tablicy: {n}. Pominięto je przy obliczaniu czasu od aktywacji do akceptacji.',
   Reopened: 'Ponownie otwarta',
   Details: 'Szczegóły',
   'How much more at this pace?': 'Ile jeszcze przy tym tempie?',
