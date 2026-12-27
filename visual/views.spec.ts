@@ -105,6 +105,20 @@ test.describe('public pages', () => {
     await expect(method).toHaveAttribute('lang', locale!.slice(0, 2));
     await expect(method.locator('h1')).toBeInViewport();
     await fits(method);
+    // The tables are below the screenshot. On phones each row becomes a card.
+    const tables = method.locator('table');
+    await expect(tables).toHaveCount(3);
+    if (page.viewportSize()!.width > 600) {
+      const wrapped = await tables.locator('tr > :first-child').evaluateAll((cells) =>
+        cells.flatMap((cell) => {
+          const text = document.createRange();
+          text.selectNodeContents(cell);
+          const lineHeight = parseFloat(getComputedStyle(cell).lineHeight);
+          return text.getBoundingClientRect().height > lineHeight + 1 ? [cell.textContent] : [];
+        }),
+      );
+      expect(wrapped).toEqual([]);
+    }
     await snapshot(page, 'method');
   });
 });
