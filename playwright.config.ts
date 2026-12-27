@@ -8,9 +8,15 @@ const port = 3100;
 const databaseUrl =
   process.env.TEST_DATABASE_URL ?? 'postgres://gameweld:gameweld@localhost:5433/gameweld_test';
 
-const secondDatabase = process.env.WEBKIT_TEST_DATABASE_URL;
-if (secondDatabase && new URL(secondDatabase).pathname === new URL(databaseUrl).pathname) {
-  throw new Error('WebKit needs two distinct disposable databases');
+const parallelBrowser = process.env.FIREFOX_TEST_DATABASE_URL ? 'firefox' : 'webkit';
+const secondDatabase =
+  process.env.FIREFOX_TEST_DATABASE_URL || process.env.WEBKIT_TEST_DATABASE_URL;
+if (
+  secondDatabase &&
+  decodeURIComponent(new URL(secondDatabase).pathname) ===
+    decodeURIComponent(new URL(databaseUrl).pathname)
+) {
+  throw new Error(`${parallelBrowser} needs two distinct disposable databases`);
 }
 
 // Balance by measured duration. Specs with direct database or port dependencies stay on 3100.
@@ -21,6 +27,7 @@ const secondarySpecs = [
   'local-drafts',
   'project-edits',
   'requests',
+  ...(parallelBrowser === 'firefox' ? ['responsive'] : []),
   'rich-text',
   'workboard',
 ].map((name) => `**/${name}.spec.ts`);
@@ -50,9 +57,9 @@ export default defineConfig({
       workers: 1,
       use: { browserName },
     };
-    if (browserName !== 'webkit' || !secondDatabase) return [project];
+    if (browserName !== parallelBrowser || !secondDatabase) return [project];
 
-    // Keep --project=webkit and a single report. New specs default to the primary API.
+    // Keep one browser name and report. New specs default to the primary API.
     return [
       { ...project, testIgnore: secondarySpecs },
       {
@@ -63,7 +70,7 @@ export default defineConfig({
     ];
   }),
   webServer: secondDatabase
-    ? [api(port, databaseUrl), api(3101, secondDatabase, 'attachments-webkit')]
+    ? [api(port, databaseUrl), api(3101, secondDatabase, `attachments-${parallelBrowser}`)]
     : api(port, databaseUrl),
 });
 

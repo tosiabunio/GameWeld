@@ -614,15 +614,17 @@ test('the live timer warns during a slow test and preserves the test exit status
   const fast = run('echo done', Date.now() / 1000);
   assert.equal(fast.status, 0);
   assert.equal(fast.stdout, 'done\n');
-  assert.doesNotMatch(fast.stderr, /Firefox visual timing/);
+  assert.doesNotMatch(fast.stderr, /Firefox .* timing/);
 
-  const visual = run('echo done', Date.now() / 1000, 'visual', 'firefox');
-  assert.equal(visual.status, 0);
-  assert.equal(visual.stdout, 'done\n');
-  assert.match(visual.stderr, /Firefox visual timing .*elapsed=.*user=.*system=/);
-  const failed = run("bash -c 'exit 17'\necho unreachable", Date.now() / 1000, 'visual', 'firefox');
-  assert.equal(failed.status, 17);
-  assert.doesNotMatch(failed.stdout, /unreachable/);
+  for (const job of ['visual', 'e2e']) {
+    const timed = run('echo done', Date.now() / 1000, job, 'firefox');
+    assert.equal(timed.status, 0);
+    assert.equal(timed.stdout, 'done\n');
+    assert.match(timed.stderr, new RegExp(`Firefox ${job} timing .*elapsed=.*user=.*system=`));
+    const failed = run("bash -c 'exit 17'\necho unreachable", Date.now() / 1000, job, 'firefox');
+    assert.equal(failed.status, 17);
+    assert.doesNotMatch(failed.stdout, /unreachable/);
+  }
 
   // Simulate setup consuming the warning budget. Wait for the timer without sleeping.
   const slow = run("wait\necho finished\nbash -c 'exit 17'\necho unreachable", 1);

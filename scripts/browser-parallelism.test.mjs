@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { URL } from 'node:url';
 import smoke from '../smoke/playwright.config.ts';
 
 const primary = 'postgres://localhost/gameweld_test';
-const secondary = 'postgres://localhost/gameweld_webkit_test';
+const secondary = 'postgres://localhost/gameweld_secondary_test';
 
 test('smoke can run the demo scenarios concurrently without starting a local API', () => {
   assert.equal(smoke.fullyParallel, true);
@@ -15,15 +15,19 @@ test('smoke can run the demo scenarios concurrently without starting a local API
 });
 
 // Use Playwright's own discovery, including nested describes and generated scenarios.
-function discover(database) {
-  const cli = fileURLToPath(import.meta.resolve('@playwright/test/cli'));
+function discover(browser, database) {
   const result = execFileSync(
     process.execPath,
-    [cli, 'test', '--project=webkit', '--list', '--reporter=json'],
+    ['scripts/test-e2e.mjs', '--project=' + browser, '--list', '--reporter=json'],
     {
       encoding: 'utf8',
       stdio: 'pipe',
-      env: { ...process.env, TEST_DATABASE_URL: primary, WEBKIT_TEST_DATABASE_URL: database },
+      env: {
+        ...process.env,
+        TEST_DATABASE_URL: primary,
+        FIREFOX_TEST_DATABASE_URL: browser === 'webkit' ? undefined : database,
+        WEBKIT_TEST_DATABASE_URL: browser === 'firefox' ? undefined : database,
+      },
     },
   );
   const { suites, config } = JSON.parse(result);
@@ -34,7 +38,7 @@ function discover(database) {
     for (const spec of suite.specs) {
       for (const run of spec.tests) {
         projects.add(run.projectId);
-        assert.equal(run.projectName, 'webkit');
+        assert.equal(run.projectName, browser);
         cases.push([...path, spec.title].join(' › '));
       }
     }
@@ -44,18 +48,48 @@ function discover(database) {
   return { cases: cases.sort(), projects: projects.size, workers: config.workers };
 }
 
-test('the two WebKit groups run exactly the same scenarios as the serial suite', () => {
-  const serial = discover(undefined);
-  const parallel = discover(secondary);
-  assert.equal(serial.workers, 1);
-  assert.equal(serial.projects, 1);
-  assert.equal(parallel.workers, 2);
-  assert.equal(parallel.projects, 2);
-  assert.deepEqual(parallel.cases, serial.cases);
-});
+for (const browser of ['firefox', 'webkit']) {
+  test(`the two ${browser} groups run exactly the same scenarios as the serial suite`, () => {
+    const serial = discover(browser, undefined);
+    const parallel = discover(browser, secondary);
+    assert.equal(serial.workers, 1);
+    assert.equal(serial.projects, 1);
+    assert.equal(parallel.workers, 2);
+    assert.equal(parallel.projects, 2);
+    assert.deepEqual(parallel.cases, serial.cases);
+  });
 
-test('a different connection string for the same database cannot enable parallel WebKit', () => {
-  assert.throws(() => discover(primary + '?sslmode=disable'), /two distinct disposable databases/);
+  test(`the same database cannot enable parallel ${browser}`, () => {
+    const alias = primary.replace('gameweld', 'game%77eld') + '?sslmode=disable';
+    assert.throws(() => discover(browser, alias), /two distinct disposable databases/);
+  });
+
+  test(`${browser} isolates API state between the two E2E groups`, async (t) => {
+    t.mock.property(process, 'env', {
+      ...process.env,
+      TEST_DATABASE_URL: primary,
+      FIREFOX_TEST_DATABASE_URL: browser === 'firefox' ? secondary : '',
+      WEBKIT_TEST_DATABASE_URL: browser === 'webkit' ? secondary : '',
+    });
+    const { default: config } = await import(`../playwright.config.ts?parallel-${browser}`);
+    const groups = config.projects.filter((p) => p.name === browser);
+    assert.equal(groups.length, 2);
+    assert.ok(groups.every((p) => p.workers === 1));
+    const [first, second] = config.webServer;
+    assert.equal(first.env.DATABASE_URL, primary);
+    assert.equal(second.env.DATABASE_URL, secondary);
+    assert.notEqual(first.env.ATTACHMENTS_DIR, second.env.ATTACHMENTS_DIR);
+    assert.notEqual(first.env.PORT, second.env.PORT);
+    for (const [index, api] of config.webServer.entries()) {
+      assert.equal(groups[index].use.baseURL ?? config.use.baseURL, new URL(api.url).origin);
+    }
+  });
+}
+
+test('Chromium stays serial even when the other browsers have a second database', () => {
+  const chromium = discover('chromium', secondary);
+  assert.equal(chromium.workers, 1);
+  assert.equal(chromium.projects, 1);
 });
 
 test('visual CI keeps all variants and bounds browser workers by available CPUs', async (t) => {

@@ -354,7 +354,7 @@ one browser job. The **Test step** column measures the command that runs the sui
 column to compare with older visual jobs that included a Docker build in the test step.
 Time spent waiting for a runner is excluded.
 
-For Firefox visual jobs, search the comparison step log for `Firefox visual timing`.
+For Firefox jobs, search the test step log for `Firefox e2e timing` or `Firefox visual timing`.
 The shell reports elapsed seconds and user and system CPU seconds for the test command.
 CPU time can exceed elapsed time when several cores work in parallel. Compare the same
 scenario and worker counts across samples. A higher elapsed time with similar CPU time
