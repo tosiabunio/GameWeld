@@ -1,7 +1,7 @@
 {
   "name": "gameweld",
   "private": true,
-  "version": "1.2.172",
+  "version": "1.2.173",
   "description": "Production management system for small, agile game development teams",
   "license": "MIT",
   "type": "module",

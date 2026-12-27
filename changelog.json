@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.2.173",
+    "sha": "61d65f02245ee5d82177b6122dc47347b58de3e7",
+    "mergedAt": "2026-12-27T22:30:50Z",
+    "pr": 62,
+    "title": "Równoległe testy wizualne WebKit i pomiar czasu pracy przeglądarek",
+    "body": "Przyspieszyliśmy sprawdzanie wyglądu aplikacji, zachowując wszystkie scenariusze, oba języki, motywy i rozmiary ekranu.",
+    "translations": {
+      "en": {
+        "title": "Parallel WebKit Visual Tests and Browser Time Measurement",
+        "body": "We have accelerated the appearance of the app by maintaining all scenarios, both languages, themes and screen sizes."
+      }
+    }
+  },
+  {
     "version": "1.2.172",
     "sha": "0277e00f4ae58a9930186fc0a5008a9f88bef70b",
     "mergedAt": "2026-12-27T18:13:10+01:00",
