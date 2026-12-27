@@ -31,9 +31,7 @@ function testStepName(suite, browser) {
     : `Run npm run test:${suite} -- --project=${browser}`;
 }
 
-function measurement(jobs, suite, browser) {
-  // Reusable workflow jobs have a caller prefix, e.g. "deploy / smoke (webkit)".
-  const job = jobs.find((j) => j.name.split(' / ').at(-1) === `${suite} (${browser})`);
+function singleJob(job, suite, browser) {
   const step = job?.steps?.find((s) => s.name === testStepName(suite, browser));
   const elapsed = seconds(job);
   const test = seconds(step);
@@ -41,7 +39,42 @@ function measurement(jobs, suite, browser) {
     job?.conclusion === 'success' && step?.conclusion === 'success' && test > 0 && elapsed >= test;
   const count = job?.scenarios;
   const scenarios = Number.isSafeInteger(count) && count > 0 ? count : null;
-  return { job, elapsed, test, comparable, scenarios };
+  return { job, step, elapsed, test, comparable, scenarios };
+}
+
+// Count the interval across both runners, including staggered starts. The
+// workflow timeout still applies to each individual runner.
+function span(items) {
+  if (items.some((item) => seconds(item) === null)) return null;
+  const start = Math.min(...items.map((item) => Date.parse(item.started_at)));
+  const end = Math.max(...items.map((item) => Date.parse(item.completed_at)));
+  return Math.floor((end - start) / 1000);
+}
+
+function measurement(jobs, suite, browser) {
+  // Ignore PR repeats and handle the reusable deploy workflow's prefix.
+  const find = (id) => jobs.find((j) => j.name.split(' / ').at(-1) === `${suite} (${id})`);
+  if (suite === 'visual' && browser === 'webkit') {
+    const parts = ['en', 'pl'].map((locale) => singleJob(find('webkit-' + locale), suite, browser));
+    if (parts.some((part) => part.job)) {
+      return {
+        parts,
+        elapsed: span(parts.map((part) => part.job)),
+        test: span(parts.map((part) => part.step)),
+        comparable: parts.every((part) => part.comparable),
+        scenarios: parts.every((part) => part.scenarios !== null)
+          ? parts.reduce((sum, part) => sum + part.scenarios, 0)
+          : null,
+      };
+    }
+  }
+  // Also support historical, unsplit WebKit jobs.
+  return singleJob(find(browser), suite, browser);
+}
+
+function resultLink(job) {
+  const result = job?.conclusion ?? 'not run';
+  return job?.html_url ? `[${result}](${job.html_url})` : result;
 }
 
 // Only fetch logs for the current pairs and the five runs used for comparison.
@@ -55,7 +88,8 @@ export async function loadScenarioCounts({ jobs, history }, readCount) {
   }
   const targets = [jobs, ...history.slice(0, comparisonSize).map((run) => run.jobs)]
     .flatMap((run) => selected.map(({ suite, browser }) => measurement(run ?? [], suite, browser)))
-    .filter(({ comparable }) => comparable);
+    .filter(({ comparable }) => comparable)
+    .flatMap((measurement) => measurement.parts ?? [measurement]);
 
   // Leave time in the three-minute report for trend generation and artifact verification.
   const deadline = Date.now() + 45_000;
@@ -144,6 +178,7 @@ export function browserTimings(jobs, limits, { history = [], mainRun, incomplete
   ];
   const warnings = [];
   const comparisons = [];
+  const setup = [];
   for (const [suite, label] of Object.entries(suites)) {
     const series = [];
     trends.suites.push({ label, series });
@@ -158,15 +193,32 @@ export function browserTimings(jobs, limits, { history = [], mainRun, incomplete
       });
       series.push({ name, samples });
       const { job, elapsed, test } = current;
-      const percent = elapsed === null ? null : Math.floor((elapsed * 100) / limit);
+      const runners = current.parts ?? [current];
+      for (const runner of runners) {
+        if (!runner.job) continue;
+        const steps = runner.job.steps ?? [];
+        const init = seconds(steps.find((s) => s.name === 'Initialize containers'));
+        const checkout = seconds(steps.find((s) => s.name.startsWith('Run actions/checkout@')));
+        const label = runner.job.name.split(' / ').at(-1);
+        const title = runner.job.html_url ? `[${label}](${runner.job.html_url})` : label;
+        setup.push(
+          `| ${title} | ${duration(init)} | ${duration(checkout)} | ${duration(runner.test)} | ${duration(runner.elapsed)} |`,
+        );
+      }
+      const longest = runners.reduce(
+        (max, r) => (r.elapsed === null ? max : Math.max(max ?? 0, r.elapsed)),
+        null,
+      );
+      const percent = longest === null ? null : Math.floor((longest * 100) / limit);
       const slow = percent !== null && percent >= warningPercent;
       if (slow) {
         warnings.push(
-          `${label} / ${name} took ${duration(elapsed)} (${percent}% of the ${minutes}m job limit).`,
+          `${label} / ${name} took ${duration(longest)} (${percent}% of the ${minutes}m job limit).`,
         );
       }
-      const result = job?.conclusion ?? 'not run';
-      const link = job?.html_url ? `[${result}](${job.html_url})` : result;
+      const link = current.parts
+        ? `EN ${resultLink(current.parts[0].job)} · PL ${resultLink(current.parts[1].job)}`
+        : resultLink(job);
       const used = percent === null ? '—' : `${slow ? '⚠️ ' : ''}${percent}%`;
       lines.push(
         `| ${label} | ${name} | ${link} | ${duration(test)} | ${duration(elapsed)} | ${minutes}m | ${used} | ${current.scenarios ?? '—'} |`,
@@ -182,6 +234,14 @@ export function browserTimings(jobs, limits, { history = [], mainRun, incomplete
     '',
     `Warnings start at ${warningPercent}% of the full job limit, including setup and cleanup.`,
     'Full job includes setup and build time. A dash means no timing was recorded in this attempt.',
+    '',
+    '### Runner setup and execution',
+    '',
+    '| Job | Containers | Checkout | Test step | Full job |',
+    '| --- | ---: | ---: | ---: | ---: |',
+    ...setup,
+    '',
+    'Split WebKit times span the first start through the last finish. Limit usage is the maximum on one runner.',
     '',
     '### Comparison with previous main runs',
     '',

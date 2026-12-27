@@ -35,7 +35,10 @@ function interval(start, end) {
 function job(suite, browser, elapsed) {
   const config = suite === 'smoke' ? smoke : ci[suite];
   const step = config.steps.find((s) => s.run?.startsWith('npm run test:'));
-  const name = (step.name ?? `Run ${step.run}`).replace('${{ matrix.browser }}', browser);
+  const name = (step.name ?? `Run ${step.run}`).replace(
+    suite === 'visual' ? '${{ matrix.target.browser }}' : '${{ matrix.browser }}',
+    browser,
+  );
   return {
     name: `${suite === 'smoke' ? 'deploy / ' : ''}${suite} (${browser})`,
     scenarios: { e2e: 115, visual: 256, smoke: 4 }[suite],
@@ -77,7 +80,10 @@ test('the report uses the enforced timeouts and runs even after a failure or a s
     assert.match(config.steps[0].run, /BROWSER_STEPS_START/);
     const step = config.steps.find((s) => s.shell === 'bash scripts/browser-step.sh {0}');
     assert.equal(step.env.TIMEOUT_MINUTES, config['timeout-minutes']);
-    assert.equal(step.env.BROWSER_NAME, '${{ matrix.browser }}');
+    assert.equal(
+      step.env.BROWSER_NAME,
+      config === ci.visual ? '${{ matrix.target.browser }}' : '${{ matrix.browser }}',
+    );
   }
 });
 
@@ -617,17 +623,68 @@ test('the live timer warns during a slow test and preserves the test exit status
   assert.doesNotMatch(fast.stderr, /Firefox .* timing/);
 
   for (const job of ['visual', 'e2e']) {
-    const timed = run('echo done', Date.now() / 1000, job, 'firefox');
-    assert.equal(timed.status, 0);
-    assert.equal(timed.stdout, 'done\n');
-    assert.match(timed.stderr, new RegExp(`Firefox ${job} timing .*elapsed=.*user=.*system=`));
-    const failed = run("bash -c 'exit 17'\necho unreachable", Date.now() / 1000, job, 'firefox');
-    assert.equal(failed.status, 17);
-    assert.doesNotMatch(failed.stdout, /unreachable/);
+    for (const [engine, label] of [
+      ['firefox', 'Firefox'],
+      ['chromium', 'Chromium'],
+      ['webkit', 'WebKit'],
+    ]) {
+      const timed = run('echo done', Date.now() / 1000, job, engine);
+      assert.equal(timed.status, 0);
+      assert.equal(timed.stdout, 'done\n');
+      assert.match(timed.stderr, new RegExp(`${label} ${job} timing .*elapsed=.*user=.*system=`));
+      const failed = run("bash -c 'exit 17'\necho unreachable", Date.now() / 1000, job, engine);
+      assert.equal(failed.status, 17);
+      assert.doesNotMatch(failed.stdout, /unreachable/);
+    }
   }
 
   // Simulate setup consuming the warning budget. Wait for the timer without sleeping.
   const slow = run("wait\necho finished\nbash -c 'exit 17'\necho unreachable", 1);
   assert.equal(slow.status, 17);
   assert.match(slow.stdout, /^::warning .*Smoke \/ WebKit .*80%.*\nfinished\n$/);
+});
+
+test('WebKit combines both language intervals and counts, while keeping per-runner limits and checkout times', async () => {
+  const part = (id, lang, start, end) => {
+    const item = job('visual', 'webkit', end - start);
+    Object.assign(item, {
+      id,
+      name: 'visual (webkit-' + lang + ')',
+      scenarios: null,
+      ...interval(start, end),
+    });
+    Object.assign(item.steps[0], interval(start + 30, end - 5));
+    item.steps.push({ name: 'Run actions/checkout@v7', ...interval(start + 10, start + 13) });
+    return item;
+  };
+  const en = part(1, 'en', 0, 300);
+  const pl = part(2, 'pl', 45, 330);
+  const repeat = { ...en, id: 3, name: en.name + ' repeat 2' };
+  const jobs = [pl, repeat, en];
+  const old = { ...timed('visual', 'webkit', 500, 550), id: 4 };
+  const prior = baseline([old], [{ ...old, id: 5 }], [{ ...old, id: 6 }]);
+  const calls = [];
+  await loadScenarioCounts({ jobs, ...prior }, async (id) => {
+    calls.push(id);
+    return id < 4 ? 232 : 464;
+  });
+  assert.deepEqual(calls.sort(), [1, 2, 4, 5, 6]);
+  const { summary, warnings } = browserTimings(jobs, limits, prior);
+  assert.deepEqual(warnings, []);
+  assert.match(
+    summary,
+    /Visual \| WebKit \| EN .*PL .*\| 4m 55s \| 5m 30s \| 20m \| 25% \| 464 \|/,
+  );
+  assert.match(summary, /visual \(webkit-pl\).*\| — \| 3s \| 4m 10s \| 4m 45s/);
+  assert.match(summary, /Visual \| WebKit \| 3 \| 8m 20s/);
+  assert.match(browserTimings([en], limits, prior).summary, /PL not run \| — \| —/);
+  pl.scenarios = null;
+  assert.match(browserTimings(jobs, limits, prior).summary, /Current count unavailable/);
+  pl.conclusion = 'failure';
+  const failed = browserTimings(jobs, limits, prior);
+  assert.match(failed.summary, /PL \[failure\]/);
+  assert.doesNotMatch(
+    failed.summary.split('### Browser timing trends')[0],
+    /Visual \| WebKit \| 3 \|/,
+  );
 });

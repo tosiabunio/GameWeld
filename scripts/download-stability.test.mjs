@@ -43,7 +43,7 @@ function fixture(t, respond) {
 test('complete stability download needs no retries', async (t) => {
   const { calls, delays, run, check } = fixture(t, () => ({}));
   await run();
-  assert.equal(artifacts.length, 18);
+  assert.equal(artifacts.length, 21);
   assert.deepEqual(calls, [artifacts]);
   assert.deepEqual(delays, []);
   check(artifacts);
@@ -70,22 +70,22 @@ test('retry unmatched patterns and then only the last unmatched artifact name', 
   const stderr = 'no artifact matches any of the names or patterns provided';
   const { calls, delays, run, check } = fixture(
     t,
-    (n) => [{ count: 0, stderr }, { count: 17 }, { count: 0, stderr }, {}][n - 1],
+    (n) => [{ count: 0, stderr }, { count: artifacts.length - 1 }, { count: 0, stderr }, {}][n - 1],
   );
   await run();
-  assert.deepEqual(calls, [artifacts, artifacts, artifacts.slice(17), artifacts.slice(17)]);
+  assert.deepEqual(calls, [artifacts, artifacts, artifacts.slice(-1), artifacts.slice(-1)]);
   assert.deepEqual(delays, [2000, 4000, 8000]);
   check(artifacts);
 });
 
 test('persistent missing sample fails after five attempts and retains partial results', async (t) => {
   const { calls, delays, run, check } = fixture(t, (n) =>
-    n === 1 ? { count: 17 } : { count: 0, stderr: 'HTTP 404' },
+    n === 1 ? { count: artifacts.length - 1 } : { count: 0, stderr: 'HTTP 404' },
   );
-  await assert.rejects(run(), /Missing stability artifacts: stability-data-visual-webkit-3/);
+  await assert.rejects(run(), /Missing stability artifacts: stability-data-visual-webkit-pl-3/);
   assert.equal(calls.length, 5);
   assert.deepEqual(delays, [2000, 4000, 8000, 16000]);
-  check(artifacts.slice(0, 17));
+  check(artifacts.slice(0, -1));
 });
 
 test('authorization and extraction errors fail immediately', async (t) => {

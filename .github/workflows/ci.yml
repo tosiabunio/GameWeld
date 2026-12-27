@@ -93,10 +93,10 @@ jobs:
       options: --init --shm-size=1g
     strategy:
       fail-fast: false
-      matrix: &browser-matrix
+      matrix:
         browser: [chromium, firefox, webkit]
         # Independent jobs reset all state. Only sample 1 contributes to timing trends.
-        sample: ${{ fromJSON(github.event_name == 'pull_request' && '[1,2,3]' || '[1]') }}
+        sample: &browser-samples ${{ fromJSON(github.event_name == 'pull_request' && '[1,2,3]' || '[1]') }}
     services: *test-services
     env: &browser-database # Job containers reach services directly on the runner's Docker network.
       TEST_DATABASE_URL: postgres://gameweld:gameweld@postgres:5432/gameweld_test
@@ -152,7 +152,7 @@ jobs:
           retention-days: 7
 
   visual:
-    name: visual (${{ matrix.browser }})${{ matrix.sample != 1 && format(' repeat {0}', matrix.sample) || '' }}
+    name: visual (${{ matrix.target.id }})${{ matrix.sample != 1 && format(' repeat {0}', matrix.sample) || '' }}
     needs: version
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.version.outputs.sha != '') }}
     runs-on: ubuntu-latest
@@ -163,7 +163,13 @@ jobs:
     env: *browser-database
     strategy:
       fail-fast: false
-      matrix: *browser-matrix
+      matrix:
+        sample: *browser-samples
+        target:
+          - { id: chromium, browser: chromium, project: 'chromium-*', baselines: '[0-9]*' }
+          - { id: firefox, browser: firefox, project: 'firefox-*', baselines: firefox }
+          - { id: webkit-en, browser: webkit, project: 'webkit-*-en-*', baselines: 'webkit/*-en-*' }
+          - { id: webkit-pl, browser: webkit, project: 'webkit-*-pl-*', baselines: 'webkit/*-pl-*' }
     steps:
       - *start-timer
       - uses: actions/checkout@v7
@@ -175,22 +181,22 @@ jobs:
           sparse-checkout: |
             /*
             !/visual/baselines/*/
-            /visual/baselines/${{ matrix.browser == 'chromium' && '[0-9]*' || matrix.browser }}/
+            /visual/baselines/${{ matrix.target.baselines }}/
       - *browser-node
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      - name: Compare screenshots and check responsive layouts in ${{ matrix.browser }}
+      - name: Compare screenshots and check responsive layouts in ${{ matrix.target.browser }}
         shell: bash scripts/browser-step.sh {0}
         env:
           HOME: /root
           STABILITY_REPORT: ${{ github.event_name == 'pull_request' && '1' || '0' }}
-          BROWSER_NAME: ${{ matrix.browser }}
+          BROWSER_NAME: ${{ matrix.target.browser }}
           TIMEOUT_MINUTES: *visual-timeout
-        run: npm run test:visual -- --project='${{ matrix.browser }}-*'
+        run: npm run test:visual -- --project='${{ matrix.target.project }}'
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         with:
-          name: stability-data-visual-${{ matrix.browser }}-${{ matrix.sample }}
+          name: stability-data-visual-${{ matrix.target.id }}-${{ matrix.sample }}
           path: playwright-report/stability/results.json
           archive: true
           overwrite: true
@@ -199,7 +205,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: visual-regression-report-${{ matrix.browser }}${{ matrix.sample != 1 && format('-repeat-{0}', matrix.sample) || '' }}
+          name: visual-regression-report-${{ matrix.target.id }}${{ matrix.sample != 1 && format('-repeat-{0}', matrix.sample) || '' }}
           overwrite: true
           path: playwright-report/visual
           retention-days: 7
