@@ -156,14 +156,22 @@ export function versionMain(cwd, pushed, getMergedPulls = mergedPulls, translate
   ) {
     throw new Error('Expected matching major.minor.patch versions in the root manifests');
   }
-  const entries = merges.map(({ sha, mergedAt, pr, title, body }, index) => ({
-    version: previous.replace(/\d+$/, (patch) => String(Number(patch) + count - index)),
-    sha,
-    mergedAt,
-    pr,
-    title,
-    body,
-  }));
+  const [major, minor, patch] = previous.split('.').map(Number);
+  const entries = merges.map(({ sha, mergedAt, pr, title, body }, index) => {
+    // Older pending merges may predate the request. Keep their original minor line.
+    const bumpMinor =
+      manifest.bumpMinor === true &&
+      (index === 0 || JSON.parse(git('show', `${sha}:package.json`)).bumpMinor === true);
+    return {
+      version: `${major}.${bumpMinor ? minor + 1 : minor}.${patch + count - index}`,
+      sha,
+      mergedAt,
+      pr,
+      title,
+      body,
+    };
+  });
+  delete manifest.bumpMinor;
   const next = entries[0].version;
   const history = [...entries, ...changelog];
   if (saved) {

@@ -23,7 +23,8 @@ const variants = screens.flatMap((viewport) =>
 
 // The variants only read the seeded project. Keep the local Docker default and
 // cap concurrency on CI so that screenshots and tracing still fit in memory.
-const parallel = process.env.CI && ['firefox', 'webkit'].includes(process.env.BROWSER_NAME ?? '');
+const ciBrowser = process.env.CI ? process.env.BROWSER_NAME : undefined;
+const parallel = ciBrowser === 'firefox' || ciBrowser === 'webkit';
 
 export default defineConfig({
   ...base,
@@ -60,6 +61,9 @@ export default defineConfig({
       const directory = browserName === 'chromium' ? id : `${browserName}/${id}`;
       return {
         name: `${browserName}-${id}`,
+        // Run different Firefox variants in parallel. Reuse one browser across
+        // the spec files of a variant, with a fresh context for every test.
+        ...(ciBrowser === 'firefox' && browserName === 'firefox' ? { workers: 1 } : {}),
         use: { ...variant, browserName },
         snapshotPathTemplate: `{testDir}/baselines/${directory}/{arg}{ext}`,
       };
