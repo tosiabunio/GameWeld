@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import smoke from '../smoke/playwright.config.ts';
@@ -55,4 +56,17 @@ test('the two WebKit groups run exactly the same scenarios as the serial suite',
 
 test('a different connection string for the same database cannot enable parallel WebKit', () => {
   assert.throws(() => discover(primary + '?sslmode=disable'), /two distinct disposable databases/);
+});
+
+test('visual CI keeps all variants and bounds browser workers by available CPUs', async (t) => {
+  t.mock.property(process, 'env', { ...process.env, CI: 'true' });
+  for (const browser of ['chromium', 'firefox', 'webkit']) {
+    process.env.BROWSER_NAME = browser;
+    const { default: config } = await import(`../visual/playwright.config.ts?${browser}`);
+    assert.equal(config.workers, browser === 'chromium' ? 2 : Math.min(4, availableParallelism()));
+    const projects = config.projects.filter((p) => p.name.startsWith(browser + '-'));
+    assert.equal(new Set(projects.map((p) => p.name)).size, 16);
+    assert.equal(config.updateSnapshots, 'none');
+    assert.equal(config.expect.toHaveScreenshot.maxDiffPixels, 0);
+  }
 });

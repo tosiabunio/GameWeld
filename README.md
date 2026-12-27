@@ -123,7 +123,7 @@ Dockerfile         Application image (API plus built client), with its entrypoin
 
 Bug reports and ideas are welcome as [GitHub issues](https://github.com/tosiabunio/GameWeld/issues). If you tried the demo, say which project and persona you used. Before a pull request larger than a fix, open an issue first. The rules GameWeld enforces come from the [specification](docs/gameweld-production-specification-v0.2.md), and a change to them belongs there too.
 
-`make test` runs the unit and integration tests, then the same [end-to-end scenarios](docs/running-locally.md#end-to-end-tests) in Chromium, Firefox and WebKit. Every pull request also runs `npm run lint`, `npm run typecheck` and [visual regression tests](docs/running-locally.md#visual-regression-tests) (`make visual`).
+`make test` runs the unit and integration tests, then the same [end-to-end scenarios](docs/running-locally.md#end-to-end-tests) in Chromium, Firefox and WebKit. Every pull request also runs `npm run lint`, `npm run typecheck` and [visual regression tests](docs/running-locally.md#visual-regression-tests) (`make visual` locally).
 
 After each deployment to [gameweld.eu](https://gameweld.eu/), [smoke tests](docs/deployment.md#post-deployment-smoke-tests) check the sign-in page, the version number and the latest pull request's release notes in English and Polish in all three browsers. They also verify navigation and draft recovery in Backlog, Breakdown and Workboard, and check that the connection indicator updates and an offline comment draft survives reconnection and reload.
 

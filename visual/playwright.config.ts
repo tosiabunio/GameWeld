@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import base, { browsers, stabilityReport } from '../playwright.config.ts';
 
@@ -20,11 +21,15 @@ const variants = screens.flatMap((viewport) =>
   ),
 );
 
+// The variants only read the seeded project. Keep the local Docker default and
+// cap concurrency on CI so that screenshots and tracing still fit in memory.
+const parallel = process.env.CI && ['firefox', 'webkit'].includes(process.env.BROWSER_NAME ?? '');
+
 export default defineConfig({
   ...base,
   testDir: '.',
   globalSetup: './seed.ts',
-  workers: 2,
+  workers: parallel ? Math.min(4, availableParallelism()) : 2,
   reporter: [
     ['list'],
     ...stabilityReport,

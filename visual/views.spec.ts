@@ -3,7 +3,7 @@ import type { ProjectSummary } from '@gameweld/domain';
 import type { BoardView } from '@gameweld/domain';
 import manifest from '../package.json' with { type: 'json' };
 import { taskModal } from '../e2e/helpers.ts';
-import { fits, loadedJson, openPage, projects, snapshot, test } from './helpers.ts';
+import { demoPath, fits, loadedJson, openPage, projects, snapshot, test } from './helpers.ts';
 
 // Keep both translation directions and Markdown in the dialog as new releases are published.
 const releases = [
@@ -182,7 +182,7 @@ test('notification panel', async ({ page }) => {
 });
 
 test('Backlog lanes and quick open results', async ({ page }) => {
-  await openPage(page, (await projects(page)) + '/backlog');
+  await openPage(page, demoPath() + '/backlog');
   await expect(page.getByTestId('item-card')).toHaveCount(4);
   const first = page
     .getByTestId('lane-must')
@@ -200,7 +200,7 @@ test('Backlog lanes and quick open results', async ({ page }) => {
 });
 
 test('Breakdown navigation, selected item and task details', async ({ page }) => {
-  await openPage(page, (await projects(page)) + '/breakdown');
+  await openPage(page, demoPath() + '/breakdown');
   const nav = page.getByTestId('item-nav');
   await expect(nav.getByRole('link')).toHaveCount(4);
   await fits(nav);
@@ -254,7 +254,7 @@ test('Breakdown navigation, selected item and task details', async ({ page }) =>
 });
 
 test('My tasks before and after assignment', async ({ page }) => {
-  const project = await projects(page);
+  const project = demoPath();
   await Promise.all([
     expect(loadedJson(page, '**/api/projects/*/my-tasks')).resolves.toEqual([]),
     openPage(page, project + '/my-tasks'),
@@ -280,7 +280,7 @@ test('My tasks before and after assignment', async ({ page }) => {
 });
 
 test('project settings and members', async ({ page }) => {
-  const project = await projects(page);
+  const project = demoPath();
   await Promise.all([loadedJson(page, '**/api/users'), openPage(page, project + '/settings')]);
   await fits(page.locator('[aria-labelledby="settings-heading"]'));
   await expect(page.getByTestId('members-table')).toBeVisible();

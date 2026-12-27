@@ -24,6 +24,13 @@ export async function projects(page: Page) {
   return (await link.getAttribute('href'))!;
 }
 
+// Only tests of the project list itself need to render it before visiting the project.
+export function demoPath() {
+  const project = process.env.VISUAL_DEMO_PATH;
+  if (!project) throw new Error('Visual setup did not supply the Demo project path');
+  return project;
+}
+
 // Ignore responses from earlier requests still in flight (e.g. the bell on page load).
 // Arm this before the action and read the complete body, not just the headers.
 export async function loadedJson(page: Page, url: string) {
@@ -37,10 +44,8 @@ export async function loadedJson(page: Page, url: string) {
 // Also guard against clipping outside the screenshot and overflowing a scrollable parent.
 export async function fits(element: Locator) {
   await expect(element).toBeVisible();
-  await element.page().evaluate(async () => {
-    await document.fonts.ready;
-  });
-  const box = await element.evaluate((el) => {
+  const box = await element.evaluate(async (el) => {
+    await el.ownerDocument.fonts.ready;
     const { left, right } = el.getBoundingClientRect();
     return { left, right, excess: el.scrollWidth - el.clientWidth };
   });

@@ -10,6 +10,7 @@ export default async function seed(config: FullConfig) {
     const page = await browser.newPage({ baseURL: config.projects[0]!.use.baseURL! });
     await signIn(page, 'director');
     const project = await page.getByRole('link', { name: 'Demo project' }).getAttribute('href');
+    if (!project?.match(/^\/projects\/[^/?#]+$/)) throw new Error('Missing Demo project link');
     const api = '/api' + project;
     const response = await page.request.get(api + '/board');
     await expect(response).toBeOK();
@@ -54,6 +55,8 @@ export default async function seed(config: FullConfig) {
     await teamMember('layout-admin@example.com', { admin: true, context: admin });
     await teamMember('long-name-for-layout@example.com', {});
     await admin.storageState({ path: 'test-results/admin.json' });
+    // Playwright passes global setup's environment to each isolated worker.
+    process.env.VISUAL_DEMO_PATH = project;
   } finally {
     await browser.close();
   }

@@ -1,7 +1,7 @@
 import { expect, type Locator } from '@playwright/test';
 import type { BoardView } from '@gameweld/domain';
 import { pauseDownload, taskModal } from '../e2e/helpers.ts';
-import { fits, openPage, projects, snapshot, test } from './helpers.ts';
+import { demoPath, fits, openPage, projects, snapshot, test } from './helpers.ts';
 
 async function tableFits(table: Locator) {
   const frame = table.locator('..');
@@ -23,6 +23,7 @@ async function tableFits(table: Locator) {
 
 test('project cards, overview and the expanded map', async ({ page }) => {
   const project = await projects(page);
+  expect(project).toBe(demoPath());
   await fits(page.getByTestId('project-card'));
   await fits(page.locator('html'));
   await page.goto(project + '/overview');
@@ -34,7 +35,7 @@ test('project cards, overview and the expanded map', async ({ page }) => {
 });
 
 test('project members and the Trello file picker', async ({ page }) => {
-  await page.goto((await projects(page)) + '/settings');
+  await openPage(page, demoPath() + '/settings');
   const members = page.getByTestId('members-table');
   await tableFits(members);
   await fits(members.locator('..'));
@@ -46,7 +47,7 @@ test('project members and the Trello file picker', async ({ page }) => {
 });
 
 test('draft and connection messages fit the project settings screen', async ({ page, locale }) => {
-  await page.goto((await projects(page)) + '/settings');
+  await openPage(page, demoPath() + '/settings');
   const description = page.locator('textarea').first();
   await description.fill('Local draft');
   const draft = page.getByTestId('draft-status');
@@ -78,6 +79,8 @@ test('Workboard header after dismissing a scope confirmation', async ({ page }) 
   await page.route('**/api/projects/*/board', async (route) => {
     const response = await route.fetch();
     const board: BoardView = await response.json();
+    // The database stamps scope entries at seed time, outside the browser clock.
+    for (const item of board.scope) item.addedAt = '2026-12-26T12:00:00Z';
     const task = Object.values(board.cards)
       .flat()
       .find((card) => card.title === 'Targeting')!;
@@ -87,7 +90,7 @@ test('Workboard header after dismissing a scope confirmation', async ({ page }) 
     task.checklist = { done: 2, total: 5 };
     await route.fulfill({ response, json: board });
   });
-  await page.goto((await projects(page)) + '/board');
+  await openPage(page, demoPath() + '/board');
   const header = page.locator('.board-header');
   const trigger = page.locator('.scope-pill:has(+ .scope-popover)');
   const scope = page.getByTestId('scope');
@@ -122,7 +125,7 @@ test('Workboard header after dismissing a scope confirmation', async ({ page }) 
 });
 
 test('task labels, colour palettes and a long move destination', async ({ page }) => {
-  await page.goto((await projects(page)) + '/board');
+  await openPage(page, demoPath() + '/board');
   const dialog = taskModal(page);
   const picker = dialog.locator('.label-popover:popover-open');
   const markdown = pauseDownload();
