@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.1.169",
+    "sha": "4225f9a382974ab518e5aeb2240f99d895793cdf",
+    "mergedAt": "2026-12-27T14:12:27Z",
+    "pr": 59,
+    "title": "Mniejsze zużycie procesora w testach wizualnych Firefoksa",
+    "body": "Testy wyglądu aplikacji w Firefoksie zużywają mniej zasobów procesora. Nadal sprawdzamy te same widoki w obu językach i motywach na czterech rozmiarach ekranu.",
+    "translations": {
+      "en": {
+        "title": "Reduced CPU consumption in Firefox visual tests",
+        "body": "Application appearance tests in Firefox consume fewer CPU resources. We continue to check the same views in both languages and themes on four screen sizes."
+      }
+    }
+  },
+  {
     "version": "1.1.168",
     "sha": "eaa8e2a2bc210e8a9618e62e193a26a30eaef39d",
     "mergedAt": "2026-12-27T13:13:32Z",
